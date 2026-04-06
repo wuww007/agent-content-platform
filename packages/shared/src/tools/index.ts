@@ -1,2 +1,2 @@
-export { searchWeb } from './web-search.js';
-export { lintCode } from './code-linter.js';
+export { webSearch } from './web-search.js';
+export { lintTypeScript, lintPython } from './code-linter.js';

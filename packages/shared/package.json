@@ -25,8 +25,10 @@
     "@langchain/langgraph": "^0.2.0",
     "@prisma/adapter-pg": "^7.6.0",
     "@prisma/client": "^7.6.0",
+    "@types/pg": "^8.20.0",
     "bullmq": "^5.0.0",
     "ioredis": "^5.4.0",
+    "pg": "^8.20.0",
     "pino": "^9.0.0",
     "zod": "^3.23.0"
   },
