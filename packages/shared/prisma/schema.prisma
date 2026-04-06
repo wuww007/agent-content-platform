@@ -1,0 +1,254 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ==================== 课程平台核心表 (来自 my-app) ====================
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum ExerciseType {
+  QUIZ
+  CODING
+}
+
+enum ExerciseRequirement {
+  REQUIRED
+  OPTIONAL
+}
+
+enum SubmissionStatus {
+  PENDING
+  PASSED
+  FAILED
+  ERROR
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  role          UserRole  @default(USER)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  progress      UserProgress[]
+  submissions   ExerciseSubmission[]
+  codes         VerificationCode[]
+}
+
+model VerificationCode {
+  id        String   @id @default(cuid())
+  email     String
+  code      String
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+  user      User?    @relation(fields: [userId], references: [id])
+  userId    String?
+
+  @@index([email, createdAt])
+}
+
+model Course {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  description String?
+  isPublished Boolean  @default(false)
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  chapters    Chapter[]
+
+  // AI生成关联
+  generation  TutorialGeneration?
+}
+
+model Chapter {
+  id            String   @id @default(cuid())
+  courseId      String
+  slug          String
+  title         String
+  description   String?
+  content       String   // 当前展示内容（可编辑）
+  difficulty    String
+  estimatedTime Int
+  order         Int
+  isPublished   Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  course        Course     @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  exercises     Exercise[]
+  progress      UserProgress[]
+
+  // AI生成相关字段
+  generationId       String?
+  originalContent    String?  // AI生成的原始内容（保留用于对比）
+  codeBlocks         Json?
+  validationIssues   Json?
+  revisionCount      Int      @default(0)
+  aiGenerationStatus ChapterAIGenerationStatus @default(MANUAL)
+
+  @@unique([courseId, slug])
+  @@index([courseId, order])
+  @@index([generationId])
+}
+
+model Exercise {
+  id              String              @id @default(cuid())
+  chapterId       String
+  type            ExerciseType
+  requirement     ExerciseRequirement @default(REQUIRED)
+  title           String
+  description     String?
+  order           Int
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  chapter         Chapter             @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  quizData        QuizExercise?
+  codingData      CodingExercise?
+  submissions     ExerciseSubmission[]
+
+  @@index([chapterId, order])
+}
+
+model QuizExercise {
+  id            String   @id @default(cuid())
+  exerciseId    String   @unique
+  question      String
+  options       Json
+  correctAnswer String
+  explanation   String?
+
+  exercise      Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+}
+
+model CodingExercise {
+  id            String   @id @default(cuid())
+  exerciseId    String   @unique
+  starterCode   String
+  solution      String?
+  hints         String[]
+
+  exercise      Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+  testCases     TestCase[]
+}
+
+model TestCase {
+  id               String         @id @default(cuid())
+  codingExerciseId String
+  input            String
+  expectedOutput   String
+  description      String?
+  isHidden         Boolean        @default(false)
+  order            Int
+
+  codingExercise   CodingExercise @relation(fields: [codingExerciseId], references: [id], onDelete: Cascade)
+
+  @@index([codingExerciseId, order])
+}
+
+model UserProgress {
+  id              String    @id @default(cuid())
+  userId          String
+  chapterId       String
+  isCompleted     Boolean   @default(false)
+  completedAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chapter         Chapter   @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, chapterId])
+  @@index([userId])
+}
+
+model ExerciseSubmission {
+  id              String           @id @default(cuid())
+  userId          String
+  exerciseId      String
+  status          SubmissionStatus @default(PENDING)
+  code            String?
+  answer          String?
+  aiFeedback      String?
+  aiScore         Int?
+  testResults     Json?
+  attemptNumber   Int              @default(1)
+  timeSpent       Int?
+  createdAt       DateTime         @default(now())
+
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exercise        Exercise         @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+
+  @@index([userId, exerciseId])
+  @@index([createdAt])
+}
+
+// ==================== AI内容生成相关表 ====================
+
+model TutorialGeneration {
+  id              String            @id @default(cuid())
+  topic           String
+  targetAudience  String            @default("developers")
+  status          GenerationStatus  @default(RESEARCHING)
+
+  // 关联到生成的课程（审核通过后创建）
+  courseId        String?           @unique
+  course          Course?           @relation(fields: [courseId], references: [id], onDelete: SetNull)
+
+  threadId        String?           @unique
+  langGraphState  Json?
+
+  researchData    Json?
+  outline         Json?
+
+  submittedAt     DateTime?
+  reviewedAt      DateTime?
+  reviewedBy      String?
+  reviewComment   String?
+
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+model LangGraphCheckpoint {
+  id        String   @id @default(cuid())
+  threadId  String   @unique
+  state     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// 生成任务状态
+enum GenerationStatus {
+  RESEARCHING
+  PLANNING
+  WRITING
+  VALIDATING
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+  FAILED
+}
+
+// 章节AI生成状态
+enum ChapterAIGenerationStatus {
+  MANUAL          // 人工创建
+  GENERATING      // 生成中
+  VALIDATING      // 验证中
+  READY           // 就绪待审核
+  NEEDS_REVISION  // 需要修改
+}
