@@ -67,12 +67,18 @@ export async function plannerNode(
           where: { courseId: existingGeneration.course.id },
         });
 
+        // 删除 course（需要重新创建新的）
+        await prisma.course.delete({
+          where: { id: existingGeneration.course.id },
+        });
+
         // 注意：不清除 checkpoint，保留 research 结果
         // 只重置章节进度，writing 阶段会重新开始
         await prisma.tutorialGeneration.update({
           where: { id: state.generationId },
           data: {
             currentChapterIndex: 0,
+            courseId: null, // 清除 courseId 关联
           },
         });
       } else {
