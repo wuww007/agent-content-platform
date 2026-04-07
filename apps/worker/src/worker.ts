@@ -300,7 +300,80 @@ async function startWorker() {
   // 初始化各节点的 Prisma client
   initializeNodePrismaClients();
 
+  // 从数据库恢复未完成的任务
+  await restorePendingJobs();
+
   logger.info("Worker startup complete");
+}
+
+// 从数据库恢复未完成的任务
+async function restorePendingJobs() {
+  try {
+    // 查找所有进行中的任务（非终态）
+    const pendingStatuses: GenerationStatus[] = [
+      GenerationStatus.RESEARCHING,
+      GenerationStatus.PLANNING,
+      GenerationStatus.WRITING,
+      GenerationStatus.VALIDATING,
+    ];
+
+    const pendingGenerations = await prisma.tutorialGeneration.findMany({
+      where: {
+        status: {
+          in: pendingStatuses,
+        },
+      },
+      orderBy: {
+        createdAt: 'asc',
+      },
+    });
+
+    logger.info(
+      { count: pendingGenerations.length, statuses: pendingStatuses },
+      "Found pending generations to restore",
+    );
+
+    for (const generation of pendingGenerations) {
+      try {
+        // 检查是否已经在队列中
+        const existingJob = await generationQueue.getJob(generation.id);
+        if (existingJob) {
+          logger.info(
+            { generationId: generation.id, status: await existingJob.getState() },
+            "Job already exists in queue, skipping",
+          );
+          continue;
+        }
+
+        // 将任务重新添加到队列
+        await generationQueue.add(
+          "generate-tutorial",
+          {
+            generationId: generation.id,
+            topic: generation.topic,
+            targetAudience: generation.targetAudience,
+          },
+          {
+            jobId: generation.id, // 使用generationId作为jobId，确保幂等性
+          },
+        );
+
+        logger.info(
+          { generationId: generation.id, status: generation.status },
+          "Restored pending generation to queue",
+        );
+      } catch (error) {
+        logger.error(
+          { err: error, generationId: generation.id },
+          "Failed to restore generation",
+        );
+      }
+    }
+
+    logger.info("Pending jobs restore complete");
+  } catch (error) {
+    logger.error({ err: error }, "Failed to restore pending jobs");
+  }
 }
 
 startWorker();
