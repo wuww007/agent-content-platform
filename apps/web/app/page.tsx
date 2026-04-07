@@ -193,6 +193,32 @@ export default function Home() {
     }
   };
 
+  const handleRetry = async (id: string) => {
+    if (!confirm(`确定要从 "${restartOptions.find(o => o.value === restartFrom)?.label}" 开始重试吗？`)) return;
+
+    try {
+      const res = await fetch(`/api/retry/${id}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ restartFrom }),
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        showToast(data.message || "重试成功", "success");
+        setSelectedGeneration(null);
+        setRestartFrom("RESEARCHING");
+        fetchGenerations();
+      } else if (res.status === 409) {
+        showToast(data.error || "任务正在处理中，请稍后再试", "error");
+      } else {
+        showToast(data.error || "重试失败", "error");
+      }
+    } catch (err) {
+      showToast("网络错误", "error");
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-5xl mx-auto p-6">
@@ -469,7 +495,29 @@ export default function Home() {
                   )}
 
                   {selectedGeneration.status === "FAILED" && (
-                    <div className="border-t pt-4">
+                    <div className="border-t pt-4 space-y-4">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                          选择重试起始步骤
+                        </label>
+                        <select
+                          value={restartFrom}
+                          onChange={(e) => setRestartFrom(e.target.value)}
+                          className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                        >
+                          {restartOptions.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <button
+                        onClick={() => handleRetry(selectedGeneration.id)}
+                        className="w-full bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700"
+                      >
+                        重试任务
+                      </button>
                       <button
                         onClick={() => handleDelete(selectedGeneration.id)}
                         className="w-full bg-red-600 text-white py-2 rounded-lg hover:bg-red-700"
