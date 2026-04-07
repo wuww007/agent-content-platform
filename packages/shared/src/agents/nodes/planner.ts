@@ -120,10 +120,40 @@ export async function plannerNode(
       .replace(/\s+/g, '-')
       .replace(/[^a-z0-9-]/g, '');
 
+    const courseSlug = `${slug}-${state.generationId.slice(0, 8)}`;
+
+    // 幂等性检查：检查是否已存在相同 slug 的 course
+    const existingCourse = await prisma.course.findUnique({
+      where: { slug: courseSlug },
+      include: { chapters: true },
+    });
+
+    if (existingCourse) {
+      // 检查是否已有章节
+      if (existingCourse.chapters.length > 0) {
+        logger.info(
+          { courseId: existingCourse.id, slug: courseSlug, generationId: state.generationId, chapterCount: existingCourse.chapters.length },
+          'Course with chapters already exists, skipping'
+        );
+        return {
+          status: GenerationStatus.WRITING,
+        };
+      }
+
+      // Course 存在但没有章节，删除后重新创建
+      logger.info(
+        { courseId: existingCourse.id, slug: courseSlug, generationId: state.generationId },
+        'Course exists but has no chapters, recreating'
+      );
+      await prisma.course.delete({
+        where: { id: existingCourse.id },
+      });
+    }
+
     const course = await prisma.$transaction(async (tx) => {
       const newCourse = await tx.course.create({
         data: {
-          slug: `${slug}-${state.generationId.slice(0, 8)}`,
+          slug: courseSlug,
           title: state.topic,
           description: `AI生成的课程: ${state.topic}`,
           isPublished: false,

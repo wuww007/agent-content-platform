@@ -1,0 +1,460 @@
+
+> @agent/worker@1.0.0 dev
+> npm run build && npm run start
+
+
+> @agent/worker@1.0.0 build
+> tsc
+
+
+> @agent/worker@1.0.0 start
+> node dist/worker.js
+
+[23:52:25.856] [32mINFO[39m (59161): [36mStarting worker...[39m
+[23:52:25.856] [32mINFO[39m (59161): [36mPrisma clients initialized for all nodes[39m
+[23:52:25.856] [32mINFO[39m (59161): [36mTutorial generation worker started[39m
+[23:52:25.956] [32mINFO[39m (59161): [36mWorker is ready[39m
+[23:52:25.968] [32mINFO[39m (59161): [36mFound pending generations to restore[39m
+    [35mcount[39m: 1
+    [35mstatuses[39m: [
+      "RESEARCHING",
+      "PLANNING",
+      "WRITING",
+      "VALIDATING"
+    ]
+[23:52:25.970] [32mINFO[39m (59161): [36mRestored pending generation to queue[39m
+    [35mgenerationId[39m: "cmno9r0i80001f3ibvdr36fn6"
+    [35mstatus[39m: "PLANNING"
+[23:52:25.970] [32mINFO[39m (59161): [36mPending jobs restore complete[39m
+[23:52:25.970] [32mINFO[39m (59161): [36mWorker startup complete[39m
+[23:52:25.972] [32mINFO[39m (59161): [36mStarting tutorial generation job[39m
+    [35mgenerationId[39m: "cmno9r0i80001f3ibvdr36fn6"
+    [35mtopic[39m: "React 基础教程"
+    [35mjobId[39m: "cmno9r0i80001f3ibvdr36fn6"
+[23:52:26.005] [32mINFO[39m (59161): [36mStarting research node[39m
+    [35mtopic[39m: "React 基础教程"
+    [35mgenerationId[39m: "cmno9r0i80001f3ibvdr36fn6"
+[23:52:26.021] [32mINFO[39m (59161): [36mSearch results already exist, skipping research[39m
+    [35mresultCount[39m: 25
+    [35mgenerationId[39m: "cmno9r0i80001f3ibvdr36fn6"
+[23:52:26.025] [32mINFO[39m (59161): [36mStarting planner node[39m
+    [35mtopic[39m: "React 基础教程"
+    [35mgenerationId[39m: "cmno9r0i80001f3ibvdr36fn6"
+[23:52:37.519] [32mINFO[39m (59161): [36mPlanning completed, chapters created in database[39m
+    [35mchapterCount[39m: 3
+    [35mcourseId[39m: "cmnossn0h0003ndiba8v938im"
+    [35mgenerationId[39m: "cmno9r0i80001f3ibvdr36fn6"
+    [35misRedesign[39m: null
+[23:52:37.522] [32mINFO[39m (59161): [36mStarting planner reviewer node[39m
+    [35mgenerationId[39m: "cmno9r0i80001f3ibvdr36fn6"
+    [35mtopic[39m: "React 基础教程"
+[23:52:38.536] [32mINFO[39m (59161): [36mReceived shutdown signal, starting graceful shutdown...[39m
+    [35msignal[39m: "SIGINT"
+[23:52:38.536] [32mINFO[39m (59161): [36mReceived shutdown signal, starting graceful shutdown...[39m
+    [35msignal[39m: "SIGINT"
+[23:52:38.737] [32mINFO[39m (59161): [36mReceived shutdown signal, starting graceful shutdown...[39m
+    [35msignal[39m: "SIGINT"
+[23:52:38.737] [32mINFO[39m (59161): [36mReceived shutdown signal, starting graceful shutdown...[39m
+    [35msignal[39m: "SIGINT"
+[23:52:38.903] [32mINFO[39m (59161): [36mReceived shutdown signal, starting graceful shutdown...[39m
+    [35msignal[39m: "SIGINT"
+[23:52:38.903] [32mINFO[39m (59161): [36mReceived shutdown signal, starting graceful shutdown...[39m
+    [35msignal[39m: "SIGINT"
+[23:52:39.045] [32mINFO[39m (59161): [36mReceived shutdown signal, starting graceful shutdown...[39m
+    [35msignal[39m: "SIGINT"
+[23:52:39.045] [32mINFO[39m (59161): [36mReceived shutdown signal, starting graceful shutdown...[39m
+    [35msignal[39m: "SIGINT"
+[23:53:06.048] [32mINFO[39m (59161): [36mOutline review completed[39m
+    [35mgenerationId[39m: "cmno9r0i80001f3ibvdr36fn6"
+    [35misValid[39m: false
+    [35mhasErrors[39m: true
+    [35missueCount[39m: 7
+    [35mattempt[39m: 1
+[23:53:06.051] [32mINFO[39m (59161): [36mStarting planner node[39m
+    [35mtopic[39m: "React 基础教程"
+    [35mgenerationId[39m: "cmno9r0i80001f3ibvdr36fn6"
+[23:53:06.062] [32mINFO[39m (59161): [36mRedesigning outline based on review feedback[39m
+    [35mcourseId[39m: "cmnossn0h0003ndiba8v938im"
+    [35mchapterCount[39m: 3
+    [35mgenerationId[39m: "cmno9r0i80001f3ibvdr36fn6"
+[23:53:16.524] [32mINFO[39m (59161): [36mReceived shutdown signal, starting graceful shutdown...[39m
+    [35msignal[39m: "SIGINT"
+[23:53:16.524] [32mINFO[39m (59161): [36mReceived shutdown signal, starting graceful shutdown...[39m
+    [35msignal[39m: "SIGINT"
+[23:53:16.739] [32mINFO[39m (59161): [36mReceived shutdown signal, starting graceful shutdown...[39m
+    [35msignal[39m: "SIGINT"
+[23:53:16.739] [32mINFO[39m (59161): [36mReceived shutdown signal, starting graceful shutdown...[39m
+    [35msignal[39m: "SIGINT"
+[23:53:16.907] [32mINFO[39m (59161): [36mReceived shutdown signal, starting graceful shutdown...[39m
+    [35msignal[39m: "SIGINT"
+[23:53:16.907] [32mINFO[39m (59161): [36mReceived shutdown signal, starting graceful shutdown...[39m
+    [35msignal[39m: "SIGINT"
+[23:53:17.068] [32mINFO[39m (59161): [36mReceived shutdown signal, starting graceful shutdown...[39m
+    [35msignal[39m: "SIGINT"
+[23:53:17.068] [32mINFO[39m (59161): [36mReceived shutdown signal, starting graceful shutdown...[39m
+    [35msignal[39m: "SIGINT"
+[23:53:17.231] [32mINFO[39m (59161): [36mReceived shutdown signal, starting graceful shutdown...[39m
+    [35msignal[39m: "SIGINT"
+[23:53:17.231] [32mINFO[39m (59161): [36mReceived shutdown signal, starting graceful shutdown...[39m
+    [35msignal[39m: "SIGINT"
+[23:53:26.475] [31mERROR[39m (59161): [36mPlanner node failed[39m
+    [35mgenerationId[39m: "cmno9r0i80001f3ibvdr36fn6"
+    err: {
+      "name": "PrismaClientKnownRequestError",
+      "message": "\nInvalid `prisma.course.create()` invocation:\n\n\nUnique constraint failed on the fields: (`slug`)",
+      "stack":
+          PrismaClientKnownRequestError: 
+          Invalid `prisma.course.create()` invocation:
+          
+          
+          Unique constraint failed on the fields: (`slug`)
+              at Gr.handleRequestError (/Users/wuww1/project/agent-content-platform/node_modules/@prisma/client/runtime/client.js:65:8286)
+              at Gr.handleAndLogRequestError (/Users/wuww1/project/agent-content-platform/node_modules/@prisma/client/runtime/client.js:65:7581)
+              at Gr.request (/Users/wuww1/project/agent-content-platform/node_modules/@prisma/client/runtime/client.js:65:7288)
+              at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+              at async a (/Users/wuww1/project/agent-content-platform/node_modules/@prisma/client/runtime/client.js:75:6730)
+              at async file:///Users/wuww1/project/agent-content-platform/packages/shared/dist/agents/nodes/planner.js:86:31
+              at async Proxy._transactionWithCallback (/Users/wuww1/project/agent-content-platform/node_modules/@prisma/client/runtime/client.js:75:4668)
+              at async RunnableCallable.plannerNode [as func] (file:///Users/wuww1/project/agent-content-platform/packages/shared/dist/agents/nodes/planner.js:85:24)
+              at async RunnableCallable.invoke (file:///Users/wuww1/project/agent-content-platform/node_modules/@langchain/langgraph/dist/utils.js:79:27)
+              at async RunnableSequence.invoke (file:///Users/wuww1/project/agent-content-platform/node_modules/@langchain/core/dist/runnables/base.js:1308:33)
+      "code": "P2002",
+      "meta": {
+        "modelName": "Course",
+        "driverAdapterError": {
+          "name": "DriverAdapterError",
+          "cause": {
+            "originalCode": "23505",
+            "originalMessage": "duplicate key value violates unique constraint \"Course_slug_key\"",
+            "kind": "UniqueConstraintViolation",
+            "constraint": {
+              "fields": [
+                "slug"
+              ]
+            }
+          }
+        }
+      },
+      "clientVersion": "7.6.0"
+    }
+[23:53:26.476] [31mERROR[39m (59161): [36mTutorial generation failed[39m
+    [35mgenerationId[39m: "cmno9r0i80001f3ibvdr36fn6"
+    [35mjobId[39m: "cmno9r0i80001f3ibvdr36fn6"
+    err: {
+      "name": "PrismaClientKnownRequestError",
+      "message": "\nInvalid `prisma.course.create()` invocation:\n\n\nUnique constraint failed on the fields: (`slug`)",
+      "stack":
+          PrismaClientKnownRequestError: 
+          Invalid `prisma.course.create()` invocation:
+          
+          
+          Unique constraint failed on the fields: (`slug`)
+              at Gr.handleRequestError (/Users/wuww1/project/agent-content-platform/node_modules/@prisma/client/runtime/client.js:65:8286)
+              at Gr.handleAndLogRequestError (/Users/wuww1/project/agent-content-platform/node_modules/@prisma/client/runtime/client.js:65:7581)
+              at Gr.request (/Users/wuww1/project/agent-content-platform/node_modules/@prisma/client/runtime/client.js:65:7288)
+              at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+              at async a (/Users/wuww1/project/agent-content-platform/node_modules/@prisma/client/runtime/client.js:75:6730)
+              at async file:///Users/wuww1/project/agent-content-platform/packages/shared/dist/agents/nodes/planner.js:86:31
+              at async Proxy._transactionWithCallback (/Users/wuww1/project/agent-content-platform/node_modules/@prisma/client/runtime/client.js:75:4668)
+              at async RunnableCallable.plannerNode [as func] (file:///Users/wuww1/project/agent-content-platform/packages/shared/dist/agents/nodes/planner.js:85:24)
+              at async RunnableCallable.invoke (file:///Users/wuww1/project/agent-content-platform/node_modules/@langchain/langgraph/dist/utils.js:79:27)
+              at async RunnableSequence.invoke (file:///Users/wuww1/project/agent-content-platform/node_modules/@langchain/core/dist/runnables/base.js:1308:33)
+      "code": "P2002",
+      "meta": {
+        "modelName": "Course",
+        "driverAdapterError": {
+          "name": "DriverAdapterError",
+          "cause": {
+            "originalCode": "23505",
+            "originalMessage": "duplicate key value violates unique constraint \"Course_slug_key\"",
+            "kind": "UniqueConstraintViolation",
+            "constraint": {
+              "fields": [
+                "slug"
+              ]
+            }
+          }
+        }
+      },
+      "clientVersion": "7.6.0",
+      "pregelTaskId": "6e388f94-b5d4-52bd-b23a-9b64d947e8bb"
+    }
+[23:53:26.479] [33mWARN[39m (59161): [36mJob failed, retrying in 5000ms...[39m
+    [35mgenerationId[39m: "cmno9r0i80001f3ibvdr36fn6"
+    [35mattempt[39m: 1
+    [35mjobId[39m: "cmno9r0i80001f3ibvdr36fn6"
+[23:53:31.480] [32mINFO[39m (59161): [36mStarting tutorial generation job[39m
+    [35mgenerationId[39m: "cmno9r0i80001f3ibvdr36fn6"
+    [35mtopic[39m: "React 基础教程"
+    [35mjobId[39m: "cmno9r0i80001f3ibvdr36fn6"
+[23:53:31.489] [32mINFO[39m (59161): [36mRestored from checkpoint[39m
+    [35mgenerationId[39m: "cmno9r0i80001f3ibvdr36fn6"
+    [35mcheckpointState[39m: [
+      "v",
+      "id",
+      "ts",
+      "channel_values",
+      "channel_versions",
+      "versions_seen",
+      "pending_sends"
+    ]
+[23:53:31.494] [32mINFO[39m (59161): [36mResumed job with status[39m
+    [35mgenerationId[39m: "cmno9r0i80001f3ibvdr36fn6"
+    [35mstatus[39m: "RESEARCHING"
+[23:53:31.499] [32mINFO[39m (59161): [36mStarting research node[39m
+    [35mtopic[39m: "React 基础教程"
+    [35mgenerationId[39m: "cmno9r0i80001f3ibvdr36fn6"
+[23:53:31.509] [32mINFO[39m (59161): [36mSearch results already exist, skipping research[39m
+    [35mresultCount[39m: 25
+    [35mgenerationId[39m: "cmno9r0i80001f3ibvdr36fn6"
+[23:53:31.511] [32mINFO[39m (59161): [36mStarting planner node[39m
+    [35mtopic[39m: "React 基础教程"
+    [35mgenerationId[39m: "cmno9r0i80001f3ibvdr36fn6"
+[23:53:31.516] [32mINFO[39m (59161): [36mRedesigning outline based on review feedback[39m
+    [35mcourseId[39m: "cmnossn0h0003ndiba8v938im"
+    [35mchapterCount[39m: 0
+    [35mgenerationId[39m: "cmno9r0i80001f3ibvdr36fn6"
+[23:53:51.205] [31mERROR[39m (59161): [36mPlanner node failed[39m
+    [35mgenerationId[39m: "cmno9r0i80001f3ibvdr36fn6"
+    err: {
+      "name": "PrismaClientKnownRequestError",
+      "message": "\nInvalid `prisma.course.create()` invocation:\n\n\nUnique constraint failed on the fields: (`slug`)",
+      "stack":
+          PrismaClientKnownRequestError: 
+          Invalid `prisma.course.create()` invocation:
+          
+          
+          Unique constraint failed on the fields: (`slug`)
+              at Gr.handleRequestError (/Users/wuww1/project/agent-content-platform/node_modules/@prisma/client/runtime/client.js:65:8286)
+              at Gr.handleAndLogRequestError (/Users/wuww1/project/agent-content-platform/node_modules/@prisma/client/runtime/client.js:65:7581)
+              at Gr.request (/Users/wuww1/project/agent-content-platform/node_modules/@prisma/client/runtime/client.js:65:7288)
+              at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+              at async a (/Users/wuww1/project/agent-content-platform/node_modules/@prisma/client/runtime/client.js:75:6730)
+              at async file:///Users/wuww1/project/agent-content-platform/packages/shared/dist/agents/nodes/planner.js:86:31
+              at async Proxy._transactionWithCallback (/Users/wuww1/project/agent-content-platform/node_modules/@prisma/client/runtime/client.js:75:4668)
+              at async RunnableCallable.plannerNode [as func] (file:///Users/wuww1/project/agent-content-platform/packages/shared/dist/agents/nodes/planner.js:85:24)
+              at async RunnableCallable.invoke (file:///Users/wuww1/project/agent-content-platform/node_modules/@langchain/langgraph/dist/utils.js:79:27)
+              at async RunnableSequence.invoke (file:///Users/wuww1/project/agent-content-platform/node_modules/@langchain/core/dist/runnables/base.js:1308:33)
+      "code": "P2002",
+      "meta": {
+        "modelName": "Course",
+        "driverAdapterError": {
+          "name": "DriverAdapterError",
+          "cause": {
+            "originalCode": "23505",
+            "originalMessage": "duplicate key value violates unique constraint \"Course_slug_key\"",
+            "kind": "UniqueConstraintViolation",
+            "constraint": {
+              "fields": [
+                "slug"
+              ]
+            }
+          }
+        }
+      },
+      "clientVersion": "7.6.0"
+    }
+[23:53:51.205] [31mERROR[39m (59161): [36mTutorial generation failed[39m
+    [35mgenerationId[39m: "cmno9r0i80001f3ibvdr36fn6"
+    [35mjobId[39m: "cmno9r0i80001f3ibvdr36fn6"
+    err: {
+      "name": "PrismaClientKnownRequestError",
+      "message": "\nInvalid `prisma.course.create()` invocation:\n\n\nUnique constraint failed on the fields: (`slug`)",
+      "stack":
+          PrismaClientKnownRequestError: 
+          Invalid `prisma.course.create()` invocation:
+          
+          
+          Unique constraint failed on the fields: (`slug`)
+              at Gr.handleRequestError (/Users/wuww1/project/agent-content-platform/node_modules/@prisma/client/runtime/client.js:65:8286)
+              at Gr.handleAndLogRequestError (/Users/wuww1/project/agent-content-platform/node_modules/@prisma/client/runtime/client.js:65:7581)
+              at Gr.request (/Users/wuww1/project/agent-content-platform/node_modules/@prisma/client/runtime/client.js:65:7288)
+              at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+              at async a (/Users/wuww1/project/agent-content-platform/node_modules/@prisma/client/runtime/client.js:75:6730)
+              at async file:///Users/wuww1/project/agent-content-platform/packages/shared/dist/agents/nodes/planner.js:86:31
+              at async Proxy._transactionWithCallback (/Users/wuww1/project/agent-content-platform/node_modules/@prisma/client/runtime/client.js:75:4668)
+              at async RunnableCallable.plannerNode [as func] (file:///Users/wuww1/project/agent-content-platform/packages/shared/dist/agents/nodes/planner.js:85:24)
+              at async RunnableCallable.invoke (file:///Users/wuww1/project/agent-content-platform/node_modules/@langchain/langgraph/dist/utils.js:79:27)
+              at async RunnableSequence.invoke (file:///Users/wuww1/project/agent-content-platform/node_modules/@langchain/core/dist/runnables/base.js:1308:33)
+      "code": "P2002",
+      "meta": {
+        "modelName": "Course",
+        "driverAdapterError": {
+          "name": "DriverAdapterError",
+          "cause": {
+            "originalCode": "23505",
+            "originalMessage": "duplicate key value violates unique constraint \"Course_slug_key\"",
+            "kind": "UniqueConstraintViolation",
+            "constraint": {
+              "fields": [
+                "slug"
+              ]
+            }
+          }
+        }
+      },
+      "clientVersion": "7.6.0",
+      "pregelTaskId": "1f73f3df-cea5-506b-b26a-673273970543"
+    }
+[23:53:51.208] [33mWARN[39m (59161): [36mJob failed, retrying in 5000ms...[39m
+    [35mgenerationId[39m: "cmno9r0i80001f3ibvdr36fn6"
+    [35mattempt[39m: 2
+    [35mjobId[39m: "cmno9r0i80001f3ibvdr36fn6"
+[23:53:56.208] [32mINFO[39m (59161): [36mStarting tutorial generation job[39m
+    [35mgenerationId[39m: "cmno9r0i80001f3ibvdr36fn6"
+    [35mtopic[39m: "React 基础教程"
+    [35mjobId[39m: "cmno9r0i80001f3ibvdr36fn6"
+[23:53:56.215] [32mINFO[39m (59161): [36mRestored from checkpoint[39m
+    [35mgenerationId[39m: "cmno9r0i80001f3ibvdr36fn6"
+    [35mcheckpointState[39m: [
+      "v",
+      "id",
+      "ts",
+      "channel_values",
+      "channel_versions",
+      "versions_seen",
+      "pending_sends"
+    ]
+[23:53:56.219] [32mINFO[39m (59161): [36mResumed job with status[39m
+    [35mgenerationId[39m: "cmno9r0i80001f3ibvdr36fn6"
+    [35mstatus[39m: "RESEARCHING"
+[23:53:56.225] [32mINFO[39m (59161): [36mStarting research node[39m
+    [35mtopic[39m: "React 基础教程"
+    [35mgenerationId[39m: "cmno9r0i80001f3ibvdr36fn6"
+[23:53:56.234] [32mINFO[39m (59161): [36mSearch results already exist, skipping research[39m
+    [35mresultCount[39m: 25
+    [35mgenerationId[39m: "cmno9r0i80001f3ibvdr36fn6"
+[23:53:56.235] [32mINFO[39m (59161): [36mStarting planner node[39m
+    [35mtopic[39m: "React 基础教程"
+    [35mgenerationId[39m: "cmno9r0i80001f3ibvdr36fn6"
+[23:53:56.239] [32mINFO[39m (59161): [36mRedesigning outline based on review feedback[39m
+    [35mcourseId[39m: "cmnossn0h0003ndiba8v938im"
+    [35mchapterCount[39m: 0
+    [35mgenerationId[39m: "cmno9r0i80001f3ibvdr36fn6"
+[23:54:25.172] [31mERROR[39m (59161): [36mPlanner node failed[39m
+    [35mgenerationId[39m: "cmno9r0i80001f3ibvdr36fn6"
+    err: {
+      "name": "PrismaClientKnownRequestError",
+      "message": "\nInvalid `prisma.course.create()` invocation:\n\n\nUnique constraint failed on the fields: (`slug`)",
+      "stack":
+          PrismaClientKnownRequestError: 
+          Invalid `prisma.course.create()` invocation:
+          
+          
+          Unique constraint failed on the fields: (`slug`)
+              at Gr.handleRequestError (/Users/wuww1/project/agent-content-platform/node_modules/@prisma/client/runtime/client.js:65:8286)
+              at Gr.handleAndLogRequestError (/Users/wuww1/project/agent-content-platform/node_modules/@prisma/client/runtime/client.js:65:7581)
+              at Gr.request (/Users/wuww1/project/agent-content-platform/node_modules/@prisma/client/runtime/client.js:65:7288)
+              at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+              at async a (/Users/wuww1/project/agent-content-platform/node_modules/@prisma/client/runtime/client.js:75:6730)
+              at async file:///Users/wuww1/project/agent-content-platform/packages/shared/dist/agents/nodes/planner.js:86:31
+              at async Proxy._transactionWithCallback (/Users/wuww1/project/agent-content-platform/node_modules/@prisma/client/runtime/client.js:75:4668)
+              at async RunnableCallable.plannerNode [as func] (file:///Users/wuww1/project/agent-content-platform/packages/shared/dist/agents/nodes/planner.js:85:24)
+              at async RunnableCallable.invoke (file:///Users/wuww1/project/agent-content-platform/node_modules/@langchain/langgraph/dist/utils.js:79:27)
+              at async RunnableSequence.invoke (file:///Users/wuww1/project/agent-content-platform/node_modules/@langchain/core/dist/runnables/base.js:1308:33)
+      "code": "P2002",
+      "meta": {
+        "modelName": "Course",
+        "driverAdapterError": {
+          "name": "DriverAdapterError",
+          "cause": {
+            "originalCode": "23505",
+            "originalMessage": "duplicate key value violates unique constraint \"Course_slug_key\"",
+            "kind": "UniqueConstraintViolation",
+            "constraint": {
+              "fields": [
+                "slug"
+              ]
+            }
+          }
+        }
+      },
+      "clientVersion": "7.6.0"
+    }
+[23:54:25.173] [31mERROR[39m (59161): [36mTutorial generation failed[39m
+    [35mgenerationId[39m: "cmno9r0i80001f3ibvdr36fn6"
+    [35mjobId[39m: "cmno9r0i80001f3ibvdr36fn6"
+    err: {
+      "name": "PrismaClientKnownRequestError",
+      "message": "\nInvalid `prisma.course.create()` invocation:\n\n\nUnique constraint failed on the fields: (`slug`)",
+      "stack":
+          PrismaClientKnownRequestError: 
+          Invalid `prisma.course.create()` invocation:
+          
+          
+          Unique constraint failed on the fields: (`slug`)
+              at Gr.handleRequestError (/Users/wuww1/project/agent-content-platform/node_modules/@prisma/client/runtime/client.js:65:8286)
+              at Gr.handleAndLogRequestError (/Users/wuww1/project/agent-content-platform/node_modules/@prisma/client/runtime/client.js:65:7581)
+              at Gr.request (/Users/wuww1/project/agent-content-platform/node_modules/@prisma/client/runtime/client.js:65:7288)
+              at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+              at async a (/Users/wuww1/project/agent-content-platform/node_modules/@prisma/client/runtime/client.js:75:6730)
+              at async file:///Users/wuww1/project/agent-content-platform/packages/shared/dist/agents/nodes/planner.js:86:31
+              at async Proxy._transactionWithCallback (/Users/wuww1/project/agent-content-platform/node_modules/@prisma/client/runtime/client.js:75:4668)
+              at async RunnableCallable.plannerNode [as func] (file:///Users/wuww1/project/agent-content-platform/packages/shared/dist/agents/nodes/planner.js:85:24)
+              at async RunnableCallable.invoke (file:///Users/wuww1/project/agent-content-platform/node_modules/@langchain/langgraph/dist/utils.js:79:27)
+              at async RunnableSequence.invoke (file:///Users/wuww1/project/agent-content-platform/node_modules/@langchain/core/dist/runnables/base.js:1308:33)
+      "code": "P2002",
+      "meta": {
+        "modelName": "Course",
+        "driverAdapterError": {
+          "name": "DriverAdapterError",
+          "cause": {
+            "originalCode": "23505",
+            "originalMessage": "duplicate key value violates unique constraint \"Course_slug_key\"",
+            "kind": "UniqueConstraintViolation",
+            "constraint": {
+              "fields": [
+                "slug"
+              ]
+            }
+          }
+        }
+      },
+      "clientVersion": "7.6.0",
+      "pregelTaskId": "e9b2ec27-ff56-5c35-97e8-730ac3a4013d"
+    }
+[23:54:25.180] [31mERROR[39m (59161): [36mJob failed after all retries[39m
+    [35mjobId[39m: "cmno9r0i80001f3ibvdr36fn6"
+    [35mgenerationId[39m: "cmno9r0i80001f3ibvdr36fn6"
+    [35mattempts[39m: 1
+    error: {
+      "name": "PrismaClientKnownRequestError",
+      "message": "\nInvalid `prisma.course.create()` invocation:\n\n\nUnique constraint failed on the fields: (`slug`)",
+      "stack":
+          PrismaClientKnownRequestError: 
+          Invalid `prisma.course.create()` invocation:
+          
+          
+          Unique constraint failed on the fields: (`slug`)
+              at Gr.handleRequestError (/Users/wuww1/project/agent-content-platform/node_modules/@prisma/client/runtime/client.js:65:8286)
+              at Gr.handleAndLogRequestError (/Users/wuww1/project/agent-content-platform/node_modules/@prisma/client/runtime/client.js:65:7581)
+              at Gr.request (/Users/wuww1/project/agent-content-platform/node_modules/@prisma/client/runtime/client.js:65:7288)
+              at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+              at async a (/Users/wuww1/project/agent-content-platform/node_modules/@prisma/client/runtime/client.js:75:6730)
+              at async file:///Users/wuww1/project/agent-content-platform/packages/shared/dist/agents/nodes/planner.js:86:31
+              at async Proxy._transactionWithCallback (/Users/wuww1/project/agent-content-platform/node_modules/@prisma/client/runtime/client.js:75:4668)
+              at async RunnableCallable.plannerNode [as func] (file:///Users/wuww1/project/agent-content-platform/packages/shared/dist/agents/nodes/planner.js:85:24)
+              at async RunnableCallable.invoke (file:///Users/wuww1/project/agent-content-platform/node_modules/@langchain/langgraph/dist/utils.js:79:27)
+              at async RunnableSequence.invoke (file:///Users/wuww1/project/agent-content-platform/node_modules/@langchain/core/dist/runnables/base.js:1308:33)
+      "code": "P2002",
+      "meta": {
+        "modelName": "Course",
+        "driverAdapterError": {
+          "name": "DriverAdapterError",
+          "cause": {
+            "originalCode": "23505",
+            "originalMessage": "duplicate key value violates unique constraint \"Course_slug_key\"",
+            "kind": "UniqueConstraintViolation",
+            "constraint": {
+              "fields": [
+                "slug"
+              ]
+            }
+          }
+        }
+      },
+      "clientVersion": "7.6.0",
+      "pregelTaskId": "e9b2ec27-ff56-5c35-97e8-730ac3a4013d"
+    }
+[23:54:25.181] [32mINFO[39m (59161): [36mWorker connection closed[39m
+[23:54:25.183] [32mINFO[39m (59161): [36mGraceful shutdown completed[39m
