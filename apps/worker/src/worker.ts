@@ -1,6 +1,16 @@
 import { Worker, Job, Queue } from 'bullmq';
-import { GenerationStatus, Prisma } from '@prisma/client';
-import { prisma, createTutorialGraph, createInitialState, logger } from '@agent/shared';
+import { GenerationStatus } from '@prisma/client';
+import {
+  createTutorialGraph,
+  createInitialState,
+  logger,
+  setResearchPrisma,
+  setPlannerPrisma,
+  setWriterPrisma,
+  setValidatorPrisma,
+  setHumanReviewPrisma,
+} from '@agent/shared';
+import { prisma } from '@agent/shared/db';
 import { GenerationJobData } from './queue.js';
 
 const redisConnection = {
@@ -16,19 +26,14 @@ const generationQueue = new Queue('tutorial-generation', {
   connection: redisConnection,
 });
 
-async function updateStatus(
-  generationId: string,
-  status: GenerationStatus,
-  metadata?: Record<string, unknown>
-) {
-  await prisma.tutorialGeneration.update({
-    where: { id: generationId },
-    data: {
-      status,
-      langGraphState: metadata ? (metadata as unknown as Prisma.InputJsonValue) : undefined,
-    },
-  });
-  logger.info({ generationId, status }, `Status updated to ${status}`);
+// 初始化各节点的 Prisma client
+function initializeNodePrismaClients() {
+  setResearchPrisma(prisma);
+  setPlannerPrisma(prisma);
+  setWriterPrisma(prisma);
+  setValidatorPrisma(prisma);
+  setHumanReviewPrisma(prisma);
+  logger.info('Prisma clients initialized for all nodes');
 }
 
 async function restoreFromCheckpoint(generationId: string) {
@@ -58,12 +63,7 @@ async function processJob(job: Job<GenerationJobData>) {
   const savedState = await restoreFromCheckpoint(generationId);
 
   // 如果没有保存的状态，则创建初始状态
-  const initialState = savedState || createInitialState(topic, targetAudience);
-
-  // 如果恢复了状态，确保状态中有 generationId
-  if (savedState && !savedState.generationId) {
-    savedState.generationId = generationId;
-  }
+  const initialState = savedState || createInitialState(generationId, topic, targetAudience);
 
   try {
     // 只有在没有保存状态时才更新为 RESEARCHING
@@ -92,81 +92,20 @@ async function processJob(job: Job<GenerationJobData>) {
       configurable: { thread_id: generationId },
     });
 
-    // Update status based on progress
-    if (result.searchResults?.length > 0 && result.outline?.length === 0) {
-      await updateStatus(generationId, GenerationStatus.RESEARCHING, { searchResultCount: result.searchResults.length });
-    }
-    if (result.outline?.length > 0 && result.chapters?.length === 0) {
-      await updateStatus(generationId, GenerationStatus.WRITING, { chapterCount: result.outline.length });
-    }
-    if (result.chapters?.length > 0) {
-      const progress = {
-        chaptersCompleted: result.chapters.length,
-        totalChapters: result.outline?.length || result.chapters.length,
-      };
-      await updateStatus(generationId, GenerationStatus.WRITING, progress);
-    }
-
-    // 创建课程和章节（未发布状态），等待人工审核
-    const slug = topic.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
-
-    const courseAndChapters = await prisma.$transaction(async (tx) => {
-      // 1. 创建未发布的课程
-      const course = await tx.course.create({
-        data: {
-          slug: `${slug}-${generationId.slice(0, 8)}`,
-          title: topic,
-          description: `AI生成的课程: ${topic}`,
-          isPublished: false,
-          order: 0,
-        },
-      });
-
-      // 2. 创建章节（包含AI生成字段）
-      for (const chapter of result.chapters) {
-        const chapterSlug = `chapter-${chapter.order}-${Date.now().toString(36)}`;
-
-        await tx.chapter.create({
-          data: {
-            courseId: course.id,
-            slug: chapterSlug,
-            title: chapter.title,
-            description: '',
-            content: chapter.content,
-            difficulty: 'intermediate',
-            estimatedTime: 15,
-            order: chapter.order,
-            isPublished: false,
-            // AI生成相关字段
-            generationId,
-            originalContent: chapter.content,
-            codeBlocks: chapter.codeBlocks as unknown as Prisma.InputJsonValue,
-            aiGenerationStatus: 'READY',
-          },
-        });
-      }
-
-      // 3. 关联 course 到 generation
-      await tx.tutorialGeneration.update({
-        where: { id: generationId },
-        data: { courseId: course.id },
-      });
-
-      return course;
-    });
-
-    const finalStatus = GenerationStatus.PENDING_REVIEW;
+    // 根据结果更新 TutorialGeneration 状态
+    const finalStatus = result.status || GenerationStatus.PENDING_REVIEW;
 
     await prisma.tutorialGeneration.update({
       where: { id: generationId },
       data: {
         status: finalStatus,
-        langGraphState: result as unknown as Prisma.InputJsonValue,
+        currentChapterIndex: result.currentChapterIndex || 0,
+        revisionAttempts: result.revisionAttempts || {},
       },
     });
 
     logger.info(
-      { generationId, finalStatus, courseId: courseAndChapters.id, jobId: job.id },
+      { generationId, finalStatus, jobId: job.id },
       'Tutorial generation completed, pending review'
     );
   } catch (error) {
@@ -193,17 +132,8 @@ function determineStatusFromState(state: Record<string, unknown>): GenerationSta
   if (state.finalStatus) {
     return state.finalStatus as GenerationStatus;
   }
-  if (state.chapters && Array.isArray(state.chapters) && state.chapters.length > 0) {
-    if (state.validationReports && Array.isArray(state.validationReports)) {
-      return GenerationStatus.VALIDATING;
-    }
-    return GenerationStatus.WRITING;
-  }
-  if (state.outline && Array.isArray(state.outline) && (state.outline as unknown[]).length > 0) {
-    return GenerationStatus.WRITING;
-  }
-  if (state.searchResults && Array.isArray(state.searchResults) && (state.searchResults as unknown[]).length > 0) {
-    return GenerationStatus.RESEARCHING;
+  if (state.status) {
+    return state.status as GenerationStatus;
   }
   return GenerationStatus.RESEARCHING;
 }
@@ -397,6 +327,10 @@ process.on('unhandledRejection', (reason) => {
 // 启动时恢复未完成的任务
 async function startWorker() {
   logger.info('Starting worker and checking for pending jobs...');
+
+  // 初始化各节点的 Prisma client
+  initializeNodePrismaClients();
+
   await resumePendingJobs();
   logger.info('Worker startup complete');
 }

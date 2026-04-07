@@ -1,7 +1,19 @@
-import { BaseCheckpointSaver, Checkpoint, CheckpointMetadata, CheckpointTuple, PendingWrite, ChannelVersions } from '@langchain/langgraph-checkpoint';
+import {
+  BaseCheckpointSaver,
+  Checkpoint,
+  CheckpointMetadata,
+  CheckpointTuple,
+  PendingWrite,
+  ChannelVersions,
+} from '@langchain/langgraph-checkpoint';
 import { RunnableConfig } from '@langchain/core/runnables';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, GenerationStatus } from '@prisma/client';
 import { logger } from '../core/logger.js';
+
+// ============================================
+// 轻量级 Checkpointer - State 只存储引用 ID
+// 大数据存储在数据库表中
+// ============================================
 
 export class PrismaCheckpointer extends BaseCheckpointSaver {
   constructor(private prisma: PrismaClient) {
@@ -75,59 +87,106 @@ export class PrismaCheckpointer extends BaseCheckpointSaver {
       const threadId = config.configurable?.thread_id;
       if (!threadId) throw new Error('thread_id is required');
 
-      // Truncate large content in checkpoint to avoid database limits
-      const truncatedCheckpoint = this.truncateCheckpoint(checkpoint);
+      // 同步状态到 TutorialGeneration 表
+      await this.syncStateToDatabase(threadId, checkpoint);
+
+      // 保存轻量级 checkpoint（只包含必要字段）
+      const lightweightCheckpoint = this.createLightweightCheckpoint(checkpoint);
 
       await this.prisma.langGraphCheckpoint.upsert({
         where: { threadId },
         create: {
           threadId,
-          state: JSON.stringify(truncatedCheckpoint),
+          state: JSON.stringify(lightweightCheckpoint),
         },
         update: {
-          state: JSON.stringify(truncatedCheckpoint),
+          state: JSON.stringify(lightweightCheckpoint),
           updatedAt: new Date(),
         },
       });
 
       return config;
     } catch (error) {
-      logger.error({ err: error, threadId: config.configurable?.thread_id }, 'Failed to save checkpoint');
+      logger.error(
+        { err: error, threadId: config.configurable?.thread_id },
+        'Failed to save checkpoint'
+      );
       throw error;
     }
   }
 
-  private truncateCheckpoint(checkpoint: Checkpoint): Checkpoint {
-    // Don't truncate - store full checkpoint
-    // Only truncate if it would exceed a reasonable size (1MB)
-    const serialized = JSON.stringify(checkpoint);
-    if (serialized.length > 1024 * 1024) {
-      // Deep clone and truncate only content fields
-      const truncated = JSON.parse(serialized);
+  private async syncStateToDatabase(threadId: string, checkpoint: Checkpoint): Promise<void> {
+    try {
+      const values = checkpoint.channel_values as Record<string, unknown> | undefined;
+      if (!values) return;
 
-      if (truncated.channel_values) {
-        // Truncate chapter content but preserve outline
-        if (truncated.channel_values.chapters && Array.isArray(truncated.channel_values.chapters)) {
-          truncated.channel_values.chapters = truncated.channel_values.chapters.map((ch: { content?: string; title?: string } & Record<string, unknown>) => ({
-            ...ch,
-            content: ch.content ? ch.content.substring(0, 500) + '...[truncated]' : '',
-          }));
-        }
+      const generationId = values.generationId as string;
+      if (!generationId) return;
 
-        // Limit search results to 10
-        if (truncated.channel_values.searchResults && Array.isArray(truncated.channel_values.searchResults)) {
-          truncated.channel_values.searchResults = truncated.channel_values.searchResults.slice(0, 10);
-        }
+      // 同步关键字段到 TutorialGeneration 表
+      const updateData: {
+        currentChapterIndex?: number;
+        status?: GenerationStatus;
+        revisionAttempts?: any;
+      } = {};
+
+      if (typeof values.currentChapterIndex === 'number') {
+        updateData.currentChapterIndex = values.currentChapterIndex;
       }
 
-      return truncated;
-    }
+      if (values.status) {
+        updateData.status = values.status as GenerationStatus;
+      }
 
-    return checkpoint;
+      if (values.revisionAttempts) {
+        updateData.revisionAttempts = values.revisionAttempts;
+      }
+
+      if (Object.keys(updateData).length > 0) {
+        await this.prisma.tutorialGeneration.update({
+          where: { id: generationId },
+          data: updateData,
+        });
+      }
+    } catch (error) {
+      logger.error({ err: error, threadId }, 'Failed to sync state to database');
+      // 不抛出错误，避免中断主流程
+    }
   }
 
-  async putWrites(config: RunnableConfig, writes: PendingWrite[], taskId: string): Promise<void> {
-    // Store writes if needed - for now, we can log them
-    logger.debug({ writes, taskId, threadId: config.configurable?.thread_id }, 'Checkpoint putWrites called');
+  private createLightweightCheckpoint(checkpoint: Checkpoint): Checkpoint {
+    // 创建轻量级 checkpoint，只包含必要字段
+    const values = checkpoint.channel_values as Record<string, unknown> | undefined;
+
+    if (!values) {
+      return checkpoint;
+    }
+
+    // 只保留轻量级字段
+    const lightweightValues = {
+      generationId: values.generationId,
+      topic: values.topic,
+      targetAudience: values.targetAudience,
+      currentChapterIndex: values.currentChapterIndex,
+      status: values.status,
+      revisionAttempts: values.revisionAttempts,
+      finalStatus: values.finalStatus,
+    };
+
+    return {
+      ...checkpoint,
+      channel_values: lightweightValues,
+    };
+  }
+
+  async putWrites(
+    config: RunnableConfig,
+    writes: PendingWrite[],
+    taskId: string
+  ): Promise<void> {
+    logger.debug(
+      { writes, taskId, threadId: config.configurable?.thread_id },
+      'Checkpoint putWrites called'
+    );
   }
 }

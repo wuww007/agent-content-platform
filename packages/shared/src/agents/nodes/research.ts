@@ -1,15 +1,30 @@
 import { createAnthropicClient } from '../../core/anthropic-client.js';
 import { webSearch, SearchQuery } from '../../tools/web-search.js';
 import { generateSearchQueriesPrompt } from '../prompts/research.js';
-import { TutorialGenState, SearchResult } from '../state.js';
+import { TutorialGenState } from '../state.js';
 import { logger } from '../../core/logger.js';
+import { PrismaClient, GenerationStatus } from '@prisma/client';
 
 const model = createAnthropicClient({ temperature: 0.2 });
 
-export async function researchNode(state: TutorialGenState): Promise<Partial<TutorialGenState>> {
-  logger.info({ topic: state.topic }, 'Starting research node');
+// 声明 prisma 变量类型
+let prisma: PrismaClient | undefined;
+
+export function setResearchPrisma(client: PrismaClient) {
+  prisma = client;
+}
+
+export async function researchNode(
+  state: TutorialGenState
+): Promise<Partial<TutorialGenState>> {
+  logger.info({ topic: state.topic, generationId: state.generationId }, 'Starting research node');
+
+  if (!prisma) {
+    throw new Error('Prisma client not set. Call setResearchPrisma() before running the graph.');
+  }
 
   try {
+    // 生成搜索查询
     const prompt = generateSearchQueriesPrompt(state.topic, state.targetAudience);
     const response = await model.invoke(prompt);
     const content = response.content as string;
@@ -33,15 +48,29 @@ export async function researchNode(state: TutorialGenState): Promise<Partial<Tut
     }
 
     const searchQueries: SearchQuery[] = queries.map((q) => ({ query: q, category: 'general' }));
-    const searchResults: SearchResult[] = await webSearch(searchQueries);
+    const searchResults = await webSearch(searchQueries);
 
-    logger.info({ resultCount: searchResults.length }, 'Research completed');
+    // 保存搜索结果到数据库
+    await prisma.$transaction(
+      searchResults.map((result) =>
+        prisma!.searchResult.create({
+          data: {
+            generationId: state.generationId,
+            title: result.title,
+            url: result.url,
+            snippet: result.snippet,
+          },
+        })
+      )
+    );
+
+    logger.info({ resultCount: searchResults.length, generationId: state.generationId }, 'Research completed and saved to database');
 
     return {
-      searchResults,
+      status: GenerationStatus.PLANNING,
     };
   } catch (error) {
-    logger.error({ err: error }, 'Research node failed');
+    logger.error({ err: error, generationId: state.generationId }, 'Research node failed');
     throw error;
   }
 }

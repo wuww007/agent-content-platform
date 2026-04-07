@@ -1,6 +1,17 @@
-import { ChapterContent, SearchResult } from '../state.js';
+interface ChapterInput {
+  order: number;
+  title: string;
+  content: string;
+  codeBlocks: { language: string; code: string; description?: string }[];
+}
 
-export function validateChapterPrompt(chapter: ChapterContent, searchResults: SearchResult[]): string {
+interface SearchResultInput {
+  title: string;
+  url: string;
+  snippet: string;
+}
+
+export function validateChapterPrompt(chapter: ChapterInput, searchResults: SearchResultInput[]): string {
   return `You are a technical reviewer validating a tutorial chapter.
 
 Chapter Title: ${chapter.title}

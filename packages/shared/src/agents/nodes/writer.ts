@@ -1,34 +1,90 @@
 import { createAnthropicClient } from '../../core/anthropic-client.js';
 import { writeChapterPrompt } from '../prompts/writer.js';
-import { TutorialGenState, ChapterContent } from '../state.js';
+import { TutorialGenState } from '../state.js';
 import { logger } from '../../core/logger.js';
+import { PrismaClient, GenerationStatus, ChapterAIGenerationStatus } from '@prisma/client';
 
 const model = createAnthropicClient({ temperature: 0.4, maxTokens: 1500 });
 
-export function shouldContinueWriting(state: TutorialGenState): 'write' | 'validate' {
-  if (state.currentChapterIndex < state.outline.length) {
-    return 'write';
-  }
-  return 'validate';
+// 声明 prisma 变量类型
+let prisma: PrismaClient | undefined;
+
+export function setWriterPrisma(client: PrismaClient) {
+  prisma = client;
 }
 
-export async function writerNode(state: TutorialGenState): Promise<Partial<TutorialGenState>> {
-  const currentOutline = state.outline[state.currentChapterIndex];
-  logger.info(
-    { chapter: currentOutline?.title, index: state.currentChapterIndex },
-    'Starting writer node'
-  );
+export function shouldContinueWriting(state: TutorialGenState): 'write' | 'validate' {
+  // 从数据库获取章节总数
+  // 由于这是个纯函数，我们会在 writerNode 中做实际判断
+  // 这里返回 'write' 让 writerNode 判断是否需要继续
+  return 'write';
+}
 
-  if (!currentOutline) {
-    throw new Error('No outline found for current chapter index');
+interface CodeBlock {
+  language: string;
+  code: string;
+  description: string;
+}
+
+export async function writerNode(
+  state: TutorialGenState
+): Promise<Partial<TutorialGenState>> {
+  if (!prisma) {
+    throw new Error('Prisma client not set. Call setWriterPrisma() before running the graph.');
   }
 
+  // 获取所有章节
+  const chapters = await prisma.chapter.findMany({
+    where: { generationId: state.generationId },
+    orderBy: { order: 'asc' },
+  });
+
+  if (chapters.length === 0) {
+    throw new Error('No chapters found for this generation');
+  }
+
+  // 检查是否已完成所有章节
+  if (state.currentChapterIndex >= chapters.length) {
+    logger.info(
+      { generationId: state.generationId, totalChapters: chapters.length },
+      'All chapters written, moving to validation'
+    );
+    return {
+      status: GenerationStatus.VALIDATING,
+    };
+  }
+
+  const currentChapter = chapters[state.currentChapterIndex];
+
+  logger.info(
+    { chapter: currentChapter.title, index: state.currentChapterIndex, generationId: state.generationId },
+    'Starting writer node for chapter'
+  );
+
+  // 获取搜索结果用于上下文
+  const searchResults = await prisma.searchResult.findMany({
+    where: { generationId: state.generationId },
+    select: { title: true, url: true, snippet: true },
+  });
+
   try {
-    const prompt = writeChapterPrompt(currentOutline, state.searchResults);
+    const prompt = writeChapterPrompt(
+      {
+        order: currentChapter.order,
+        title: currentChapter.title,
+        description: currentChapter.outlineDescription || '',
+        keyPoints: (currentChapter.keyPoints as string[]) || [],
+      },
+      searchResults.map((r) => ({ title: r.title, url: r.url, snippet: r.snippet }))
+    );
+
     const response = await model.invoke(prompt);
     const content = response.content as string;
 
-    let chapter: ChapterContent | null = null;
+    // 解析 AI 返回的内容
+    let chapterContent: string = '';
+    let codeBlocks: CodeBlock[] = [];
+
     try {
       // Clean content - remove BOM and normalize
       let cleanContent = content.replace(/^\uFEFF/, '').trim();
@@ -58,51 +114,56 @@ export async function writerNode(state: TutorialGenState): Promise<Partial<Tutor
         }
       }
 
-      if (parsed && parsed.title) {
-        chapter = {
-          order: currentOutline.order,
-          title: parsed.title || currentOutline.title,
-          content: parsed.content || '',
-          codeBlocks: parsed.codeBlocks || [],
-        };
+      if (parsed) {
+        chapterContent = parsed.content || '';
+        codeBlocks = parsed.codeBlocks || [];
       } else {
         logger.warn({ content: cleanContent.slice(0, 300) }, 'No valid JSON parsed, using fallback');
-        // Fallback: use raw content
-        chapter = {
-          order: currentOutline.order,
-          title: currentOutline.title,
-          content: `## ${currentOutline.title}\n\n${cleanContent.slice(0, 2000)}`,
-          codeBlocks: [],
-        };
+        chapterContent = cleanContent;
       }
     } catch (e) {
       logger.error({ err: e, content: content.slice(0, 300) }, 'Failed to parse chapter content');
-      // Final fallback
-      chapter = {
-        order: currentOutline.order,
-        title: currentOutline.title,
-        content: `## ${currentOutline.title}\n\n- ${currentOutline.keyPoints.join('\\n- ')}`,
-        codeBlocks: [],
-      };
+      chapterContent = content;
     }
 
-    const updatedChapters = [...state.chapters, chapter];
+    // 更新 Chapter 记录
+    await prisma.chapter.update({
+      where: { id: currentChapter.id },
+      data: {
+        content: chapterContent,
+        originalContent: chapterContent,
+        codeBlocks: codeBlocks as any,
+        aiGenerationStatus: ChapterAIGenerationStatus.GENERATING,
+      },
+    });
+
     const nextIndex = state.currentChapterIndex + 1;
 
     logger.info(
-      { chapter: chapter.title, nextIndex },
+      { chapter: currentChapter.title, nextIndex, generationId: state.generationId },
       'Chapter writing completed'
     );
 
+    // 如果还有更多章节，继续写；否则进入验证阶段
+    if (nextIndex >= chapters.length) {
+      return {
+        currentChapterIndex: nextIndex,
+        status: GenerationStatus.VALIDATING,
+      };
+    }
+
     return {
-      chapters: updatedChapters,
       currentChapterIndex: nextIndex,
     };
   } catch (error) {
-    logger.error({ err: error, chapterIndex: state.currentChapterIndex }, 'Writer node failed');
-    // 包装错误以保留上下文
+    logger.error(
+      { err: error, chapterIndex: state.currentChapterIndex, generationId: state.generationId },
+      'Writer node failed'
+    );
     if (error instanceof Error) {
-      throw new Error(`Writer node failed for chapter ${state.currentChapterIndex}: ${error.message}`);
+      throw new Error(
+        `Writer node failed for chapter ${state.currentChapterIndex}: ${error.message}`
+      );
     }
     throw error;
   }

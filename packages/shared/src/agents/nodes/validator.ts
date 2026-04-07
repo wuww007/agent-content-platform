@@ -1,108 +1,165 @@
 import { createAnthropicClient } from '../../core/anthropic-client.js';
 import { validateChapterPrompt } from '../prompts/validator.js';
-import { TutorialGenState, ValidationReport, ValidationIssue } from '../state.js';
+import { TutorialGenState, ValidationIssueData } from '../state.js';
 import { lintTypeScript, lintPython } from '../../tools/code-linter.js';
 import { logger } from '../../core/logger.js';
+import { PrismaClient, GenerationStatus } from '@prisma/client';
 
 const model = createAnthropicClient({ temperature: 0.2 });
 
 const MAX_REVISION_ATTEMPTS = 3;
 
+// 声明 prisma 变量类型
+let prisma: PrismaClient | undefined;
+
+export function setValidatorPrisma(client: PrismaClient) {
+  prisma = client;
+}
+
 export function shouldContinueValidating(state: TutorialGenState): 'revise' | 'finish' {
-  const currentChapter = state.chapters[state.currentChapterIndex - 1];
-  const currentReport = state.validationReports.find(
-    (r) => r.chapterOrder === currentChapter?.order
-  );
-
-  if (!currentReport) {
-    return 'finish';
-  }
-
-  const hasErrors = currentReport.issues.some((i) => i.severity === 'error');
-  const revisionCount = state.revisionAttempts[currentChapter.order] || 0;
-
-  if (hasErrors && revisionCount < MAX_REVISION_ATTEMPTS) {
-    return 'revise';
-  }
-
+  // 简化的判断逻辑：这里只做基本判断，详细判断在 validatorNode 中
   return 'finish';
 }
 
-export async function validatorNode(state: TutorialGenState): Promise<Partial<TutorialGenState>> {
-  const currentChapter = state.chapters[state.currentChapterIndex - 1];
-  logger.info({ chapter: currentChapter?.title }, 'Starting validator node');
-
-  if (!currentChapter) {
-    throw new Error('No chapter found to validate');
+export async function validatorNode(
+  state: TutorialGenState
+): Promise<Partial<TutorialGenState>> {
+  if (!prisma) {
+    throw new Error('Prisma client not set. Call setValidatorPrisma() before running the graph.');
   }
 
-  try {
-    const prompt = validateChapterPrompt(currentChapter, state.searchResults);
-    const response = await model.invoke(prompt);
-    const content = response.content as string;
+  // 获取所有章节
+  const chapters = await prisma.chapter.findMany({
+    where: { generationId: state.generationId },
+    orderBy: { order: 'asc' },
+  });
 
-    let report: ValidationReport = {
-      chapterOrder: currentChapter.order,
-      issues: [],
-      isPass: true,
-    };
+  if (chapters.length === 0) {
+    throw new Error('No chapters found for validation');
+  }
 
-    try {
-      // Try to extract JSON from markdown code block first
-      const codeBlockMatch = content.match(/```(?:json)?\s*([\s\S]*?)```/);
-      const jsonContent = codeBlockMatch ? codeBlockMatch[1].trim() : content;
-      const jsonMatch = jsonContent.match(/\{[\s\S]*\}/);
-      if (jsonMatch) {
-        const parsed = JSON.parse(jsonMatch[0]);
-        report = {
-          chapterOrder: currentChapter.order,
-          issues: parsed.issues || [],
-          isPass: parsed.isPass ?? true,
-        };
-      }
-    } catch (e) {
-      logger.warn({ err: e, content }, 'Failed to parse validation report');
+  // 获取搜索结果用于验证上下文
+  const searchResults = await prisma.searchResult.findMany({
+    where: { generationId: state.generationId },
+    select: { title: true, url: true, snippet: true },
+  });
+
+  let allPassed = true;
+  let hasErrorsToRevise = false;
+  const revisionAttempts = { ...state.revisionAttempts };
+
+  for (const chapter of chapters) {
+    if (!chapter.content) {
+      logger.warn({ chapterId: chapter.id }, 'Skipping validation for empty chapter');
+      continue;
     }
-
-    for (const codeBlock of currentChapter.codeBlocks) {
-      const linter = codeBlock.language === 'typescript' ? lintTypeScript : lintPython;
-      const lintResult = linter(codeBlock.code);
-
-      if (!lintResult.isValid) {
-        for (const error of lintResult.errors) {
-          const issue: ValidationIssue = {
-            type: 'code_quality',
-            severity: 'error',
-            description: error,
-            suggestion: 'Fix the syntax error in the code block',
-          };
-          report.issues.push(issue);
-        }
-        report.isPass = false;
-      }
-    }
-
-    const updatedReports = [...state.validationReports, report];
-
-    // Calculate updated revision attempts
-    const chapterOrder = currentChapter.order;
-    const currentAttempts = state.revisionAttempts[chapterOrder] || 0;
-    const hasErrors = report.issues.some((i) => i.severity === 'error');
-    const updatedRevisionAttempts = hasErrors
-      ? { ...state.revisionAttempts, [chapterOrder]: currentAttempts + 1 }
-      : state.revisionAttempts;
 
     logger.info(
-      { chapter: currentChapter.title, issueCount: report.issues.length, isPass: report.isPass },
-      'Validation completed'
+      { chapter: chapter.title, generationId: state.generationId },
+      'Starting validator node for chapter'
     );
 
-    return {
-      validationReports: updatedReports,
-      revisionAttempts: updatedRevisionAttempts,
-    };
-  } catch (error) {
-    logger.error({ err: error, chapterIndex: state.currentChapterIndex }, 'Validator node failed');
-    throw error;
+    try {
+      const prompt = validateChapterPrompt(
+        {
+          order: chapter.order,
+          title: chapter.title,
+          content: chapter.content || '',
+          codeBlocks: (chapter.codeBlocks as any) || [],
+        },
+        searchResults.map((r) => ({ title: r.title, url: r.url, snippet: r.snippet }))
+      );
+
+      const response = await model.invoke(prompt);
+      const content = response.content as string;
+
+      let issues: ValidationIssueData[] = [];
+      let isPass = true;
+
+      try {
+        // Try to extract JSON from markdown code block first
+        const codeBlockMatch = content.match(/```(?:json)?\s*([\s\S]*?)```/);
+        const jsonContent = codeBlockMatch ? codeBlockMatch[1].trim() : content;
+        const jsonMatch = jsonContent.match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+          const parsed = JSON.parse(jsonMatch[0]);
+          issues = parsed.issues || [];
+          isPass = parsed.isPass ?? true;
+        }
+      } catch (e) {
+        logger.warn({ err: e, content }, 'Failed to parse validation report');
+      }
+
+      // 代码语法检查
+      const codeBlocks = (chapter.codeBlocks as any) || [];
+      for (const codeBlock of codeBlocks) {
+        const linter = codeBlock.language === 'typescript' ? lintTypeScript : lintPython;
+        const lintResult = linter(codeBlock.code);
+
+        if (!lintResult.isValid) {
+          for (const error of lintResult.errors) {
+            const issue: ValidationIssueData = {
+              type: 'code_quality',
+              severity: 'error',
+              description: error,
+              suggestion: 'Fix the syntax error in the code block',
+            };
+            issues.push(issue);
+          }
+          isPass = false;
+        }
+      }
+
+      // 更新章节验证状态
+      await prisma.chapter.update({
+        where: { id: chapter.id },
+        data: {
+          validationIssues: issues as any,
+        },
+      });
+
+      if (!isPass) {
+        allPassed = false;
+        const currentAttempts = revisionAttempts[chapter.id] || 0;
+        if (issues.some((i) => i.severity === 'error') && currentAttempts < MAX_REVISION_ATTEMPTS) {
+          hasErrorsToRevise = true;
+          revisionAttempts[chapter.id] = currentAttempts + 1;
+        }
+      }
+
+      logger.info(
+        {
+          chapter: chapter.title,
+          issueCount: issues.length,
+          isPass,
+          generationId: state.generationId,
+        },
+        'Validation completed for chapter'
+      );
+    } catch (error) {
+      logger.error(
+        { err: error, chapterId: chapter.id, generationId: state.generationId },
+        'Validator node failed for chapter'
+      );
+      throw error;
+    }
   }
+
+  logger.info(
+    { allPassed, hasErrorsToRevise, generationId: state.generationId },
+    'All chapters validated'
+  );
+
+  // 如果有错误需要修订且未超过最大尝试次数，返回修订状态
+  if (hasErrorsToRevise) {
+    return {
+      status: GenerationStatus.WRITING,
+      revisionAttempts,
+    };
+  }
+
+  return {
+    status: GenerationStatus.PENDING_REVIEW,
+    revisionAttempts,
+  };
 }

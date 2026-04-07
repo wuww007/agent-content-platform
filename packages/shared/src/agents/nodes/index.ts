@@ -1,5 +1,5 @@
-export { researchNode } from './research.js';
-export { plannerNode } from './planner.js';
-export { writerNode, shouldContinueWriting } from './writer.js';
-export { validatorNode, shouldContinueValidating } from './validator.js';
-export { humanReviewNode } from './human-review.js';
+export { researchNode, setResearchPrisma } from './research.js';
+export { plannerNode, setPlannerPrisma } from './planner.js';
+export { writerNode, shouldContinueWriting, setWriterPrisma } from './writer.js';
+export { validatorNode, shouldContinueValidating, setValidatorPrisma } from './validator.js';
+export { humanReviewNode, setHumanReviewPrisma } from './human-review.js';

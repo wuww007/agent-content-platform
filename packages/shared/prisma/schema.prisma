@@ -92,11 +92,16 @@ model Chapter {
 
   // AI生成相关字段
   generationId       String?
+  generation         TutorialGeneration? @relation(fields: [generationId], references: [id])
   originalContent    String?  // AI生成的原始内容（保留用于对比）
-  codeBlocks         Json?
-  validationIssues   Json?
+  codeBlocks         Json?    // 代码块
+  validationIssues   Json?    // 验证问题
   revisionCount      Int      @default(0)
   aiGenerationStatus ChapterAIGenerationStatus @default(MANUAL)
+
+  // 大纲字段（planner阶段创建时填写）
+  outlineDescription String?  // 大纲中的描述
+  keyPoints          Json?    // 关键点列表
 
   @@unique([courseId, slug])
   @@index([courseId, order])
@@ -208,10 +213,10 @@ model TutorialGeneration {
   course          Course?           @relation(fields: [courseId], references: [id], onDelete: SetNull)
 
   threadId        String?           @unique
-  langGraphState  Json?
 
-  researchData    Json?
-  outline         Json?
+  // 轻量级状态引用（不存储大数据）
+  currentChapterIndex Int           @default(0)
+  revisionAttempts    Json?         // Record<chapterId, attempts>
 
   submittedAt     DateTime?
   reviewedAt      DateTime?
@@ -221,8 +226,28 @@ model TutorialGeneration {
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
 
+  // 关联数据
+  searchResults   SearchResult[]
+  chapters        Chapter[]
+
   @@index([status])
   @@index([createdAt])
+}
+
+// 搜索结果表
+model SearchResult {
+  id              String   @id @default(cuid())
+  generationId    String
+  title           String
+  url             String
+  snippet         String
+  content         String?  // 可选：完整内容或摘要
+  relevanceScore  Float?   // 相关性评分
+  createdAt       DateTime @default(now())
+
+  generation      TutorialGeneration @relation(fields: [generationId], references: [id], onDelete: Cascade)
+
+  @@index([generationId])
 }
 
 model LangGraphCheckpoint {
@@ -248,7 +273,8 @@ enum GenerationStatus {
 // 章节AI生成状态
 enum ChapterAIGenerationStatus {
   MANUAL          // 人工创建
-  GENERATING      // 生成中
+  OUTLINE         // 大纲阶段创建
+  GENERATING      // 内容生成中
   VALIDATING      // 验证中
   READY           // 就绪待审核
   NEEDS_REVISION  // 需要修改

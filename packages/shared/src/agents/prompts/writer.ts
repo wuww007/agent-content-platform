@@ -1,6 +1,17 @@
-import { ChapterOutline, SearchResult } from '../state.js';
+interface OutlineInput {
+  order: number;
+  title: string;
+  description: string;
+  keyPoints: string[];
+}
 
-export function writeChapterPrompt(outline: ChapterOutline, searchResults: SearchResult[]): string {
+interface SearchResultInput {
+  title: string;
+  url: string;
+  snippet: string;
+}
+
+export function writeChapterPrompt(outline: OutlineInput, searchResults: SearchResultInput[]): string {
   const sourcesText = searchResults.slice(0, 2).map(r => `- ${r.title}: ${r.url}`).join('\n');
   return `SUMMARY ONLY (MAX 50 words): ${outline.title}
 

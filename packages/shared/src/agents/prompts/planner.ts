@@ -1,6 +1,10 @@
-import { SearchResult } from '../state.js';
+interface SearchResultInput {
+  title: string;
+  url: string;
+  snippet: string;
+}
 
-export function createOutlinePrompt(topic: string, searchResults: SearchResult[]): string {
+export function createOutlinePrompt(topic: string, searchResults: SearchResultInput[]): string {
   const sourcesText = searchResults.map((r, i) => `${i + 1}. ${r.title}\n   ${r.snippet}`).join('\n\n');
   return `You are an expert curriculum designer creating a tutorial on "${topic}".
 
