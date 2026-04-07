@@ -1,10 +1,18 @@
-import { createOutlineLLM } from '../../core/llm-tools.js';
-import { createOutlinePrompt } from '../prompts/planner.js';
-import { createOutlineRevisionPrompt } from '../prompts/planner-reviewer.js';
-import { TutorialGenState } from '../state.js';
-import { logger } from '../../core/logger.js';
-import { PrismaClient, GenerationStatus, ChapterAIGenerationStatus } from '@prisma/client';
-import { outlineSchema, OutlineOutput, OutlineReviewResult } from '../schemas/index.js';
+import { createOutlineLLM } from "../../core/llm-tools.js";
+import { createOutlinePrompt } from "../prompts/planner.js";
+import { createOutlineRevisionPrompt } from "../prompts/planner-reviewer.js";
+import { TutorialGenState } from "../state.js";
+import { logger } from "../../core/logger.js";
+import {
+  PrismaClient,
+  GenerationStatus,
+  ChapterAIGenerationStatus,
+} from "@prisma/client";
+import {
+  outlineSchema,
+  OutlineOutput,
+  OutlineReviewResult,
+} from "../schemas/index.js";
 
 const llm = createOutlineLLM();
 
@@ -15,12 +23,17 @@ export function setPlannerPrisma(client: PrismaClient) {
 }
 
 export async function plannerNode(
-  state: TutorialGenState
+  state: TutorialGenState,
 ): Promise<Partial<TutorialGenState>> {
-  logger.info({ topic: state.topic, generationId: state.generationId }, 'Starting planner node');
+  logger.info(
+    { topic: state.topic, generationId: state.generationId },
+    "Starting planner node",
+  );
 
   if (!prisma) {
-    throw new Error('Prisma client not set. Call setPlannerPrisma() before running the graph.');
+    throw new Error(
+      "Prisma client not set. Call setPlannerPrisma() before running the graph.",
+    );
   }
 
   try {
@@ -31,7 +44,9 @@ export async function plannerNode(
     });
 
     // 检查是否需要重新设计（审阅不通过）
-    const reviewResult = state.reviewResult || (existingGeneration?.outlineReviewResult as unknown as OutlineReviewResult);
+    const reviewResult =
+      state.reviewResult ||
+      (existingGeneration?.outlineReviewResult as unknown as OutlineReviewResult);
     const isRedesign = reviewResult && !reviewResult.isValid;
 
     // 保存旧章节信息（redesign 时需要用于生成 prompt）
@@ -43,8 +58,12 @@ export async function plannerNode(
       // 情况1：正常流程，已有章节且不需要重新设计
       if (chapterCount > 0 && !isRedesign) {
         logger.info(
-          { courseId: existingGeneration.course.id, chapterCount, generationId: state.generationId },
-          'Course and chapters already exist, skipping planner'
+          {
+            courseId: existingGeneration.course.id,
+            chapterCount,
+            generationId: state.generationId,
+          },
+          "Course and chapters already exist, skipping planner",
         );
         return {
           status: GenerationStatus.WRITING,
@@ -54,16 +73,20 @@ export async function plannerNode(
       // 情况2：需要重新设计
       if (isRedesign) {
         logger.info(
-          { courseId: existingGeneration.course.id, chapterCount, generationId: state.generationId },
-          'Redesigning outline based on review feedback'
+          {
+            courseId: existingGeneration.course.id,
+            chapterCount,
+            generationId: state.generationId,
+          },
+          "Redesigning outline based on review feedback",
         );
 
         // 删除旧章节和关联的 sections（course 保留，后续会更新）
         await prisma.section.deleteMany({
           where: {
             chapter: {
-              courseId: existingGeneration.course.id
-            }
+              courseId: existingGeneration.course.id,
+            },
           },
         });
         await prisma.chapter.deleteMany({
@@ -84,8 +107,11 @@ export async function plannerNode(
       } else {
         // 情况3：没有章节，course 保留，后续会在事务中填充章节
         logger.warn(
-          { courseId: existingGeneration.course.id, generationId: state.generationId },
-          'Course exists but has no chapters, will create chapters in transaction'
+          {
+            courseId: existingGeneration.course.id,
+            generationId: state.generationId,
+          },
+          "Course exists but has no chapters, will create chapters in transaction",
         );
         // 不删除 course，保留用于后续填充章节
       }
@@ -105,39 +131,46 @@ export async function plannerNode(
         oldChaptersForRedesign.map((c) => ({
           order: c.order,
           title: c.title,
-          description: c.description || '',
+          description: c.description || "",
           keyPoints: (c.keyPoints as string[]) || [],
           estimatedReadTime: c.estimatedTime || 10,
         })),
         reviewResult,
-        searchResults.map((r) => ({ title: r.title, snippet: r.snippet }))
+        searchResults.map((r) => ({ title: r.title, snippet: r.snippet })),
       );
     } else {
       prompt = createOutlinePrompt(
         state.topic,
-        searchResults.map((r) => ({ title: r.title, url: r.url, snippet: r.snippet }))
+        searchResults.map((r) => ({
+          title: r.title,
+          url: r.url,
+          snippet: r.snippet,
+        })),
       );
     }
 
     // withStructuredOutput 直接返回解析后的数据
-    const outline = await llm.invoke(prompt) as OutlineOutput;
+    const outline = (await llm.invoke(prompt)) as OutlineOutput;
 
     const parsed = outlineSchema.safeParse(outline);
     if (!parsed.success) {
-      logger.error({ error: parsed.error, outline }, 'Outline validation failed');
+      logger.error(
+        { error: parsed.error, outline },
+        "Outline validation failed",
+      );
       throw new Error(`Invalid outline format: ${parsed.error.message}`);
     }
 
     const validatedOutline = parsed.data;
 
     if (validatedOutline.chapters.length === 0) {
-      throw new Error('Outline contains no chapters');
+      throw new Error("Outline contains no chapters");
     }
 
     const slug = state.topic
       .toLowerCase()
-      .replace(/\s+/g, '-')
-      .replace(/[^a-z0-9-]/g, '');
+      .replace(/\s+/g, "-")
+      .replace(/[^a-z0-9-]/g, "");
 
     const courseSlug = `${slug}-${state.generationId.slice(0, 8)}`;
 
@@ -147,10 +180,19 @@ export async function plannerNode(
       include: { chapters: true },
     });
 
-    if (existingCourseCheck && existingCourseCheck.chapters.length > 0 && !isRedesign) {
+    if (
+      existingCourseCheck &&
+      existingCourseCheck.chapters.length > 0 &&
+      !isRedesign
+    ) {
       logger.info(
-        { courseId: existingCourseCheck.id, slug: courseSlug, generationId: state.generationId, chapterCount: existingCourseCheck.chapters.length },
-        'Course with chapters already exists, skipping'
+        {
+          courseId: existingCourseCheck.id,
+          slug: courseSlug,
+          generationId: state.generationId,
+          chapterCount: existingCourseCheck.chapters.length,
+        },
+        "Course with chapters already exists, skipping",
       );
       return {
         status: GenerationStatus.WRITING,
@@ -166,11 +208,16 @@ export async function plannerNode(
       });
 
       let courseId: string;
-
+      logger.info(`existing course ${existingCourse?.slug || ""}`);
       if (existingCourse) {
         logger.info(
-          { courseId: existingCourse.id, slug: courseSlug, generationId: state.generationId, chapterCount: existingCourse.chapters.length },
-          'Course exists, updating title and replacing chapters'
+          {
+            courseId: existingCourse.id,
+            slug: courseSlug,
+            generationId: state.generationId,
+            chapterCount: existingCourse.chapters.length,
+          },
+          "Course exists, updating title and replacing chapters",
         );
 
         // 更新 course 标题
@@ -193,6 +240,7 @@ export async function plannerNode(
           });
         }
       } else {
+        logger.info(`Try to create course ${courseSlug}`);
         // 创建新 course
         const newCourse = await tx.course.create({
           data: {
@@ -206,7 +254,7 @@ export async function plannerNode(
         courseId = newCourse.id;
         logger.info(
           { courseId, slug: courseSlug, generationId: state.generationId },
-          'Created new course'
+          "Created new course",
         );
       }
 
@@ -220,8 +268,8 @@ export async function plannerNode(
             slug: chapterSlug,
             title: chapterOutline.title,
             description: chapterOutline.description,
-            content: '',
-            difficulty: 'intermediate',
+            content: "",
+            difficulty: "intermediate",
             estimatedTime: chapterOutline.estimatedReadTime,
             order: chapterOutline.order,
             isPublished: false,
@@ -243,8 +291,13 @@ export async function plannerNode(
     });
 
     logger.info(
-      { chapterCount: validatedOutline.chapters.length, courseId: course.id, generationId: state.generationId, isRedesign },
-      'Planning completed, chapters created in database'
+      {
+        chapterCount: validatedOutline.chapters.length,
+        courseId: course.id,
+        generationId: state.generationId,
+        isRedesign,
+      },
+      "Planning completed, chapters created in database",
     );
 
     return {
@@ -253,7 +306,10 @@ export async function plannerNode(
       reviewResult: undefined,
     };
   } catch (error) {
-    logger.error({ err: error, generationId: state.generationId }, 'Planner node failed');
+    logger.error(
+      { err: error, generationId: state.generationId },
+      "Planner node failed",
+    );
     throw error;
   }
 }
