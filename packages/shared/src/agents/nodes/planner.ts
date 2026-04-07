@@ -67,12 +67,8 @@ export async function plannerNode(
           where: { courseId: existingGeneration.course.id },
         });
 
-        // 清除 TutorialGeneration 的 checkpoint，让流程重新开始
-        await prisma.langGraphCheckpoint.deleteMany({
-          where: { threadId: state.generationId },
-        });
-
-        // 清除 writing 相关的状态
+        // 注意：不清除 checkpoint，保留 research 结果
+        // 只重置章节进度，writing 阶段会重新开始
         await prisma.tutorialGeneration.update({
           where: { id: state.generationId },
           data: {
