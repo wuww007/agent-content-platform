@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "tsx watch --ignore ../../packages/shared/dist/** src/worker.ts",
+    "dev": "npm run build && npm run start",
     "start": "node dist/worker.js",
     "build": "tsc"
   },

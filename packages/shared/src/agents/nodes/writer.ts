@@ -1,12 +1,12 @@
-import { createAnthropicClient } from '../../core/anthropic-client.js';
+import { createChapterLLM } from '../../core/llm-tools.js';
 import { writeChapterPrompt } from '../prompts/writer.js';
 import { TutorialGenState } from '../state.js';
 import { logger } from '../../core/logger.js';
 import { PrismaClient, GenerationStatus, ChapterAIGenerationStatus } from '@prisma/client';
+import { chapterContentSchema, ChapterContentOutput } from '../schemas/index.js';
 
-const model = createAnthropicClient({ temperature: 0.4, maxTokens: 1500 });
+const llm = createChapterLLM();
 
-// 声明 prisma 变量类型
 let prisma: PrismaClient | undefined;
 
 export function setWriterPrisma(client: PrismaClient) {
@@ -14,17 +14,10 @@ export function setWriterPrisma(client: PrismaClient) {
 }
 
 export function shouldContinueWriting(state: TutorialGenState): 'write' | 'validate' {
-  // 如果状态已经是 VALIDATING，说明所有章节已完成
   if (state.status === GenerationStatus.VALIDATING) {
     return 'validate';
   }
   return 'write';
-}
-
-interface CodeBlock {
-  language: string;
-  code: string;
-  description: string;
 }
 
 export async function writerNode(
@@ -34,7 +27,6 @@ export async function writerNode(
     throw new Error('Prisma client not set. Call setWriterPrisma() before running the graph.');
   }
 
-  // 获取所有章节
   const chapters = await prisma.chapter.findMany({
     where: { generationId: state.generationId },
     orderBy: { order: 'asc' },
@@ -44,7 +36,6 @@ export async function writerNode(
     throw new Error('No chapters found for this generation');
   }
 
-  // 检查是否已完成所有章节
   if (state.currentChapterIndex >= chapters.length) {
     logger.info(
       { generationId: state.generationId, totalChapters: chapters.length },
@@ -62,7 +53,6 @@ export async function writerNode(
     'Starting writer node for chapter'
   );
 
-  // 幂等性检查：如果章节已有内容，跳过写入
   if (currentChapter.content && currentChapter.content.length > 0) {
     logger.info(
       { chapter: currentChapter.title, index: state.currentChapterIndex, generationId: state.generationId },
@@ -80,7 +70,6 @@ export async function writerNode(
     };
   }
 
-  // 获取搜索结果用于上下文
   const searchResults = await prisma.searchResult.findMany({
     where: { generationId: state.generationId },
     select: { title: true, url: true, snippet: true },
@@ -97,60 +86,27 @@ export async function writerNode(
       searchResults.map((r) => ({ title: r.title, url: r.url, snippet: r.snippet }))
     );
 
-    const response = await model.invoke(prompt);
-    const content = response.content as string;
+    // withStructuredOutput 直接返回解析后的数据
+    const result = await llm.invoke(prompt) as ChapterContentOutput;
 
-    // 解析 AI 返回的内容
-    let chapterContent: string = '';
-    let codeBlocks: CodeBlock[] = [];
-
-    try {
-      // Clean content - remove BOM and normalize
-      let cleanContent = content.replace(/^\uFEFF/, '').trim();
-
-      // Try to extract JSON from markdown code block first
-      const codeBlockMatch = cleanContent.match(/```(?:json)?\s*([\s\S]*?)```/);
-      let jsonContent = codeBlockMatch ? codeBlockMatch[1].trim() : cleanContent;
-
-      // Try direct JSON parse first
-      let parsed = null;
-      try {
-        parsed = JSON.parse(jsonContent);
-      } catch {
-        // If direct parse fails, try finding braces
-        const firstBrace = jsonContent.indexOf('{');
-        const lastBrace = jsonContent.lastIndexOf('}');
-
-        if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
-          let jsonStr = jsonContent.slice(firstBrace, lastBrace + 1);
-          // Fix trailing commas
-          jsonStr = jsonStr.replace(/,(\s*[}\]])/g, '$1');
-          try {
-            parsed = JSON.parse(jsonStr);
-          } catch (e) {
-            logger.debug({ jsonStr: jsonStr.slice(0, 200) }, 'Brace extraction failed');
-          }
-        }
-      }
-
-      if (parsed) {
-        chapterContent = parsed.content || '';
-        codeBlocks = parsed.codeBlocks || [];
-      } else {
-        logger.warn({ content: cleanContent.slice(0, 300) }, 'No valid JSON parsed, using fallback');
-        chapterContent = cleanContent;
-      }
-    } catch (e) {
-      logger.error({ err: e, content: content.slice(0, 300) }, 'Failed to parse chapter content');
-      chapterContent = content;
+    const parsed = chapterContentSchema.safeParse(result);
+    if (!parsed.success) {
+      logger.error({ error: parsed.error, result }, 'Chapter content validation failed');
+      throw new Error(`Invalid chapter format: ${parsed.error.message}`);
     }
 
-    // 更新 Chapter 记录
+    const { content, codeBlocks } = parsed.data;
+
+    if (!content || content.length < 50) {
+      logger.warn({ contentLength: content?.length }, 'Generated content is too short');
+      throw new Error('Generated chapter content is too short');
+    }
+
     await prisma.chapter.update({
       where: { id: currentChapter.id },
       data: {
-        content: chapterContent,
-        originalContent: chapterContent,
+        content,
+        originalContent: content,
         codeBlocks: codeBlocks as any,
         aiGenerationStatus: ChapterAIGenerationStatus.GENERATING,
       },
@@ -163,7 +119,6 @@ export async function writerNode(
       'Chapter writing completed'
     );
 
-    // 如果还有更多章节，继续写；否则进入验证阶段
     if (nextIndex >= chapters.length) {
       return {
         currentChapterIndex: nextIndex,
