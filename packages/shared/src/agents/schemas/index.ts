@@ -14,9 +14,9 @@ export const outlineChapterSchema = z.object({
 export const outlineSchema = z.object({
   chapters: z
     .array(outlineChapterSchema)
-    .min(3)
-    .max(20)
-    .describe('课程大纲章节列表'),
+    .min(4)
+    .max(12)
+    .describe('课程大纲章节列表（根据topic复杂度，4-12章）'),
 });
 
 export const codeBlockSchema = z.object({
