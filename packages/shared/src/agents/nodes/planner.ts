@@ -24,6 +24,7 @@ export async function plannerNode(
   }
 
   try {
+    // 先获取当前状态
     const existingGeneration = await prisma.tutorialGeneration.findUnique({
       where: { id: state.generationId },
       include: { course: { include: { chapters: true } } },
@@ -36,8 +37,8 @@ export async function plannerNode(
     if (existingGeneration?.course) {
       const chapterCount = existingGeneration.course.chapters.length;
 
+      // 情况1：正常流程，已有章节且不需要重新设计
       if (chapterCount > 0 && !isRedesign) {
-        // 已有章节且不需要重新设计，跳过
         logger.info(
           { courseId: existingGeneration.course.id, chapterCount, generationId: state.generationId },
           'Course and chapters already exist, skipping planner'
@@ -47,19 +48,39 @@ export async function plannerNode(
         };
       }
 
+      // 情况2：需要重新设计
       if (isRedesign) {
-        // 需要重新设计：删除旧章节但保留 course
         logger.info(
           { courseId: existingGeneration.course.id, chapterCount, generationId: state.generationId },
           'Redesigning outline based on review feedback'
         );
 
-        // 删除旧章节
+        // 删除旧章节和关联的 sections
+        await prisma.section.deleteMany({
+          where: {
+            chapter: {
+              courseId: existingGeneration.course.id
+            }
+          },
+        });
         await prisma.chapter.deleteMany({
           where: { courseId: existingGeneration.course.id },
         });
+
+        // 清除 TutorialGeneration 的 checkpoint，让流程重新开始
+        await prisma.langGraphCheckpoint.deleteMany({
+          where: { threadId: state.generationId },
+        });
+
+        // 清除 writing 相关的状态
+        await prisma.tutorialGeneration.update({
+          where: { id: state.generationId },
+          data: {
+            currentChapterIndex: 0,
+          },
+        });
       } else {
-        // 没有章节，删除空的 course
+        // 情况3：没有章节，删除空的 course
         logger.warn(
           { courseId: existingGeneration.course.id, generationId: state.generationId },
           'Course exists but has no chapters, cleaning up and recreating'
