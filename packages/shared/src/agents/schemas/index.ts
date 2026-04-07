@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+// Re-export reviewer schemas
+export * from './reviewer.js';
+
 export const outlineChapterSchema = z.object({
   order: z.number().int().positive().describe('章节顺序编号，从1开始'),
   title: z.string().min(1).max(200).describe('章节标题'),

@@ -1,0 +1,489 @@
+"use client";
+
+import { useState, useEffect } from "react";
+
+interface Generation {
+  id: string;
+  topic: string;
+  targetAudience: string;
+  status: string;
+  createdAt: string;
+  courseId: string | null;
+  chapterCount: number;
+}
+
+interface Chapter {
+  order: number;
+  title: string;
+  aiGenerationStatus: string;
+  revisionCount: number;
+}
+
+interface GenerationDetail extends Generation {
+  chapters: Chapter[];
+}
+
+const restartOptions = [
+  { value: "RESEARCHING", label: "从研究开始（全新生成）" },
+  { value: "PLANNING", label: "从规划开始（跳过研究）" },
+  { value: "WRITING", label: "从写作开始（跳过研究、规划）" },
+  { value: "VALIDATING", label: "从验证开始（仅验证和审核）" },
+];
+
+const statusMap: Record<string, { label: string; className: string }> = {
+  RESEARCHING: { label: "研究中", className: "bg-blue-100 text-blue-800" },
+  PLANNING: { label: "规划中", className: "bg-pink-100 text-pink-800" },
+  WRITING: { label: "写作中", className: "bg-amber-100 text-amber-800" },
+  VALIDATING: { label: "验证中", className: "bg-indigo-100 text-indigo-800" },
+  PENDING_REVIEW: { label: "待审核", className: "bg-yellow-100 text-yellow-800" },
+  APPROVED: { label: "已通过", className: "bg-green-100 text-green-800" },
+  REJECTED: { label: "已拒绝", className: "bg-red-100 text-red-800" },
+  FAILED: { label: "失败", className: "bg-gray-100 text-gray-800" },
+};
+
+export default function Home() {
+  const [generations, setGenerations] = useState<Generation[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [topic, setTopic] = useState("");
+  const [targetAudience, setTargetAudience] = useState("developers");
+  const [submitting, setSubmitting] = useState(false);
+  const [selectedGeneration, setSelectedGeneration] = useState<GenerationDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [reviewComment, setReviewComment] = useState("");
+  const [restartFrom, setRestartFrom] = useState<string>("RESEARCHING");
+  const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
+  const [workerStatus, setWorkerStatus] = useState<{ healthy: boolean; workers: number; loading: boolean }>({ healthy: false, workers: 0, loading: true });
+
+  const fetchGenerations = async () => {
+    try {
+      const res = await fetch("/api/generations");
+      const data = await res.json();
+      setGenerations(data.generations || []);
+    } catch (err) {
+      showToast("加载失败", "error");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const checkWorkerStatus = async () => {
+    try {
+      const res = await fetch("/api/health/worker");
+      const data = await res.json();
+      setWorkerStatus({
+        healthy: res.ok,
+        workers: data.workers || 0,
+        loading: false,
+      });
+    } catch (err) {
+      setWorkerStatus({ healthy: false, workers: 0, loading: false });
+    }
+  };
+
+  useEffect(() => {
+    fetchGenerations();
+    checkWorkerStatus();
+    const interval = setInterval(() => {
+      fetchGenerations();
+      checkWorkerStatus();
+    }, 10000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const showToast = (message: string, type: "success" | "error") => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3000);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+
+    try {
+      const res = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ topic, targetAudience }),
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        showToast("任务创建成功", "success");
+        setTopic("");
+        fetchGenerations();
+      } else if (res.status === 503) {
+        showToast(data.error || "Worker 未运行，请联系管理员启动", "error");
+      } else {
+        showToast(data.error || "创建失败", "error");
+      }
+    } catch (err) {
+      showToast("网络错误", "error");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const viewDetail = async (id: string) => {
+    setDetailLoading(true);
+    try {
+      const res = await fetch(`/api/status/${id}`);
+      const data = await res.json();
+      setSelectedGeneration(data);
+    } catch (err) {
+      showToast("加载详情失败", "error");
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const handleReview = async (action: "approve" | "reject" | "revise") => {
+    if (!selectedGeneration) return;
+
+    const body: Record<string, string> = {};
+    if (action === "reject") body.reason = reviewComment;
+    if (action === "revise") {
+      body.feedback = reviewComment;
+      body.restartFrom = restartFrom;
+    }
+
+    try {
+      const res = await fetch(`/api/review/${selectedGeneration.id}/${action}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+
+      if (res.ok) {
+        showToast(action === "revise" ? "重新生成任务已创建" : "操作成功", "success");
+        setSelectedGeneration(null);
+        setRestartFrom("RESEARCHING"); // 重置选择
+        setReviewComment(""); // 清空评论
+        fetchGenerations();
+      } else if (res.status === 409) {
+        // 任务正在处理中，无法重新生成
+        const data = await res.json();
+        showToast(data.error || "任务正在处理中，请稍后再试", "error");
+      } else {
+        const data = await res.json();
+        showToast(data.error || "操作失败", "error");
+      }
+    } catch (err) {
+      showToast("网络错误", "error");
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!confirm("确定要删除这个失败的任务吗？")) return;
+
+    try {
+      const res = await fetch(`/api/generations/${id}`, {
+        method: "DELETE",
+      });
+
+      if (res.ok) {
+        showToast("删除成功", "success");
+        setSelectedGeneration(null);
+        fetchGenerations();
+      } else {
+        const data = await res.json();
+        showToast(data.error || "删除失败", "error");
+      }
+    } catch (err) {
+      showToast("网络错误", "error");
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <div className="max-w-5xl mx-auto p-6">
+        {/* Toast */}
+        {toast && (
+          <div
+            className={`fixed bottom-4 right-4 px-6 py-3 rounded-lg text-white z-50 transition-opacity ${
+              toast.type === "success" ? "bg-green-500" : "bg-red-500"
+            }`}
+          >
+            {toast.message}
+          </div>
+        )}
+
+        {/* Header */}
+        <div className="mb-8 flex justify-between items-start">
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900">AI 课程生成平台</h1>
+            <p className="text-gray-600 mt-1">创建和管理 AI 生成的课程内容</p>
+          </div>
+          {/* Worker Status Indicator */}
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border">
+            {workerStatus.loading ? (
+              <>
+                <div className="w-2 h-2 rounded-full bg-gray-400 animate-pulse" />
+                <span className="text-sm text-gray-600">检查中...</span>
+              </>
+            ) : workerStatus.healthy ? (
+              <>
+                <div className="w-2 h-2 rounded-full bg-green-500" />
+                <span className="text-sm text-green-700">
+                  Worker 运行中 ({workerStatus.workers}个)
+                </span>
+              </>
+            ) : (
+              <>
+                <div className="w-2 h-2 rounded-full bg-red-500" />
+                <span className="text-sm text-red-700">Worker 未运行</span>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Create Form */}
+        <div className="bg-white rounded-lg shadow-sm border p-6 mb-6">
+          <h2 className="text-lg font-semibold mb-4">创建新课程</h2>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                课程主题
+              </label>
+              <input
+                type="text"
+                value={topic}
+                onChange={(e) => setTopic(e.target.value)}
+                placeholder="例如：React 基础教程"
+                className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                目标受众
+              </label>
+              <input
+                type="text"
+                value={targetAudience}
+                onChange={(e) => setTargetAudience(e.target.value)}
+                placeholder="例如：前端初学者"
+                className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={submitting || !workerStatus.healthy}
+              title={!workerStatus.healthy ? "Worker 未运行，无法创建任务" : ""}
+              className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors"
+            >
+              {submitting ? "创建中..." : !workerStatus.healthy ? "Worker 未运行" : "开始生成"}
+            </button>
+          </form>
+        </div>
+
+        {/* Generations List */}
+        <div className="bg-white rounded-lg shadow-sm border">
+          <div className="p-6 border-b flex justify-between items-center">
+            <h2 className="text-lg font-semibold">生成任务列表</h2>
+            <button
+              onClick={fetchGenerations}
+              className="text-sm text-gray-600 hover:text-gray-900 px-3 py-1 border rounded-lg hover:bg-gray-50"
+            >
+              刷新
+            </button>
+          </div>
+
+          {loading ? (
+            <div className="p-12 text-center text-gray-500">加载中...</div>
+          ) : generations.length === 0 ? (
+            <div className="p-12 text-center text-gray-500">暂无任务</div>
+          ) : (
+            <div className="divide-y">
+              {generations.map((gen) => {
+                const status = statusMap[gen.status] || {
+                  label: gen.status,
+                  className: "bg-gray-100 text-gray-800",
+                };
+                return (
+                  <div
+                    key={gen.id}
+                    className="p-4 hover:bg-gray-50 flex items-center justify-between"
+                  >
+                    <div>
+                      <h3 className="font-medium text-gray-900">{gen.topic}</h3>
+                      <p className="text-sm text-gray-500 mt-0.5">
+                        {new Date(gen.createdAt).toLocaleString("zh-CN")} ·{" "}
+                        {gen.chapterCount} 个章节
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span
+                        className={`px-2.5 py-1 rounded-full text-xs font-medium ${status.className}`}
+                      >
+                        {status.label}
+                      </span>
+                      <button
+                        onClick={() => viewDetail(gen.id)}
+                        className="text-sm text-blue-600 hover:text-blue-800 px-3 py-1 border border-blue-200 rounded-lg hover:bg-blue-50"
+                      >
+                        查看
+                      </button>
+                      {gen.status === "FAILED" && (
+                        <button
+                          onClick={() => handleDelete(gen.id)}
+                          className="text-sm text-red-600 hover:text-red-800 px-3 py-1 border border-red-200 rounded-lg hover:bg-red-50"
+                        >
+                          删除
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Detail Modal */}
+      {selectedGeneration && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-40 p-4">
+          <div className="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-hidden">
+            <div className="p-6 border-b flex justify-between items-center">
+              <h2 className="text-lg font-semibold">任务详情</h2>
+              <button
+                onClick={() => setSelectedGeneration(null)}
+                className="text-gray-400 hover:text-gray-600 text-2xl"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="p-6 overflow-y-auto max-h-[calc(90vh-140px)]">
+              {detailLoading ? (
+                <div className="text-center py-8">加载中...</div>
+              ) : (
+                <>
+                  <div className="space-y-4 mb-6">
+                    <div className="flex">
+                      <span className="w-20 text-gray-500">状态</span>
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                          statusMap[selectedGeneration.status]?.className
+                        }`}
+                      >
+                        {statusMap[selectedGeneration.status]?.label}
+                      </span>
+                    </div>
+                    <div className="flex">
+                      <span className="w-20 text-gray-500">主题</span>
+                      <span className="text-gray-900">
+                        {selectedGeneration.topic}
+                      </span>
+                    </div>
+                    <div className="flex">
+                      <span className="w-20 text-gray-500">受众</span>
+                      <span className="text-gray-900">
+                        {selectedGeneration.targetAudience}
+                      </span>
+                    </div>
+                    <div className="flex">
+                      <span className="w-20 text-gray-500">创建时间</span>
+                      <span className="text-gray-900">
+                        {new Date(selectedGeneration.createdAt).toLocaleString(
+                          "zh-CN"
+                        )}
+                      </span>
+                    </div>
+                    {selectedGeneration.courseId && (
+                      <div className="flex">
+                        <span className="w-20 text-gray-500">课程ID</span>
+                        <span className="text-gray-900 font-mono text-sm">
+                          {selectedGeneration.courseId}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  {selectedGeneration.chapters?.length > 0 && (
+                    <div className="mb-6">
+                      <h3 className="text-sm font-medium text-gray-700 uppercase tracking-wide mb-3">
+                        章节列表
+                      </h3>
+                      <div className="space-y-2">
+                        {selectedGeneration.chapters.map((ch) => (
+                          <div
+                            key={ch.order}
+                            className="bg-gray-50 rounded-lg p-3"
+                          >
+                            <div className="font-medium">
+                              {ch.order}. {ch.title}
+                            </div>
+                            <div className="text-sm text-gray-500 mt-0.5">
+                              {ch.aiGenerationStatus}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {selectedGeneration.status === "PENDING_REVIEW" && (
+                    <div className="border-t pt-4">
+                      <textarea
+                        value={reviewComment}
+                        onChange={(e) => setReviewComment(e.target.value)}
+                        placeholder="审核意见（可选）"
+                        className="w-full px-3 py-2 border rounded-lg mb-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        rows={3}
+                      />
+                      <div className="flex gap-3">
+                        <button
+                          onClick={() => handleReview("approve")}
+                          className="flex-1 bg-green-600 text-white py-2 rounded-lg hover:bg-green-700"
+                        >
+                          通过
+                        </button>
+                        <button
+                          onClick={() => handleReview("reject")}
+                          className="flex-1 bg-red-600 text-white py-2 rounded-lg hover:bg-red-700"
+                        >
+                          拒绝
+                        </button>
+                      </div>
+                      <div className="mt-3 flex gap-3">
+                        <select
+                          value={restartFrom}
+                          onChange={(e) => setRestartFrom(e.target.value)}
+                          className="flex-1 px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                        >
+                          {restartOptions.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          onClick={() => handleReview("revise")}
+                          className="flex-1 bg-gray-600 text-white py-2 rounded-lg hover:bg-gray-700"
+                        >
+                          重新生成
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {selectedGeneration.status === "FAILED" && (
+                    <div className="border-t pt-4">
+                      <button
+                        onClick={() => handleDelete(selectedGeneration.id)}
+                        className="w-full bg-red-600 text-white py-2 rounded-lg hover:bg-red-700"
+                      >
+                        删除任务
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

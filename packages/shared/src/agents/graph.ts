@@ -5,9 +5,11 @@ import { plannerNode } from './nodes/planner.js';
 import { writerNode, shouldContinueWriting } from './nodes/writer.js';
 import { validatorNode, shouldContinueValidating } from './nodes/validator.js';
 import { humanReviewNode } from './nodes/human-review.js';
+import { plannerReviewerNode, shouldContinueReview } from './nodes/planner-reviewer.js';
 import { PrismaCheckpointer } from './checkpointer.js';
 import { PrismaClient } from '@prisma/client';
 import { GenerationStatus } from '@prisma/client';
+import { OutlineReviewResult } from './schemas/reviewer.js';
 
 // Reducer function for revision attempts
 function mergeRevisionAttempts(
@@ -20,6 +22,14 @@ function mergeRevisionAttempts(
 // Reducer function for status
 function replaceStatus(left: GenerationStatus, right: GenerationStatus): GenerationStatus {
   return right;
+}
+
+// Reducer function for review result
+function mergeReviewResult(
+  left: OutlineReviewResult | undefined,
+  right: OutlineReviewResult | undefined
+): OutlineReviewResult | undefined {
+  return right ?? left;
 }
 
 const TutorialState = Annotation.Root({
@@ -38,6 +48,10 @@ const TutorialState = Annotation.Root({
     reducer: mergeRevisionAttempts,
     default: () => ({}),
   }),
+  reviewResult: Annotation<OutlineReviewResult | undefined>({
+    reducer: mergeReviewResult,
+    default: () => undefined,
+  }),
   finalStatus: Annotation<GenerationStatus | undefined>(),
 });
 
@@ -47,12 +61,21 @@ export function createTutorialGraph(prisma: PrismaClient) {
   const workflow = new StateGraph(TutorialState)
     .addNode('research', researchNode)
     .addNode('planner', plannerNode)
+    .addNode('plannerReviewer', plannerReviewerNode)
     .addNode('writer', writerNode)
     .addNode('validator', validatorNode)
     .addNode('humanReview', humanReviewNode)
     .addEdge(START, 'research')
     .addEdge('research', 'planner')
-    .addEdge('planner', 'writer')
+    .addConditionalEdges('planner', shouldContinueReview, {
+      approve: 'plannerReviewer',
+      revise: 'plannerReviewer',
+    })
+    .addConditionalEdges('plannerReviewer', shouldContinueReview, {
+      approve: 'writer',
+      revise: 'planner',
+      reject: 'planner',
+    })
     .addConditionalEdges('writer', shouldContinueWriting, {
       write: 'writer',
       validate: 'validator',

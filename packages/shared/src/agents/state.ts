@@ -1,4 +1,5 @@
 import { GenerationStatus } from '@prisma/client';
+import { OutlineReviewResult } from './schemas/reviewer.js';
 
 // ============================================
 // 精简版状态定义 - 大数据存储在数据库表中
@@ -17,6 +18,9 @@ export interface TutorialGenState {
 
   // 修订记录: chapterId -> 修订次数
   revisionAttempts: Record<string, number>;
+
+  // 大纲审阅结果
+  reviewResult?: OutlineReviewResult;
 
   // 最终状态
   finalStatus?: GenerationStatus;

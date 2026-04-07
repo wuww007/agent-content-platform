@@ -159,34 +159,54 @@ function determineStatusFromState(
   return GenerationStatus.RESEARCHING;
 }
 
+// 正在处理的任务集合（用于幂等性检查）
+const processingJobs = new Set<string>();
+
 const worker = new Worker<GenerationJobData>(
   "tutorial-generation",
   async (job) => {
-    let attempts = 0;
-    let lastError: Error | undefined;
+    const { generationId } = job.data;
 
-    while (attempts < MAX_RETRIES) {
-      try {
-        return await processJob(job);
-      } catch (error) {
-        attempts++;
-        lastError = error as Error;
-
-        if (attempts < MAX_RETRIES) {
-          logger.warn(
-            {
-              generationId: job.data.generationId,
-              attempt: attempts,
-              jobId: job.id,
-            },
-            `Job failed, retrying in ${RETRY_DELAY_MS}ms...`,
-          );
-          await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
-        }
-      }
+    // 幂等性检查：如果任务已经在处理中，跳过
+    if (processingJobs.has(generationId)) {
+      logger.warn(
+        { generationId, jobId: job.id },
+        "Job already being processed, skipping duplicate"
+      );
+      return;
     }
 
-    throw lastError;
+    processingJobs.add(generationId);
+
+    try {
+      let attempts = 0;
+      let lastError: Error | undefined;
+
+      while (attempts < MAX_RETRIES) {
+        try {
+          return await processJob(job);
+        } catch (error) {
+          attempts++;
+          lastError = error as Error;
+
+          if (attempts < MAX_RETRIES) {
+            logger.warn(
+              {
+                generationId: job.data.generationId,
+                attempt: attempts,
+                jobId: job.id,
+              },
+              `Job failed, retrying in ${RETRY_DELAY_MS}ms...`,
+            );
+            await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+          }
+        }
+      }
+
+      throw lastError;
+    } finally {
+      processingJobs.delete(generationId);
+    }
   },
   {
     connection: redisConnection,
