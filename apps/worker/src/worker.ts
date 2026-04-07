@@ -11,8 +11,8 @@ const redisConnection = {
 const MAX_RETRIES = 3;
 const RETRY_DELAY_MS = 5000;
 
-// 创建恢复队列用于处理重启后的任务
-const resumeQueue = new Queue('tutorial-generation-resume', {
+// 创建主任务队列（用于恢复时检查任务状态）
+const generationQueue = new Queue('tutorial-generation', {
   connection: redisConnection,
 });
 
@@ -232,31 +232,7 @@ async function resumePendingJobs() {
         where: { threadId: job.id },
       });
 
-      if (checkpoint) {
-        logger.info(
-          { generationId: job.id, status: job.status, topic: job.topic },
-          'Resuming pending job'
-        );
-
-        // 将任务重新加入队列
-        await resumeQueue.add(
-          'resume-generation',
-          {
-            generationId: job.id,
-            topic: job.topic,
-            targetAudience: job.targetAudience,
-            isResume: true, // 标记为恢复任务
-          },
-          {
-            jobId: `resume-${job.id}`, // 使用固定的 jobId 避免重复
-            attempts: 3,
-            backoff: {
-              type: 'exponential',
-              delay: 5000,
-            },
-          }
-        );
-      } else {
+      if (!checkpoint) {
         // 没有 checkpoint 但需要标记为 FAILED
         logger.warn(
           { generationId: job.id, status: job.status },
@@ -266,7 +242,52 @@ async function resumePendingJobs() {
           where: { id: job.id },
           data: { status: GenerationStatus.FAILED },
         });
+        continue;
       }
+
+      // 检查原队列中是否已存在该任务
+      const existingJob = await generationQueue.getJob(job.id);
+      if (existingJob) {
+        const state = await existingJob.getState();
+        // 如果任务已经在队列中（waiting, active, delayed），跳过恢复
+        if (['waiting', 'active', 'delayed'].includes(state)) {
+          logger.info(
+            { generationId: job.id, state },
+            'Job already exists in queue, skipping resume'
+          );
+          continue;
+        }
+        // 如果是 stalled/failed/completed 等状态，先移除旧任务
+        logger.info(
+          { generationId: job.id, state },
+          'Removing old job before resume'
+        );
+        await existingJob.remove();
+      }
+
+      logger.info(
+        { generationId: job.id, status: job.status, topic: job.topic },
+        'Resuming pending job'
+      );
+
+      // 使用相同的 jobId 加入原队列
+      await generationQueue.add(
+        'generate-tutorial',
+        {
+          generationId: job.id,
+          topic: job.topic,
+          targetAudience: job.targetAudience,
+          isResume: true,
+        },
+        {
+          jobId: job.id,
+          attempts: 3,
+          backoff: {
+            type: 'exponential',
+            delay: 5000,
+          },
+        }
+      );
     }
   } catch (error) {
     logger.error({ err: error }, 'Failed to resume pending jobs');
@@ -310,24 +331,6 @@ const worker = new Worker<GenerationJobData>(
   }
 );
 
-// 恢复队列的 worker
-const resumeWorker = new Worker<GenerationJobData>(
-  'tutorial-generation-resume',
-  async (job) => {
-    // 恢复任务使用相同的处理逻辑
-    return await processJob(job);
-  },
-  {
-    connection: redisConnection,
-    concurrency: parseInt(process.env.WORKER_CONCURRENCY || '2'),
-    limiter: {
-      max: 10,
-      duration: 60000,
-    },
-    lockDuration: 120000,
-    maxStalledCount: 5,
-  }
-);
 
 // 事件监听
 worker.on('completed', (job) => {
@@ -347,19 +350,6 @@ worker.on('error', (err) => {
   logger.error({ error: err }, 'Worker error');
 });
 
-// 恢复队列的事件监听
-resumeWorker.on('completed', (job) => {
-  logger.info({ jobId: job?.id, generationId: job?.data.generationId }, 'Resumed job completed');
-});
-
-resumeWorker.on('failed', (job, err) => {
-  logger.error({
-    jobId: job?.id,
-    generationId: job?.data.generationId,
-    error: err,
-  }, 'Resumed job failed');
-});
-
 // 健康检查
 let isHealthy = true;
 
@@ -373,10 +363,6 @@ worker.on('closed', () => {
   isHealthy = false;
 });
 
-resumeWorker.on('ready', () => {
-  logger.info('Resume worker is ready');
-});
-
 // 优雅关闭
 async function gracefulShutdown(signal: string) {
   logger.info({ signal }, 'Received shutdown signal, starting graceful shutdown...');
@@ -385,8 +371,7 @@ async function gracefulShutdown(signal: string) {
 
   try {
     await worker.close();
-    await resumeWorker.close();
-    await resumeQueue.close();
+    await generationQueue.close();
     await prisma.$disconnect();
     logger.info('Graceful shutdown completed');
     process.exit(0);
