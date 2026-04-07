@@ -148,46 +148,52 @@ export async function plannerNode(
 
     const courseSlug = `${slug}-${state.generationId.slice(0, 8)}`;
 
-    // 幂等性检查：检查是否已存在相同 slug 的 course
-    const existingCourse = await prisma.course.findUnique({
+    // 先检查是否已存在有效的 course（非 redesign 情况）
+    const existingCourseCheck = await prisma.course.findUnique({
       where: { slug: courseSlug },
       include: { chapters: true },
     });
 
-    if (existingCourse) {
-      // 检查是否已有章节（正常流程）
-      if (existingCourse.chapters.length > 0 && !isRedesign) {
-        logger.info(
-          { courseId: existingCourse.id, slug: courseSlug, generationId: state.generationId, chapterCount: existingCourse.chapters.length },
-          'Course with chapters already exists, skipping'
-        );
-        return {
-          status: GenerationStatus.WRITING,
-        };
-      }
-
-      // Redesign 流程或空 course：删除后重新创建
+    if (existingCourseCheck && existingCourseCheck.chapters.length > 0 && !isRedesign) {
       logger.info(
-        { courseId: existingCourse.id, slug: courseSlug, generationId: state.generationId, isRedesign, chapterCount: existingCourse.chapters.length },
-        'Deleting existing course before creating new one'
+        { courseId: existingCourseCheck.id, slug: courseSlug, generationId: state.generationId, chapterCount: existingCourseCheck.chapters.length },
+        'Course with chapters already exists, skipping'
       );
-
-      // 先删除关联的 sections 和 chapters（如果有）
-      if (existingCourse.chapters.length > 0) {
-        await prisma.section.deleteMany({
-          where: { chapter: { courseId: existingCourse.id } },
-        });
-        await prisma.chapter.deleteMany({
-          where: { courseId: existingCourse.id },
-        });
-      }
-
-      await prisma.course.delete({
-        where: { id: existingCourse.id },
-      });
+      return {
+        status: GenerationStatus.WRITING,
+      };
     }
 
+    // 使用事务确保幂等性：删除-创建 在一个事务中完成
     const course = await prisma.$transaction(async (tx) => {
+      // 再次检查是否已存在相同 slug 的 course（防止并发）
+      const existingCourse = await tx.course.findUnique({
+        where: { slug: courseSlug },
+        include: { chapters: true },
+      });
+
+      if (existingCourse) {
+        logger.info(
+          { courseId: existingCourse.id, slug: courseSlug, generationId: state.generationId, chapterCount: existingCourse.chapters.length },
+          'Deleting existing course before creating new one'
+        );
+
+        // 先删除关联的 sections 和 chapters（如果有）
+        if (existingCourse.chapters.length > 0) {
+          await tx.section.deleteMany({
+            where: { chapter: { courseId: existingCourse.id } },
+          });
+          await tx.chapter.deleteMany({
+            where: { courseId: existingCourse.id },
+          });
+        }
+
+        await tx.course.delete({
+          where: { id: existingCourse.id },
+        });
+      }
+
+      // 创建新 course
       const newCourse = await tx.course.create({
         data: {
           slug: courseSlug,
@@ -198,6 +204,7 @@ export async function plannerNode(
         },
       });
 
+      // 创建 chapters
       for (const chapterOutline of validatedOutline.chapters) {
         const chapterSlug = `chapter-${chapterOutline.order}-${Date.now().toString(36)}`;
 
@@ -220,6 +227,7 @@ export async function plannerNode(
         });
       }
 
+      // 更新 TutorialGeneration
       await tx.tutorialGeneration.update({
         where: { id: state.generationId },
         data: { courseId: newCourse.id },
