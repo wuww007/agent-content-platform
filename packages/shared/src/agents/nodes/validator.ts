@@ -17,7 +17,10 @@ export function setValidatorPrisma(client: PrismaClient) {
 }
 
 export function shouldContinueValidating(state: TutorialGenState): 'revise' | 'finish' {
-  // 简化的判断逻辑：这里只做基本判断，详细判断在 validatorNode 中
+  // 如果状态是 WRITING，说明需要修订
+  if (state.status === GenerationStatus.WRITING) {
+    return 'revise';
+  }
   return 'finish';
 }
 

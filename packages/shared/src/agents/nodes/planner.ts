@@ -31,6 +31,25 @@ export async function plannerNode(
   }
 
   try {
+    // 幂等性检查：如果已经创建过 course 和 chapters，直接返回
+    const existingGeneration = await prisma.tutorialGeneration.findUnique({
+      where: { id: state.generationId },
+      include: { course: { include: { chapters: true } } },
+    });
+
+    if (existingGeneration?.course) {
+      const chapterCount = existingGeneration.course.chapters.length;
+      if (chapterCount > 0) {
+        logger.info(
+          { courseId: existingGeneration.course.id, chapterCount, generationId: state.generationId },
+          'Course and chapters already exist, skipping planner'
+        );
+        return {
+          status: GenerationStatus.WRITING,
+        };
+      }
+    }
+
     // 从数据库读取搜索结果
     const searchResults = await prisma.searchResult.findMany({
       where: { generationId: state.generationId },
@@ -59,51 +78,56 @@ export async function plannerNode(
       throw new Error('Failed to generate valid outline');
     }
 
-    // 先创建 Course 记录
+    // 使用事务创建 Course 和 Chapters
     const slug = state.topic
       .toLowerCase()
       .replace(/\s+/g, '-')
       .replace(/[^a-z0-9-]/g, '');
 
-    const course = await prisma.course.create({
-      data: {
-        slug: `${slug}-${state.generationId.slice(0, 8)}`,
-        title: state.topic,
-        description: `AI生成的课程: ${state.topic}`,
-        isPublished: false,
-        order: 0,
-      },
-    });
-
-    // 根据大纲创建 Chapter 记录（isPublished=false）
-    for (const chapterOutline of outline) {
-      const chapterSlug = `chapter-${chapterOutline.order}-${Date.now().toString(36)}`;
-
-      await prisma.chapter.create({
+    const course = await prisma.$transaction(async (tx) => {
+      // 创建 Course
+      const newCourse = await tx.course.create({
         data: {
-          courseId: course.id,
-          slug: chapterSlug,
-          title: chapterOutline.title,
-          description: chapterOutline.description,
-          content: '', // 初始为空，writer 节点填充
-          difficulty: 'intermediate',
-          estimatedTime: chapterOutline.estimatedReadTime,
-          order: chapterOutline.order,
+          slug: `${slug}-${state.generationId.slice(0, 8)}`,
+          title: state.topic,
+          description: `AI生成的课程: ${state.topic}`,
           isPublished: false,
-          // AI 生成相关字段
-          generationId: state.generationId,
-          aiGenerationStatus: ChapterAIGenerationStatus.OUTLINE,
-          // 大纲字段
-          outlineDescription: chapterOutline.description,
-          keyPoints: chapterOutline.keyPoints,
+          order: 0,
         },
       });
-    }
 
-    // 关联 course 到 TutorialGeneration
-    await prisma.tutorialGeneration.update({
-      where: { id: state.generationId },
-      data: { courseId: course.id },
+      // 根据大纲创建 Chapter 记录（isPublished=false）
+      for (const chapterOutline of outline) {
+        const chapterSlug = `chapter-${chapterOutline.order}-${Date.now().toString(36)}`;
+
+        await tx.chapter.create({
+          data: {
+            courseId: newCourse.id,
+            slug: chapterSlug,
+            title: chapterOutline.title,
+            description: chapterOutline.description,
+            content: '', // 初始为空，writer 节点填充
+            difficulty: 'intermediate',
+            estimatedTime: chapterOutline.estimatedReadTime,
+            order: chapterOutline.order,
+            isPublished: false,
+            // AI 生成相关字段
+            generationId: state.generationId,
+            aiGenerationStatus: ChapterAIGenerationStatus.OUTLINE,
+            // 大纲字段
+            outlineDescription: chapterOutline.description,
+            keyPoints: chapterOutline.keyPoints,
+          },
+        });
+      }
+
+      // 关联 course 到 TutorialGeneration
+      await tx.tutorialGeneration.update({
+        where: { id: state.generationId },
+        data: { courseId: newCourse.id },
+      });
+
+      return newCourse;
     });
 
     logger.info(

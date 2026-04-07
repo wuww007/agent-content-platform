@@ -24,6 +24,21 @@ export async function researchNode(
   }
 
   try {
+    // 幂等性检查：如果已有搜索结果，直接返回
+    const existingResults = await prisma.searchResult.count({
+      where: { generationId: state.generationId },
+    });
+
+    if (existingResults > 0) {
+      logger.info(
+        { resultCount: existingResults, generationId: state.generationId },
+        'Search results already exist, skipping research'
+      );
+      return {
+        status: GenerationStatus.PLANNING,
+      };
+    }
+
     // 生成搜索查询
     const prompt = generateSearchQueriesPrompt(state.topic, state.targetAudience);
     const response = await model.invoke(prompt);

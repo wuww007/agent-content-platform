@@ -14,9 +14,10 @@ export function setWriterPrisma(client: PrismaClient) {
 }
 
 export function shouldContinueWriting(state: TutorialGenState): 'write' | 'validate' {
-  // 从数据库获取章节总数
-  // 由于这是个纯函数，我们会在 writerNode 中做实际判断
-  // 这里返回 'write' 让 writerNode 判断是否需要继续
+  // 如果状态已经是 VALIDATING，说明所有章节已完成
+  if (state.status === GenerationStatus.VALIDATING) {
+    return 'validate';
+  }
   return 'write';
 }
 
