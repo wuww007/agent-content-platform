@@ -32,7 +32,7 @@ export class PrismaCheckpointer extends BaseCheckpointSaver {
         metadata,
       };
     } catch (error) {
-      logger.error({ error, config }, 'Failed to load checkpoint tuple');
+      logger.error({ err: error, config }, 'Failed to load checkpoint tuple');
       return undefined;
     }
   }
@@ -61,7 +61,7 @@ export class PrismaCheckpointer extends BaseCheckpointSaver {
         };
       }
     } catch (error) {
-      logger.error({ error, config }, 'Failed to list checkpoints');
+      logger.error({ err: error, config }, 'Failed to list checkpoints');
     }
   }
 
@@ -75,23 +75,55 @@ export class PrismaCheckpointer extends BaseCheckpointSaver {
       const threadId = config.configurable?.thread_id;
       if (!threadId) throw new Error('thread_id is required');
 
+      // Truncate large content in checkpoint to avoid database limits
+      const truncatedCheckpoint = this.truncateCheckpoint(checkpoint);
+
       await this.prisma.langGraphCheckpoint.upsert({
         where: { threadId },
         create: {
           threadId,
-          state: JSON.stringify(checkpoint),
+          state: JSON.stringify(truncatedCheckpoint),
         },
         update: {
-          state: JSON.stringify(checkpoint),
+          state: JSON.stringify(truncatedCheckpoint),
           updatedAt: new Date(),
         },
       });
 
       return config;
     } catch (error) {
-      logger.error({ error, threadId: config.configurable?.thread_id }, 'Failed to save checkpoint');
+      logger.error({ err: error, threadId: config.configurable?.thread_id }, 'Failed to save checkpoint');
       throw error;
     }
+  }
+
+  private truncateCheckpoint(checkpoint: Checkpoint): Checkpoint {
+    // Don't truncate - store full checkpoint
+    // Only truncate if it would exceed a reasonable size (1MB)
+    const serialized = JSON.stringify(checkpoint);
+    if (serialized.length > 1024 * 1024) {
+      // Deep clone and truncate only content fields
+      const truncated = JSON.parse(serialized);
+
+      if (truncated.channel_values) {
+        // Truncate chapter content but preserve outline
+        if (truncated.channel_values.chapters && Array.isArray(truncated.channel_values.chapters)) {
+          truncated.channel_values.chapters = truncated.channel_values.chapters.map((ch: { content?: string; title?: string } & Record<string, unknown>) => ({
+            ...ch,
+            content: ch.content ? ch.content.substring(0, 500) + '...[truncated]' : '',
+          }));
+        }
+
+        // Limit search results to 10
+        if (truncated.channel_values.searchResults && Array.isArray(truncated.channel_values.searchResults)) {
+          truncated.channel_values.searchResults = truncated.channel_values.searchResults.slice(0, 10);
+        }
+      }
+
+      return truncated;
+    }
+
+    return checkpoint;
   }
 
   async putWrites(config: RunnableConfig, writes: PendingWrite[], taskId: string): Promise<void> {

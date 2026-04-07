@@ -3,7 +3,7 @@ import { createOutlinePrompt } from '../prompts/planner.js';
 import { TutorialGenState, ChapterOutline } from '../state.js';
 import { logger } from '../../core/logger.js';
 
-const model = createAnthropicClient({ temperature: 0.3 });
+const model = createAnthropicClient({ temperature: 0.3, maxTokens: 4096 });
 
 export async function plannerNode(state: TutorialGenState): Promise<Partial<TutorialGenState>> {
   logger.info({ topic: state.topic }, 'Starting planner node');
@@ -15,13 +15,16 @@ export async function plannerNode(state: TutorialGenState): Promise<Partial<Tuto
 
     let outline: ChapterOutline[] = [];
     try {
-      const jsonMatch = content.match(/\{[\s\S]*\}/);
+      // Try to extract JSON from markdown code block first
+      const codeBlockMatch = content.match(/```(?:json)?\s*([\s\S]*?)```/);
+      const jsonContent = codeBlockMatch ? codeBlockMatch[1].trim() : content;
+      const jsonMatch = jsonContent.match(/\{[\s\S]*\}/);
       if (jsonMatch) {
         const parsed = JSON.parse(jsonMatch[0]);
         outline = parsed.chapters || [];
       }
     } catch (e) {
-      logger.error({ error: e, content }, 'Failed to parse outline');
+      logger.error({ err: e, content }, 'Failed to parse outline');
       throw new Error('Failed to generate valid outline');
     }
 
@@ -31,7 +34,7 @@ export async function plannerNode(state: TutorialGenState): Promise<Partial<Tuto
       outline,
     };
   } catch (error) {
-    logger.error({ error }, 'Planner node failed');
+    logger.error({ err: error }, 'Planner node failed');
     throw error;
   }
 }

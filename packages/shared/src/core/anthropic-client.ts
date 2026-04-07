@@ -4,10 +4,11 @@ import { config } from './config.js';
 export interface AnthropicClientOptions {
   temperature?: number;
   model?: string;
+  maxTokens?: number;
 }
 
 export function createAnthropicClient(options: AnthropicClientOptions = {}): ChatAnthropic {
-  const { temperature = 0.2, model = config.anthropic.model } = options;
+  const { temperature = 0.2, model = config.anthropic.model, maxTokens = 4096 } = options;
 
   const clientOptions: Record<string, unknown> = {};
 
@@ -23,6 +24,8 @@ export function createAnthropicClient(options: AnthropicClientOptions = {}): Cha
     model,
     apiKey: config.anthropic.apiKey,
     temperature,
+    topP: 0.9,
+    maxTokens,
   };
 
   if (Object.keys(clientOptions).length > 0) {

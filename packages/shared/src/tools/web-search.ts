@@ -55,7 +55,7 @@ export async function webSearch(queries: SearchQuery[]): Promise<SearchResult[]>
         });
       }
     } catch (error) {
-      logger.error({ error, query }, 'Search error');
+      logger.error({ err: error, query }, 'Search error');
     }
   }
 

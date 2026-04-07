@@ -48,7 +48,10 @@ export async function validatorNode(state: TutorialGenState): Promise<Partial<Tu
     };
 
     try {
-      const jsonMatch = content.match(/\{[\s\S]*\}/);
+      // Try to extract JSON from markdown code block first
+      const codeBlockMatch = content.match(/```(?:json)?\s*([\s\S]*?)```/);
+      const jsonContent = codeBlockMatch ? codeBlockMatch[1].trim() : content;
+      const jsonMatch = jsonContent.match(/\{[\s\S]*\}/);
       if (jsonMatch) {
         const parsed = JSON.parse(jsonMatch[0]);
         report = {
@@ -58,7 +61,7 @@ export async function validatorNode(state: TutorialGenState): Promise<Partial<Tu
         };
       }
     } catch (e) {
-      logger.warn({ error: e, content }, 'Failed to parse validation report');
+      logger.warn({ err: e, content }, 'Failed to parse validation report');
     }
 
     for (const codeBlock of currentChapter.codeBlocks) {
@@ -99,7 +102,7 @@ export async function validatorNode(state: TutorialGenState): Promise<Partial<Tu
       revisionAttempts: updatedRevisionAttempts,
     };
   } catch (error) {
-    logger.error({ error, chapterIndex: state.currentChapterIndex }, 'Validator node failed');
+    logger.error({ err: error, chapterIndex: state.currentChapterIndex }, 'Validator node failed');
     throw error;
   }
 }

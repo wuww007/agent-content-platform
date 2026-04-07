@@ -16,12 +16,15 @@ export async function researchNode(state: TutorialGenState): Promise<Partial<Tut
 
     let queries: string[] = [];
     try {
-      const jsonMatch = content.match(/\[[\s\S]*\]/);
+      // Try to extract JSON from markdown code block first
+      const codeBlockMatch = content.match(/```(?:json)?\s*([\s\S]*?)```/);
+      const jsonContent = codeBlockMatch ? codeBlockMatch[1].trim() : content;
+      const jsonMatch = jsonContent.match(/\[[\s\S]*\]/);
       if (jsonMatch) {
         queries = JSON.parse(jsonMatch[0]);
       }
     } catch (e) {
-      logger.warn({ error: e, content }, 'Failed to parse search queries, using fallback');
+      logger.warn({ err: e, content }, 'Failed to parse search queries, using fallback');
       queries = [
         `${state.topic} tutorial guide`,
         `${state.topic} best practices`,
@@ -38,7 +41,7 @@ export async function researchNode(state: TutorialGenState): Promise<Partial<Tut
       searchResults,
     };
   } catch (error) {
-    logger.error({ error }, 'Research node failed');
+    logger.error({ err: error }, 'Research node failed');
     throw error;
   }
 }

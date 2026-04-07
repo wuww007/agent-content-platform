@@ -1,34 +1,16 @@
 import { ChapterOutline, SearchResult } from '../state.js';
 
 export function writeChapterPrompt(outline: ChapterOutline, searchResults: SearchResult[]): string {
-  const sourcesText = searchResults.slice(0, 3).map(r => `- ${r.title}: ${r.url}`).join('\n');
-  return `Write a comprehensive tutorial chapter based on the following outline:
+  const sourcesText = searchResults.slice(0, 2).map(r => `- ${r.title}: ${r.url}`).join('\n');
+  return `SUMMARY ONLY (MAX 50 words): ${outline.title}
 
-Title: ${outline.title}
-Description: ${outline.description}
-Key Points to Cover: ${outline.keyPoints.join(', ')}
+Points: ${outline.keyPoints.slice(0, 2).join(', ')}
 
-Reference Materials:
-${sourcesText}
+RULES:
+- 2 bullet points max
+- 2 lines code max
+- MUST fit in 500 tokens
 
-Requirements:
-1. Write in clear, educational Markdown format
-2. Include practical code examples where applicable
-3. Explain concepts progressively
-4. Do NOT include exercises or quizzes
-5. Code should be production-ready with comments
-6. Total length: approximately ${outline.estimatedReadTime} minutes of reading
-
-Return your response in this JSON format:
-{
-  "title": "Chapter Title",
-  "content": "Full markdown content...",
-  "codeBlocks": [
-    {
-      "language": "typescript",
-      "code": "const example = 'code here';",
-      "description": "What this code demonstrates"
-    }
-  ]
-}`;
+JSON:
+{"title":"${outline.title}","content":"## ${outline.title}\\n\\n- P1\\n- P2\\n\`\`\`\\ncode\\n\`\`\`","codeBlocks":[]}`;
 }
