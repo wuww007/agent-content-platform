@@ -2,6 +2,12 @@ import { GenerationStatus } from '@prisma/client';
 import { OutlineReviewResult } from './schemas/reviewer.js';
 
 // ============================================
+// 写作阶段类型
+// ============================================
+
+export type WritingPhase = 'outline' | 'expanding' | 'merging';
+
+// ============================================
 // 精简版状态定义 - 大数据存储在数据库表中
 // State 只存储引用 ID 和进度信息
 // ============================================
@@ -24,6 +30,11 @@ export interface TutorialGenState {
 
   // 最终状态
   finalStatus?: GenerationStatus;
+
+  // 迭代扩充写作流程
+  writingPhase?: WritingPhase;
+  currentSectionIndex?: number;
+  // sections 已移至数据库 Section 表，不再存储在 state 中
 }
 
 // ============================================
@@ -38,6 +49,8 @@ export const StateSchema = {
   status: { value: null },
   revisionAttempts: { value: {} },
   finalStatus: { value: null },
+  writingPhase: { value: null },
+  currentSectionIndex: { value: 0 },
 };
 
 export function createInitialState(
@@ -87,6 +100,15 @@ export interface CodeBlockData {
   language: string;
   code: string;
   description: string;
+}
+
+export interface SectionData {
+  id: string;
+  title: string;
+  keyPoints: string[];
+  targetLength: number;
+  content?: string;
+  codeBlocks?: CodeBlockData[];
 }
 
 export interface ValidationIssueData {

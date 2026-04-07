@@ -1,5 +1,10 @@
 import { ChatAnthropic } from '@langchain/anthropic';
-import { outlineSchema, chapterContentSchema } from '../agents/schemas/index.js';
+import {
+  outlineSchema,
+  chapterContentSchema,
+  chapterSectionsOutlineSchema,
+  sectionContentSchema,
+} from '../agents/schemas/index.js';
 import { config } from './config.js';
 
 function createBaseLLM(temperature: number, maxTokens: number): ChatAnthropic {
@@ -39,4 +44,16 @@ export function createChapterLLM() {
   const model = createBaseLLM(0.4, 4096);
 
   return model.withStructuredOutput(chapterContentSchema);
+}
+
+export function createSectionsOutlineLLM() {
+  const model = createBaseLLM(0.4, 4096);
+
+  return model.withStructuredOutput(chapterSectionsOutlineSchema);
+}
+
+export function createSectionContentLLM() {
+  const model = createBaseLLM(0.4, 4096);
+
+  return model.withStructuredOutput(sectionContentSchema);
 }

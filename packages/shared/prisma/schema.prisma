@@ -89,6 +89,7 @@ model Chapter {
   course        Course     @relation(fields: [courseId], references: [id], onDelete: Cascade)
   exercises     Exercise[]
   progress      UserProgress[]
+  sections      Section[]  // AI生成的小节
 
   // AI生成相关字段
   generationId       String?
@@ -279,4 +280,30 @@ enum ChapterAIGenerationStatus {
   VALIDATING      // 验证中
   READY           // 就绪待审核
   NEEDS_REVISION  // 需要修改
+}
+
+// 小节生成状态
+enum SectionStatus {
+  PENDING      // 待生成框架
+  OUTLINED     // 已生成大纲框架
+  EXPANDING    // 内容生成中
+  COMPLETED    // 已完成
+}
+
+model Section {
+  id           String        @id @default(cuid())
+  chapterId    String
+  chapter      Chapter       @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  order        Int           // 小节顺序
+  title        String        // 小节标题
+  keyPoints    Json          // 要点列表
+  targetLength Int           // 目标字数
+  content      String?       @db.Text  // 生成的内容
+  codeBlocks   Json?         // 代码块
+  status       SectionStatus @default(PENDING)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@index([chapterId])
+  @@index([chapterId, order])
 }

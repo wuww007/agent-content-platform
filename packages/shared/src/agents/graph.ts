@@ -1,5 +1,5 @@
 import { Annotation, StateGraph, START, END } from '@langchain/langgraph';
-import { TutorialGenState, createInitialState } from './state.js';
+import { TutorialGenState, createInitialState, WritingPhase } from './state.js';
 import { researchNode } from './nodes/research.js';
 import { plannerNode } from './nodes/planner.js';
 import { writerNode, shouldContinueWriting } from './nodes/writer.js';
@@ -32,6 +32,22 @@ function mergeReviewResult(
   return right ?? left;
 }
 
+// Reducer for writing phase
+function replaceWritingPhase(
+  left: WritingPhase | undefined,
+  right: WritingPhase | undefined
+): WritingPhase | undefined {
+  return right;
+}
+
+// Reducer for section index
+function replaceSectionIndex(
+  left: number | undefined,
+  right: number | undefined
+): number | undefined {
+  return right;
+}
+
 const TutorialState = Annotation.Root({
   generationId: Annotation<string>(),
   topic: Annotation<string>(),
@@ -53,6 +69,14 @@ const TutorialState = Annotation.Root({
     default: () => undefined,
   }),
   finalStatus: Annotation<GenerationStatus | undefined>(),
+  writingPhase: Annotation<WritingPhase | undefined>({
+    reducer: replaceWritingPhase,
+    default: () => undefined,
+  }),
+  currentSectionIndex: Annotation<number | undefined>({
+    reducer: replaceSectionIndex,
+    default: () => undefined,
+  }),
 });
 
 export function createTutorialGraph(prisma: PrismaClient) {
@@ -73,6 +97,9 @@ export function createTutorialGraph(prisma: PrismaClient) {
       revise: 'planner',
     })
     .addConditionalEdges('writer', shouldContinueWriting, {
+      outline: 'writer',
+      expanding: 'writer',
+      merging: 'writer',
       write: 'writer',
       validate: 'validator',
     })

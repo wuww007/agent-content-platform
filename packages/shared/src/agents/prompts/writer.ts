@@ -11,6 +11,19 @@ interface SearchResultInput {
   snippet: string;
 }
 
+interface SectionInput {
+  id: string;
+  title: string;
+  keyPoints: string[];
+  targetLength: number;
+}
+
+interface ContextSectionInput {
+  title: string;
+  keyPoints: string[];
+  content?: string;
+}
+
 export function writeChapterPrompt(outline: OutlineInput, searchResults: SearchResultInput[]): string {
   const sourcesText = searchResults.slice(0, 2).map(r => `- ${r.title}: ${r.url}`).join('\n');
   return `SUMMARY ONLY (MAX 50 words): ${outline.title}
@@ -24,4 +37,114 @@ RULES:
 
 JSON:
 {"title":"${outline.title}","content":"## ${outline.title}\\n\\n- P1\\n- P2\\n\`\`\`\\ncode\\n\`\`\`","codeBlocks":[]}`;
+}
+
+/**
+ * 生成章节小节大纲的 Prompt
+ * 将章节拆分为多个逻辑 sections，每个 section 有明确的目标和要点
+ */
+export function generateSectionsPrompt(
+  chapter: OutlineInput,
+  searchResults: SearchResultInput[]
+): string {
+  const sourcesText = searchResults
+    .slice(0, 3)
+    .map((r) => `- ${r.title}: ${r.snippet}`)
+    .join('\n');
+
+  return `你是一个专业的技术教程作者。请将以下章节拆分为多个小节，每个小节聚焦一个具体的知识点或技能点。
+
+## 章节信息
+
+**标题**: ${chapter.title}
+**序号**: ${chapter.order}
+**描述**: ${chapter.description}
+**关键知识点**: ${chapter.keyPoints.join(', ')}
+
+## 参考资料
+
+${sourcesText || '无'}
+
+## 任务要求
+
+1. 将章节拆分为 2-6 个小节
+2. 每个小节应该有：
+   - 唯一的 id（使用小写字母和下划线）
+   - 清晰的标题
+   - 2-5 个关键要点
+   - 合理的目标字数（300-1000字）
+3. 小节之间要有逻辑递进关系
+4. 覆盖所有关键知识点
+5. 第一个小节应该是引入/概述，最后一个小节应该是总结/实践
+
+## 输出格式
+
+返回一个 JSON 对象，包含 sections 数组：
+
+{\n  "sections": [\n    {\n      "id": "intro",\n      "title": "小节标题",\n      "keyPoints": ["要点1", "要点2", "要点3"],\n      "targetLength": 500\n    }\n  ]\n}`;
+}
+
+/**
+ * 展开单个 section 内容的 Prompt
+ * 根据 section 的定义和上下文，生成完整的内容
+ */
+export function expandSectionPrompt(
+  section: SectionInput,
+  contextSections: ContextSectionInput[],
+  searchResults: SearchResultInput[]
+): string {
+  const contextText =
+    contextSections.length > 0
+      ? contextSections
+          .map(
+            (s) =>
+              `- ${s.title}: ${s.keyPoints.join(', ')}${
+                s.content ? `\n  已生成内容摘要: ${s.content.slice(0, 200)}...` : ''
+              }`
+          )
+          .join('\n')
+      : '无前置小节';
+
+  const sourcesText = searchResults
+    .slice(0, 2)
+    .map((r) => `- ${r.title}: ${r.snippet}`)
+    .join('\n');
+
+  return `你是一个专业的技术教程作者。请为以下小节生成详细、专业、易懂的内容。
+
+## 当前小节信息
+
+**ID**: ${section.id}
+**标题**: ${section.title}
+**关键要点**: ${section.keyPoints.join(', ')}
+**目标字数**: ${section.targetLength} 字
+
+## 前置小节上下文
+
+${contextText}
+
+## 参考资料
+
+${sourcesText || '无'}
+
+## 写作要求
+
+1. **内容深度**: 深入讲解每个关键要点，提供具体的例子和解释
+2. **代码示例**: 如适用，包含清晰、可运行的代码示例，使用 \`\`\`language 格式
+3. **连贯性**: 与前置小节保持逻辑连贯，自然过渡
+4. **格式规范**: 使用 Markdown 格式，包括：
+   - 适当的标题层级
+   - 列表和编号
+   - 代码块（带语言标识）
+   - 重点内容加粗
+5. **字数控制**: 内容长度应在目标字数的 ±20% 范围内
+6. **专业准确**: 技术概念准确，术语使用规范
+
+## 输出格式
+
+返回一个 JSON 对象：
+
+{\n  "content": "小节正文内容（Markdown格式，不包含小节标题）",\n  "codeBlocks": [\n    {\n      "language": "typescript",\n      "code": "const example = 'code';",\n      "description": "代码说明"\n    }\n  ]\n}
+
+注意：content 中不需要包含小节标题（如 "## ${section.title}"），标题会在合并时自动添加。`;
 }
