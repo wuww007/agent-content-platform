@@ -81,6 +81,9 @@ export async function plannerNode(
             courseId: null, // 清除 courseId 关联
           },
         });
+
+        // 强制刷新 existingGeneration 引用，标记为已删除
+        existingGeneration.course = null as any;
       } else {
         // 情况3：没有章节，删除空的 course
         logger.warn(
@@ -152,8 +155,8 @@ export async function plannerNode(
     });
 
     if (existingCourse) {
-      // 检查是否已有章节
-      if (existingCourse.chapters.length > 0) {
+      // 检查是否已有章节（正常流程）
+      if (existingCourse.chapters.length > 0 && !isRedesign) {
         logger.info(
           { courseId: existingCourse.id, slug: courseSlug, generationId: state.generationId, chapterCount: existingCourse.chapters.length },
           'Course with chapters already exists, skipping'
@@ -163,11 +166,22 @@ export async function plannerNode(
         };
       }
 
-      // Course 存在但没有章节，删除后重新创建
+      // Redesign 流程或空 course：删除后重新创建
       logger.info(
-        { courseId: existingCourse.id, slug: courseSlug, generationId: state.generationId },
-        'Course exists but has no chapters, recreating'
+        { courseId: existingCourse.id, slug: courseSlug, generationId: state.generationId, isRedesign, chapterCount: existingCourse.chapters.length },
+        'Deleting existing course before creating new one'
       );
+
+      // 先删除关联的 sections 和 chapters（如果有）
+      if (existingCourse.chapters.length > 0) {
+        await prisma.section.deleteMany({
+          where: { chapter: { courseId: existingCourse.id } },
+        });
+        await prisma.chapter.deleteMany({
+          where: { courseId: existingCourse.id },
+        });
+      }
+
       await prisma.course.delete({
         where: { id: existingCourse.id },
       });
