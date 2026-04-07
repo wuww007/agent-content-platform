@@ -34,6 +34,9 @@ export async function plannerNode(
     const reviewResult = state.reviewResult || (existingGeneration?.outlineReviewResult as unknown as OutlineReviewResult);
     const isRedesign = reviewResult && !reviewResult.isValid;
 
+    // 保存旧章节信息（redesign 时需要用于生成 prompt）
+    const oldChaptersForRedesign = existingGeneration?.course?.chapters || [];
+
     if (existingGeneration?.course) {
       const chapterCount = existingGeneration.course.chapters.length;
 
@@ -55,7 +58,7 @@ export async function plannerNode(
           'Redesigning outline based on review feedback'
         );
 
-        // 删除旧章节和关联的 sections
+        // 删除旧章节和关联的 sections（course 保留，后续会更新）
         await prisma.section.deleteMany({
           where: {
             chapter: {
@@ -67,32 +70,24 @@ export async function plannerNode(
           where: { courseId: existingGeneration.course.id },
         });
 
-        // 删除 course（需要重新创建新的）
-        await prisma.course.delete({
-          where: { id: existingGeneration.course.id },
-        });
-
         // 注意：不清除 checkpoint，保留 research 结果
         // 只重置章节进度，writing 阶段会重新开始
         await prisma.tutorialGeneration.update({
           where: { id: state.generationId },
           data: {
             currentChapterIndex: 0,
-            courseId: null, // 清除 courseId 关联
+            // 保留 courseId 关联，不删除 course
           },
         });
 
-        // 强制刷新 existingGeneration 引用，标记为已删除
-        existingGeneration.course = null as any;
+        // 保留 course，后续会在事务中更新标题和创建新章节
       } else {
-        // 情况3：没有章节，删除空的 course
+        // 情况3：没有章节，course 保留，后续会在事务中填充章节
         logger.warn(
           { courseId: existingGeneration.course.id, generationId: state.generationId },
-          'Course exists but has no chapters, cleaning up and recreating'
+          'Course exists but has no chapters, will create chapters in transaction'
         );
-        await prisma.course.delete({
-          where: { id: existingGeneration.course.id },
-        });
+        // 不删除 course，保留用于后续填充章节
       }
     }
 
@@ -103,13 +98,11 @@ export async function plannerNode(
 
     // 根据是否需要重新设计，选择不同的 prompt
     let prompt: string;
-    if (isRedesign && reviewResult && existingGeneration?.course) {
-      // 使用已删除的旧章节信息进行重新设计
-      const oldChapters = existingGeneration.course.chapters;
-
+    if (isRedesign && reviewResult && oldChaptersForRedesign.length > 0) {
+      // 使用已保存的旧章节信息进行重新设计
       prompt = createOutlineRevisionPrompt(
         state.topic,
-        oldChapters.map((c) => ({
+        oldChaptersForRedesign.map((c) => ({
           order: c.order,
           title: c.title,
           description: c.description || '',
@@ -164,21 +157,33 @@ export async function plannerNode(
       };
     }
 
-    // 使用事务确保幂等性：删除-创建 在一个事务中完成
+    // 使用事务确保幂等性：更新 course 并全量替换 chapters
     const course = await prisma.$transaction(async (tx) => {
-      // 再次检查是否已存在相同 slug 的 course（防止并发）
-      const existingCourse = await tx.course.findUnique({
+      // 查找是否已存在相同 slug 的 course
+      let existingCourse = await tx.course.findUnique({
         where: { slug: courseSlug },
         include: { chapters: true },
       });
 
+      let courseId: string;
+
       if (existingCourse) {
         logger.info(
           { courseId: existingCourse.id, slug: courseSlug, generationId: state.generationId, chapterCount: existingCourse.chapters.length },
-          'Deleting existing course before creating new one'
+          'Course exists, updating title and replacing chapters'
         );
 
-        // 先删除关联的 sections 和 chapters（如果有）
+        // 更新 course 标题
+        const updatedCourse = await tx.course.update({
+          where: { id: existingCourse.id },
+          data: {
+            title: state.topic,
+            description: `AI生成的课程: ${state.topic}`,
+          },
+        });
+        courseId = updatedCourse.id;
+
+        // 删除所有旧章节（全量替换）
         if (existingCourse.chapters.length > 0) {
           await tx.section.deleteMany({
             where: { chapter: { courseId: existingCourse.id } },
@@ -187,30 +192,31 @@ export async function plannerNode(
             where: { courseId: existingCourse.id },
           });
         }
-
-        await tx.course.delete({
-          where: { id: existingCourse.id },
+      } else {
+        // 创建新 course
+        const newCourse = await tx.course.create({
+          data: {
+            slug: courseSlug,
+            title: state.topic,
+            description: `AI生成的课程: ${state.topic}`,
+            isPublished: false,
+            order: 0,
+          },
         });
+        courseId = newCourse.id;
+        logger.info(
+          { courseId, slug: courseSlug, generationId: state.generationId },
+          'Created new course'
+        );
       }
 
-      // 创建新 course
-      const newCourse = await tx.course.create({
-        data: {
-          slug: courseSlug,
-          title: state.topic,
-          description: `AI生成的课程: ${state.topic}`,
-          isPublished: false,
-          order: 0,
-        },
-      });
-
-      // 创建 chapters
+      // 创建新 chapters
       for (const chapterOutline of validatedOutline.chapters) {
         const chapterSlug = `chapter-${chapterOutline.order}-${Date.now().toString(36)}`;
 
         await tx.chapter.create({
           data: {
-            courseId: newCourse.id,
+            courseId: courseId,
             slug: chapterSlug,
             title: chapterOutline.title,
             description: chapterOutline.description,
@@ -230,10 +236,10 @@ export async function plannerNode(
       // 更新 TutorialGeneration
       await tx.tutorialGeneration.update({
         where: { id: state.generationId },
-        data: { courseId: newCourse.id },
+        data: { courseId: courseId },
       });
 
-      return newCourse;
+      return { id: courseId };
     });
 
     logger.info(
