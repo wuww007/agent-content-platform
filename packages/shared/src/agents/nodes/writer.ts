@@ -62,6 +62,24 @@ export async function writerNode(
     'Starting writer node for chapter'
   );
 
+  // 幂等性检查：如果章节已有内容，跳过写入
+  if (currentChapter.content && currentChapter.content.length > 0) {
+    logger.info(
+      { chapter: currentChapter.title, index: state.currentChapterIndex, generationId: state.generationId },
+      'Chapter already has content, skipping write'
+    );
+    const nextIndex = state.currentChapterIndex + 1;
+    if (nextIndex >= chapters.length) {
+      return {
+        currentChapterIndex: nextIndex,
+        status: GenerationStatus.VALIDATING,
+      };
+    }
+    return {
+      currentChapterIndex: nextIndex,
+    };
+  }
+
   // 获取搜索结果用于上下文
   const searchResults = await prisma.searchResult.findMany({
     where: { generationId: state.generationId },

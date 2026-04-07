@@ -63,37 +63,47 @@ export async function validatorNode(
     );
 
     try {
-      const prompt = validateChapterPrompt(
-        {
-          order: chapter.order,
-          title: chapter.title,
-          content: chapter.content || '',
-          codeBlocks: (chapter.codeBlocks as any) || [],
-        },
-        searchResults.map((r) => ({ title: r.title, url: r.url, snippet: r.snippet }))
-      );
+      // 幂等性检查：如果章节已有验证结果，跳过 AI 验证但保留代码检查
+      const existingIssues = ((chapter.validationIssues as unknown) as ValidationIssueData[]) || [];
+      let issues: ValidationIssueData[] = [...existingIssues];
+      let isPass = issues.length === 0;
 
-      const response = await model.invoke(prompt);
-      const content = response.content as string;
+      if (existingIssues.length === 0) {
+        // 没有现有验证结果，执行 AI 验证
+        const prompt = validateChapterPrompt(
+          {
+            order: chapter.order,
+            title: chapter.title,
+            content: chapter.content || '',
+            codeBlocks: (chapter.codeBlocks as any) || [],
+          },
+          searchResults.map((r) => ({ title: r.title, url: r.url, snippet: r.snippet }))
+        );
 
-      let issues: ValidationIssueData[] = [];
-      let isPass = true;
+        const response = await model.invoke(prompt);
+        const content = response.content as string;
 
-      try {
-        // Try to extract JSON from markdown code block first
-        const codeBlockMatch = content.match(/```(?:json)?\s*([\s\S]*?)```/);
-        const jsonContent = codeBlockMatch ? codeBlockMatch[1].trim() : content;
-        const jsonMatch = jsonContent.match(/\{[\s\S]*\}/);
-        if (jsonMatch) {
-          const parsed = JSON.parse(jsonMatch[0]);
-          issues = parsed.issues || [];
-          isPass = parsed.isPass ?? true;
+        try {
+          // Try to extract JSON from markdown code block first
+          const codeBlockMatch = content.match(/```(?:json)?\s*([\s\S]*?)```/);
+          const jsonContent = codeBlockMatch ? codeBlockMatch[1].trim() : content;
+          const jsonMatch = jsonContent.match(/\{[\s\S]*\}/);
+          if (jsonMatch) {
+            const parsed = JSON.parse(jsonMatch[0]);
+            issues = parsed.issues || [];
+            isPass = parsed.isPass ?? true;
+          }
+        } catch (e) {
+          logger.warn({ err: e, content }, 'Failed to parse validation report');
         }
-      } catch (e) {
-        logger.warn({ err: e, content }, 'Failed to parse validation report');
+      } else {
+        logger.info(
+          { chapter: chapter.title, issueCount: existingIssues.length, generationId: state.generationId },
+          'Using existing validation results for chapter'
+        );
       }
 
-      // 代码语法检查
+      // 代码语法检查（始终执行，确保代码质量）
       const codeBlocks = (chapter.codeBlocks as any) || [];
       for (const codeBlock of codeBlocks) {
         const linter = codeBlock.language === 'typescript' ? lintTypeScript : lintPython;
@@ -113,13 +123,15 @@ export async function validatorNode(
         }
       }
 
-      // 更新章节验证状态
-      await prisma.chapter.update({
-        where: { id: chapter.id },
-        data: {
-          validationIssues: issues as any,
-        },
-      });
+      // 更新章节验证状态（只有在新验证或发现新代码问题时）
+      if (existingIssues.length === 0 || issues.length !== existingIssues.length) {
+        await prisma.chapter.update({
+          where: { id: chapter.id },
+          data: {
+            validationIssues: issues as any,
+          },
+        });
+      }
 
       if (!isPass) {
         allPassed = false;

@@ -48,6 +48,15 @@ export async function plannerNode(
           status: GenerationStatus.WRITING,
         };
       }
+
+      // Course 存在但没有 chapters（事务部分失败），删除 course 重新创建
+      logger.warn(
+        { courseId: existingGeneration.course.id, generationId: state.generationId },
+        'Course exists but has no chapters, cleaning up and recreating'
+      );
+      await prisma.course.delete({
+        where: { id: existingGeneration.course.id },
+      });
     }
 
     // 从数据库读取搜索结果
