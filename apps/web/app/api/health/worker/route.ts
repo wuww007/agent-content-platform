@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { Queue } from 'bullmq';
+import Redis from 'ioredis';
 
 const redisConnection = {
   host: process.env.REDIS_HOST || 'localhost',
@@ -9,6 +10,9 @@ const redisConnection = {
 const generationQueue = new Queue('tutorial-generation', {
   connection: redisConnection,
 });
+
+// 创建独立的 Redis 客户端用于执行 keys 命令
+const redisClient = new Redis(redisConnection);
 
 export async function GET() {
   try {
@@ -27,7 +31,6 @@ export async function GET() {
     // 检查是否有 worker 在运行（通过检查是否有活跃任务或等待任务被处理）
     // 注意：BullMQ 本身不提供直接查询 worker 数量的 API
     // 但可以通过检查 Redis 中的 worker 键来判断
-    const redisClient = generationQueue['connection'];
     const workerKeys = await redisClient.keys('bull:tutorial-generation:*:id');
 
     return NextResponse.json({
