@@ -1,9 +1,10 @@
 import { createOutlineLLM } from '../../core/llm-tools.js';
 import { createOutlinePrompt } from '../prompts/planner.js';
+import { createOutlineRevisionPrompt } from '../prompts/planner-reviewer.js';
 import { TutorialGenState } from '../state.js';
 import { logger } from '../../core/logger.js';
 import { PrismaClient, GenerationStatus, ChapterAIGenerationStatus } from '@prisma/client';
-import { outlineSchema, OutlineOutput } from '../schemas/index.js';
+import { outlineSchema, OutlineOutput, OutlineReviewResult } from '../schemas/index.js';
 
 const llm = createOutlineLLM();
 
@@ -28,9 +29,15 @@ export async function plannerNode(
       include: { course: { include: { chapters: true } } },
     });
 
+    // 检查是否需要重新设计（审阅不通过）
+    const reviewResult = state.reviewResult || (existingGeneration?.outlineReviewResult as unknown as OutlineReviewResult);
+    const isRedesign = reviewResult && !reviewResult.isValid;
+
     if (existingGeneration?.course) {
       const chapterCount = existingGeneration.course.chapters.length;
-      if (chapterCount > 0) {
+
+      if (chapterCount > 0 && !isRedesign) {
+        // 已有章节且不需要重新设计，跳过
         logger.info(
           { courseId: existingGeneration.course.id, chapterCount, generationId: state.generationId },
           'Course and chapters already exist, skipping planner'
@@ -40,13 +47,27 @@ export async function plannerNode(
         };
       }
 
-      logger.warn(
-        { courseId: existingGeneration.course.id, generationId: state.generationId },
-        'Course exists but has no chapters, cleaning up and recreating'
-      );
-      await prisma.course.delete({
-        where: { id: existingGeneration.course.id },
-      });
+      if (isRedesign) {
+        // 需要重新设计：删除旧章节但保留 course
+        logger.info(
+          { courseId: existingGeneration.course.id, chapterCount, generationId: state.generationId },
+          'Redesigning outline based on review feedback'
+        );
+
+        // 删除旧章节
+        await prisma.chapter.deleteMany({
+          where: { courseId: existingGeneration.course.id },
+        });
+      } else {
+        // 没有章节，删除空的 course
+        logger.warn(
+          { courseId: existingGeneration.course.id, generationId: state.generationId },
+          'Course exists but has no chapters, cleaning up and recreating'
+        );
+        await prisma.course.delete({
+          where: { id: existingGeneration.course.id },
+        });
+      }
     }
 
     const searchResults = await prisma.searchResult.findMany({
@@ -54,10 +75,30 @@ export async function plannerNode(
       select: { title: true, url: true, snippet: true },
     });
 
-    const prompt = createOutlinePrompt(
-      state.topic,
-      searchResults.map((r) => ({ title: r.title, url: r.url, snippet: r.snippet }))
-    );
+    // 根据是否需要重新设计，选择不同的 prompt
+    let prompt: string;
+    if (isRedesign && reviewResult && existingGeneration?.course) {
+      // 使用已删除的旧章节信息进行重新设计
+      const oldChapters = existingGeneration.course.chapters;
+
+      prompt = createOutlineRevisionPrompt(
+        state.topic,
+        oldChapters.map((c) => ({
+          order: c.order,
+          title: c.title,
+          description: c.description || '',
+          keyPoints: (c.keyPoints as string[]) || [],
+          estimatedReadTime: c.estimatedTime || 10,
+        })),
+        reviewResult,
+        searchResults.map((r) => ({ title: r.title, snippet: r.snippet }))
+      );
+    } else {
+      prompt = createOutlinePrompt(
+        state.topic,
+        searchResults.map((r) => ({ title: r.title, url: r.url, snippet: r.snippet }))
+      );
+    }
 
     // withStructuredOutput 直接返回解析后的数据
     const outline = await llm.invoke(prompt) as OutlineOutput;
@@ -121,12 +162,14 @@ export async function plannerNode(
     });
 
     logger.info(
-      { chapterCount: validatedOutline.chapters.length, courseId: course.id, generationId: state.generationId },
+      { chapterCount: validatedOutline.chapters.length, courseId: course.id, generationId: state.generationId, isRedesign },
       'Planning completed, chapters created in database'
     );
 
     return {
       status: GenerationStatus.WRITING,
+      // 清除 reviewResult，这样 reviewer 会重新审阅新的大纲
+      reviewResult: undefined,
     };
   } catch (error) {
     logger.error({ err: error, generationId: state.generationId }, 'Planner node failed');

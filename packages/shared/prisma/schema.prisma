@@ -217,6 +217,7 @@ model TutorialGeneration {
   // 轻量级状态引用（不存储大数据）
   currentChapterIndex Int           @default(0)
   revisionAttempts    Json?         // Record<chapterId, attempts>
+  outlineReviewResult Json?         // 大纲审阅结果
 
   submittedAt     DateTime?
   reviewedAt      DateTime?

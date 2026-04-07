@@ -6,6 +6,7 @@ import {
   logger,
   setResearchPrisma,
   setPlannerPrisma,
+  setPlannerReviewerPrisma,
   setWriterPrisma,
   setValidatorPrisma,
   setHumanReviewPrisma,
@@ -30,6 +31,7 @@ const generationQueue = new Queue("tutorial-generation", {
 function initializeNodePrismaClients() {
   setResearchPrisma(prisma);
   setPlannerPrisma(prisma);
+  setPlannerReviewerPrisma(prisma);
   setWriterPrisma(prisma);
   setValidatorPrisma(prisma);
   setHumanReviewPrisma(prisma);
