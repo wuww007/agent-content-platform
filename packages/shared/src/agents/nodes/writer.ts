@@ -174,6 +174,27 @@ export async function generateSectionsOutline(
 
   const currentChapter = chapters[state.currentChapterIndex];
 
+  // 幂等性检查：如果已有sections，直接进入expanding阶段
+  const existingSections = await prisma.section.findMany({
+    where: { chapterId: currentChapter.id },
+    orderBy: { order: 'asc' },
+  });
+
+  if (existingSections.length > 0) {
+    logger.info(
+      {
+        chapter: currentChapter.title,
+        sectionCount: existingSections.length,
+        generationId: state.generationId,
+      },
+      'Sections already exist, skipping outline generation'
+    );
+    return {
+      writingPhase: 'expanding' as WritingPhase,
+      currentSectionIndex: 0,
+    };
+  }
+
   logger.info(
     {
       chapter: currentChapter.title,

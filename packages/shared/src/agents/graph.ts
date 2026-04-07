@@ -45,7 +45,9 @@ function replaceSectionIndex(
   left: number | undefined,
   right: number | undefined
 ): number | undefined {
-  return right;
+  // 如果right显式设置为undefined，尊重这个值
+  // 否则保留left
+  return right !== undefined ? right : left;
 }
 
 const TutorialState = Annotation.Root({
