@@ -14,21 +14,24 @@ ${sourcesText}
 Analyze the topic complexity and research sources above to determine the optimal number of chapters.
 
 Guidelines for chapter count:
-- Simple topics: 4-5 chapters
-- Moderate complexity: 6-8 chapters
-- Complex/comprehensive topics: 8-10 chapters
+- Simple topics: 6-8 chapters
+- Moderate complexity: 10-12 chapters
+- Complex/comprehensive topics: 15-20 chapters (e.g., React, Vue, Node.js)
 
 Each chapter should:
-- Cover one major concept or skill
+- Cover ONE specific concept or sub-topic (granular approach)
 - Build upon previous chapters (progressive learning)
-- Have estimated reading time of 10-15 minutes
-- Include 3-5 specific key points to learn
+- Have estimated reading time of 5-8 minutes (bite-sized learning)
+- Include 2-3 specific key points to learn (focused scope)
 
 Avoid:
-- Creating too many superficial chapters
-- Making chapters too long (>20 min reading time)
+- Creating chapters that cover multiple major concepts
+- Making chapters too long (>10 min reading time)
+- Combining unrelated topics into one chapter
 - Skipping fundamental concepts
 - Including irrelevant or tangential topics
+
+IMPORTANT: When in doubt, prefer MORE chapters with NARROWER scope rather than fewer chapters with broader scope. This improves learning retention and allows learners to progress in small, achievable steps.
 
 Return your response in this JSON format:
 {

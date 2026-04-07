@@ -12,6 +12,7 @@ import {
   outlineSchema,
   OutlineOutput,
   OutlineReviewResult,
+  OutlineChapter,
 } from "../schemas/index.js";
 
 const llm = createOutlineLLM();
@@ -161,11 +162,23 @@ export async function plannerNode(
       throw new Error(`Invalid outline format: ${parsed.error.message}`);
     }
 
-    const validatedOutline = parsed.data;
+    let validatedOutline = parsed.data;
 
     if (validatedOutline.chapters.length === 0) {
       throw new Error("Outline contains no chapters");
     }
+
+    // 方案 C：自动拆分预估时间 >10 分钟的章节
+    validatedOutline = splitLongChapters(validatedOutline);
+
+    logger.info(
+      {
+        originalChapterCount: parsed.data.chapters.length,
+        splitChapterCount: validatedOutline.chapters.length,
+        generationId: state.generationId,
+      },
+      "Chapter splitting completed"
+    );
 
     const slug = state.topic
       .toLowerCase()
@@ -312,4 +325,82 @@ export async function plannerNode(
     );
     throw error;
   }
+}
+
+/**
+ * 自动拆分预估时间 >10 分钟的章节
+ * 将长章节拆分为多个短章节，保持学习节奏
+ */
+function splitLongChapters(outline: OutlineOutput): OutlineOutput {
+  const MAX_READ_TIME = 10; // 最大阅读时间（分钟）
+  const MIN_READ_TIME = 5;  // 最小阅读时间（分钟）
+
+  const splitChapters: OutlineChapter[] = [];
+  let order = 1;
+
+  for (const chapter of outline.chapters) {
+    const readTime = chapter.estimatedReadTime;
+
+    // 如果章节时长在合理范围内，保留原章节
+    if (readTime <= MAX_READ_TIME) {
+      splitChapters.push({
+        ...chapter,
+        order: order++,
+      });
+      continue;
+    }
+
+    // 计算需要拆分成几部分
+    // 优先拆分为 6-8 分钟的子章节
+    const numParts = Math.ceil(readTime / 8);
+    const timePerPart = Math.round(readTime / numParts);
+
+    // 将 keyPoints 分配到各个子章节
+    const keyPoints = chapter.keyPoints;
+    const pointsPerPart = Math.max(1, Math.ceil(keyPoints.length / numParts));
+
+    for (let i = 0; i < numParts; i++) {
+      const startIdx = i * pointsPerPart;
+      const endIdx = Math.min(startIdx + pointsPerPart, keyPoints.length);
+      const partKeyPoints = keyPoints.slice(startIdx, endIdx);
+
+      // 生成子章节标题和描述
+      let partTitle: string;
+      let partDescription: string;
+
+      if (numParts === 1) {
+        partTitle = chapter.title;
+        partDescription = chapter.description;
+      } else if (i === 0) {
+        partTitle = `${chapter.title} (上)`;
+        partDescription = `${chapter.description} - 第一部分：${partKeyPoints[0] || '基础概念'}`;
+      } else if (i === numParts - 1) {
+        partTitle = `${chapter.title} (下)`;
+        partDescription = `${chapter.description} - 最后部分：${partKeyPoints[0] || '进阶应用'}`;
+      } else {
+        partTitle = `${chapter.title} (${i + 1}/${numParts})`;
+        partDescription = `${chapter.description} - 第${i + 1}部分：${partKeyPoints[0] || '深入讲解'}`;
+      }
+
+      splitChapters.push({
+        order: order++,
+        title: partTitle,
+        description: partDescription,
+        keyPoints: partKeyPoints,
+        estimatedReadTime: Math.max(MIN_READ_TIME, Math.min(timePerPart, MAX_READ_TIME)),
+      });
+    }
+
+    logger.info(
+      {
+        originalTitle: chapter.title,
+        originalTime: readTime,
+        splitCount: numParts,
+        timePerPart,
+      },
+      "Split long chapter into parts"
+    );
+  }
+
+  return { chapters: splitChapters };
 }

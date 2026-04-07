@@ -14,9 +14,9 @@ export const outlineChapterSchema = z.object({
 export const outlineSchema = z.object({
   chapters: z
     .array(outlineChapterSchema)
-    .min(4)
-    .max(12)
-    .describe('课程大纲章节列表（根据topic复杂度，4-12章）'),
+    .min(8)
+    .max(20)
+    .describe('课程大纲章节列表（根据topic复杂度，8-20章，优先细粒度拆分）'),
 });
 
 export const codeBlockSchema = z.object({
@@ -41,7 +41,7 @@ export const sectionSchema = z.object({
 });
 
 export const chapterSectionsOutlineSchema = z.object({
-  sections: z.array(sectionSchema).min(2).max(6).describe('章节小节列表'),
+  sections: z.array(sectionSchema).min(3).max(10).describe('章节小节列表（细粒度拆分，3-10小节）'),
 });
 
 export const sectionContentSchema = z.object({
