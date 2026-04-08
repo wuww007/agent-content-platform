@@ -491,6 +491,25 @@ export default function Home() {
                     </div>
                   )}
 
+                  {/* Pending Review Content */}
+                  {selectedGeneration.pendingReview && (
+                    <div className="mb-6 border-t pt-4">
+                      <h3 className="text-sm font-medium text-gray-700 uppercase tracking-wide mb-3">
+                        {stageLabels[selectedGeneration.pendingReview.stage] || "审核内容"}
+                      </h3>
+                      <div className="bg-white rounded-lg border p-4">
+                        {selectedGeneration.pendingReview.stage === "RESEARCH_REVIEW" && (
+                          <ResearchReviewContent data={selectedGeneration.pendingReview.reviewData} />
+                        )}
+                        {selectedGeneration.pendingReview.stage !== "RESEARCH_REVIEW" && (
+                          <div className="text-sm text-gray-500">
+                            请前往 <a href={`/admin/reviews/${selectedGeneration.pendingReview.id}`} className="text-blue-600 hover:underline">审核管理页面</a> 查看详情
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
                   {selectedGeneration.status === "PENDING_REVIEW" && (
                     <div className="border-t pt-4">
                       <textarea
