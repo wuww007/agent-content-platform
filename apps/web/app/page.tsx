@@ -42,10 +42,10 @@ interface GenerationDetail extends Generation {
     id: string;
     stage: string;
     reviewData: ReviewData;
-    action: string | null;
-    comment: string | null;
-    reviewedBy: string | null;
-    reviewedAt: string | null;
+    action?: string;
+    comment?: string;
+    reviewedBy?: string;
+    reviewedAt?: string;
     createdAt: string;
   };
 }
