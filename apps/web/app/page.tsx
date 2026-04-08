@@ -68,6 +68,13 @@ const statusMap: Record<string, { label: string; className: string }> = {
   FAILED: { label: "失败", className: "bg-gray-100 text-gray-800" },
 };
 
+const stageLabels: Record<string, string> = {
+  RESEARCH_REVIEW: "搜索结果审核",
+  OUTLINE_REVIEW: "大纲审核",
+  CHAPTER_REVIEW: "章节内容审核",
+  EXERCISE_REVIEW: "练习题审核",
+};
+
 export default function Home() {
   const [generations, setGenerations] = useState<Generation[]>([]);
   const [loading, setLoading] = useState(true);
@@ -567,6 +574,51 @@ export default function Home() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function ResearchReviewContent({ data }: { data: any }) {
+  const searchResults = data?.searchResults || [];
+
+  return (
+    <div>
+      <div className="mb-3 text-sm text-gray-500">
+        共 {data?.totalFound || 0} 条搜索结果，选中 {searchResults.length} 条高质量来源
+      </div>
+      <div className="space-y-3 max-h-64 overflow-y-auto">
+        {searchResults.map((result: any, index: number) => (
+          <div
+            key={index}
+            className={`p-3 rounded-lg border ${
+              result.isOfficial
+                ? "bg-purple-50 border-purple-200"
+                : "bg-gray-50"
+            }`}
+          >
+            <div className="flex items-center gap-2 mb-1">
+              {result.isOfficial && (
+                <span className="px-1.5 py-0.5 bg-purple-100 text-purple-700 text-xs rounded font-medium">
+                  官方
+                </span>
+              )}
+              <span className="text-xs text-gray-400">
+                可信度: {result.domainScore}/100
+              </span>
+            </div>
+            <h4 className="font-medium text-gray-900 text-sm">{result.title}</h4>
+            <p className="text-sm text-gray-600 mt-1 line-clamp-2">{result.snippet}</p>
+            <a
+              href={result.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-xs text-blue-600 hover:underline mt-1 block truncate"
+            >
+              {result.url}
+            </a>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
