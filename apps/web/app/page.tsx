@@ -578,7 +578,7 @@ export default function Home() {
   );
 }
 
-function ResearchReviewContent({ data }: { data: any }) {
+function ResearchReviewContent({ data }: { data: ReviewData }) {
   const searchResults = data?.searchResults || [];
 
   return (
@@ -587,9 +587,9 @@ function ResearchReviewContent({ data }: { data: any }) {
         共 {data?.totalFound || 0} 条搜索结果，选中 {searchResults.length} 条高质量来源
       </div>
       <div className="space-y-3 max-h-64 overflow-y-auto">
-        {searchResults.map((result: any, index: number) => (
+        {searchResults.map((result: SearchResult, index: number) => (
           <div
-            key={index}
+            key={result.url || index}
             className={`p-3 rounded-lg border ${
               result.isOfficial
                 ? "bg-purple-50 border-purple-200"
