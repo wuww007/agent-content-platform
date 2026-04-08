@@ -1,4 +1,4 @@
-import { GenerationStatus } from '@prisma/client';
+import { GenerationStatus, ReviewStage } from '@prisma/client';
 import { OutlineReviewResult } from './schemas/reviewer.js';
 
 // ============================================
@@ -35,6 +35,17 @@ export interface TutorialGenState {
   writingPhase?: WritingPhase;
   currentSectionIndex?: number;
   // sections 已移至数据库 Section 表，不再存储在 state 中
+
+  // 人工审核相关
+  currentReviewStage?: ReviewStage;
+  pendingReviewId?: string;
+  reviewFeedback?: string;  // 上次审核的修改意见
+
+  // 各阶段通过标记
+  researchApproved?: boolean;
+  outlineApproved?: boolean;
+  chaptersApproved?: boolean;
+  exercisesApproved?: boolean;
 }
 
 // ============================================
@@ -51,6 +62,14 @@ export const StateSchema = {
   finalStatus: { value: null },
   writingPhase: { value: null },
   currentSectionIndex: { value: 0 },
+  // 人工审核相关
+  currentReviewStage: { value: null },
+  pendingReviewId: { value: null },
+  reviewFeedback: { value: null },
+  researchApproved: { value: false },
+  outlineApproved: { value: false },
+  chaptersApproved: { value: false },
+  exercisesApproved: { value: false },
 };
 
 export function createInitialState(

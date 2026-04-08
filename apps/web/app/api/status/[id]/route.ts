@@ -16,12 +16,30 @@ export async function GET(
             chapters: {
               orderBy: { order: 'asc' },
               select: {
+                id: true,
                 order: true,
                 title: true,
                 aiGenerationStatus: true,
                 revisionCount: true,
+                isPublished: true,
               },
             },
+          },
+        },
+        // 包含当前待审核记录
+        reviews: {
+          where: {
+            id: generation?.currentReviewId || undefined,
+          },
+          select: {
+            id: true,
+            stage: true,
+            reviewData: true,
+            action: true,
+            comment: true,
+            reviewedBy: true,
+            reviewedAt: true,
+            createdAt: true,
           },
         },
       },
@@ -34,6 +52,9 @@ export async function GET(
       );
     }
 
+    // 获取当前待审核记录的详细信息
+    const pendingReview = generation.reviews[0] || null;
+
     return NextResponse.json({
       id: generation.id,
       topic: generation.topic,
@@ -42,7 +63,19 @@ export async function GET(
       createdAt: generation.createdAt,
       updatedAt: generation.updatedAt,
       courseId: generation.courseId,
+      // 审核相关状态
+      currentReviewStage: generation.currentReviewStage,
+      currentReviewId: generation.currentReviewId,
+      reviewFeedback: generation.reviewFeedback,
+      // 各阶段通过标记
+      researchApproved: generation.researchApproved,
+      outlineApproved: generation.outlineApproved,
+      chaptersApproved: generation.chaptersApproved,
+      exercisesApproved: generation.exercisesApproved,
+      // 章节列表
       chapters: generation.course?.chapters || [],
+      // 当前待审核详情
+      pendingReview: pendingReview,
     });
   } catch (error) {
     console.error('Failed to get generation status:', error);

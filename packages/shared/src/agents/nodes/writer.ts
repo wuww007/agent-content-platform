@@ -14,7 +14,11 @@ import {
   GenerationStatus,
   ChapterAIGenerationStatus,
   SectionStatus,
+  SourceType,
+  ReviewStage,
 } from '@prisma/client';
+import { calculateRelevance, selectDiverseResults } from '../../config/official-sources.js';
+import { createChapterReview } from './human-review.js';
 import {
   chapterSectionsOutlineSchema,
   sectionContentSchema,
@@ -31,6 +35,53 @@ let prisma: PrismaClient | undefined;
 
 export function setWriterPrisma(client: PrismaClient) {
   prisma = client;
+}
+
+/**
+ * 计算搜索结果与section的相关性
+ */
+function calculateSectionRelevance(
+  searchResults: Array<{ title: string; url: string; snippet: string; isOfficial: boolean; sourceType: SourceType; domainScore: number }>,
+  section: { title: string; keyPoints: string[] }
+): Array<{ title: string; url: string; snippet: string; isOfficial: boolean; sourceType: SourceType; domainScore: number; relevanceScore: number; compositeScore: number }> {
+  const sectionKeywords = [
+    section.title.toLowerCase(),
+    ...section.keyPoints.map(k => k.toLowerCase()),
+  ].join(' ');
+
+  return searchResults.map(r => {
+    const text = (r.title + ' ' + r.snippet).toLowerCase();
+    const keywords = sectionKeywords.split(/\s+/).filter(k => k.length > 2);
+    const matchCount = keywords.filter(k => text.includes(k)).length;
+    const relevanceScore = keywords.length > 0 ? matchCount / keywords.length : 0;
+
+    // 综合分数：相关性 × 可信度
+    const compositeScore = relevanceScore * (r.domainScore / 100);
+
+    return {
+      ...r,
+      relevanceScore,
+      compositeScore,
+    };
+  });
+}
+
+/**
+ * 获取与section最相关的搜索结果
+ */
+function getRelevantSourcesForSection(
+  section: { title: string; keyPoints: string[] },
+  allResults: Array<{ title: string; url: string; snippet: string; isOfficial: boolean; sourceType: SourceType; domainScore: number }>,
+  maxResults: number = 5
+): Array<{ title: string; url: string; snippet: string; isOfficial: boolean; sourceType: SourceType; domainScore: number; relevanceScore: number }> {
+  // 计算相关性
+  const withRelevance = calculateSectionRelevance(allResults, section);
+
+  // 按综合分数排序，取前N
+  return withRelevance
+    .sort((a, b) => b.compositeScore - a.compositeScore)
+    .slice(0, maxResults)
+    .map(({ compositeScore, ...rest }) => rest);
 }
 
 /**
@@ -204,10 +255,15 @@ export async function generateSectionsOutline(
     'Generating sections outline'
   );
 
-  // 获取搜索结果
+  // 获取搜索结果（带可信度信息）
   const searchResults = await prisma.searchResult.findMany({
     where: { generationId: state.generationId },
-    select: { title: true, url: true, snippet: true },
+    select: { title: true, url: true, snippet: true, isOfficial: true, sourceType: true, domainScore: true },
+    orderBy: [
+      { isOfficial: 'desc' },
+      { domainScore: 'desc' },
+    ],
+    take: 10,
   });
 
   try {
@@ -351,11 +407,31 @@ export async function expandSection(
     data: { status: SectionStatus.EXPANDING },
   });
 
-  // 获取搜索结果
-  const searchResults = await prisma.searchResult.findMany({
+  // 获取搜索结果（带可信度信息）
+  const allSearchResults = await prisma.searchResult.findMany({
     where: { generationId: state.generationId },
-    select: { title: true, url: true, snippet: true },
+    select: { title: true, url: true, snippet: true, isOfficial: true, sourceType: true, domainScore: true },
   });
+
+  // 筛选与当前section最相关的资料
+  const relevantResults = getRelevantSourcesForSection(
+    {
+      title: currentSection.title,
+      keyPoints: currentSection.keyPoints as string[],
+    },
+    allSearchResults,
+    5 // 最多5条相关资料
+  );
+
+  logger.info(
+    {
+      section: currentSection.title,
+      totalSources: allSearchResults.length,
+      selectedSources: relevantResults.length,
+      officialCount: relevantResults.filter(r => r.isOfficial).length,
+    },
+    'Selected relevant sources for section'
+  );
 
   // 构建上下文：前面已展开的 sections 的摘要
   // 从数据库读取已完成的sections作为上下文
@@ -383,10 +459,14 @@ export async function expandSection(
         targetLength: currentSection.targetLength,
       },
       contextSections,
-      searchResults.map((r) => ({
+      relevantResults.map((r) => ({
         title: r.title,
         url: r.url,
         snippet: r.snippet,
+        isOfficial: r.isOfficial,
+        sourceType: r.sourceType,
+        domainScore: r.domainScore,
+        relevanceScore: r.relevanceScore,
       }))
     );
 
@@ -551,12 +631,41 @@ export async function mergeSections(
       'Chapter merged and saved'
     );
 
-    // 返回状态，准备处理下一章或进入验证
+    // 创建章节审核记录
+    const review = await createChapterReview(
+      state.generationId,
+      state.currentChapterIndex,
+      currentChapter.title,
+      mergedContent,
+      currentChapter.id
+    );
+
+    // 更新任务状态为待审核
+    await prisma.tutorialGeneration.update({
+      where: { id: state.generationId },
+      data: {
+        status: GenerationStatus.PENDING_REVIEW,
+        currentReviewStage: ReviewStage.CHAPTER_REVIEW,
+        currentReviewId: review.id,
+      },
+    });
+
+    logger.info(
+      {
+        chapter: currentChapter.title,
+        reviewId: review.id,
+        generationId: state.generationId,
+      },
+      'Chapter merged and pending review'
+    );
+
+    // 返回待审核状态
     return {
+      status: GenerationStatus.PENDING_REVIEW,
+      currentReviewStage: ReviewStage.CHAPTER_REVIEW,
+      pendingReviewId: review.id,
       writingPhase: undefined,
       currentSectionIndex: undefined,
-      currentChapterIndex: nextChapterIndex,
-      status: isLastChapter ? GenerationStatus.VALIDATING : state.status,
     };
   } catch (error) {
     logger.error(

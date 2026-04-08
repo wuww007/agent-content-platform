@@ -1,6 +1,6 @@
 import { TutorialGenState } from '../state.js';
 import { logger } from '../../core/logger.js';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, ReviewStage, ReviewAction, GenerationStatus } from '@prisma/client';
 
 let prisma: PrismaClient | undefined;
 
@@ -8,21 +8,283 @@ export function setHumanReviewPrisma(client: PrismaClient) {
   prisma = client;
 }
 
+/**
+ * 人工审核检查节点
+ * 检查当前是否有待审核项，根据审核结果决定下一步
+ */
 export async function humanReviewNode(
   state: TutorialGenState
 ): Promise<Partial<TutorialGenState>> {
-  logger.info({ generationId: state.generationId }, 'Waiting for human review');
-
   if (!prisma) {
     throw new Error('Prisma client not set. Call setHumanReviewPrisma() before running the graph.');
   }
 
-  // 更新所有章节状态为 READY
-  await prisma.chapter.updateMany({
-    where: { generationId: state.generationId },
-    data: { aiGenerationStatus: 'READY' },
+  logger.info({
+    generationId: state.generationId,
+    currentReviewStage: state.currentReviewStage,
+    pendingReviewId: state.pendingReviewId,
+  }, 'Checking human review status');
+
+  try {
+    // 如果没有待审核ID，说明审核流程有问题
+    if (!state.pendingReviewId) {
+      logger.warn({ generationId: state.generationId }, 'No pending review ID found');
+      return {
+        status: GenerationStatus.FAILED,
+      };
+    }
+
+    // 获取当前审核记录的状态
+    const review = await prisma.generationReview.findUnique({
+      where: { id: state.pendingReviewId },
+    });
+
+    if (!review) {
+      throw new Error(`Review record not found: ${state.pendingReviewId}`);
+    }
+
+    // 如果还未审核，保持等待状态
+    if (!review.action) {
+      logger.info({
+        reviewId: review.id,
+        stage: review.stage,
+        generationId: state.generationId,
+      }, 'Waiting for human review');
+
+      // 保持PENDING_REVIEW状态，等待人工审核
+      return {
+        status: GenerationStatus.PENDING_REVIEW,
+      };
+    }
+
+    // 根据审核结果处理
+    logger.info({
+      reviewId: review.id,
+      action: review.action,
+      stage: review.stage,
+    }, 'Review decision received');
+
+    switch (review.action) {
+      case ReviewAction.APPROVE:
+        return handleApprove(state, review.stage);
+
+      case ReviewAction.REJECT:
+        return handleReject(state);
+
+      case ReviewAction.REGENERATE:
+        return handleRegenerate(state, review);
+
+      default:
+        throw new Error(`Unknown review action: ${review.action}`);
+    }
+  } catch (error) {
+    logger.error({ err: error, generationId: state.generationId }, 'Human review node failed');
+    throw error;
+  }
+}
+
+/**
+ * 审核通过，进入下一阶段
+ */
+async function handleApprove(
+  state: TutorialGenState,
+  stage: ReviewStage
+): Promise<Partial<TutorialGenState>> {
+  if (!prisma) throw new Error('Prisma not set');
+
+  logger.info({ stage, generationId: state.generationId }, 'Review approved, proceeding to next stage');
+
+  let nextStatus: GenerationStatus;
+  let updateData: any = {};
+
+  switch (stage) {
+    case ReviewStage.RESEARCH_REVIEW:
+      updateData.researchApproved = true;
+      nextStatus = GenerationStatus.PLANNING;
+      break;
+
+    case ReviewStage.OUTLINE_REVIEW:
+      updateData.outlineApproved = true;
+      nextStatus = GenerationStatus.WRITING;
+      break;
+
+    case ReviewStage.CHAPTER_REVIEW:
+      // 检查是否还有下一章需要写
+      const chapters = await prisma.chapter.findMany({
+        where: { generationId: state.generationId },
+        orderBy: { order: 'asc' },
+      });
+
+      const nextChapterIndex = (state.currentChapterIndex || 0) + 1;
+
+      if (nextChapterIndex >= chapters.length) {
+        // 所有章节完成
+        updateData.chaptersApproved = true;
+        nextStatus = GenerationStatus.GENERATING_EXERCISES;
+      } else {
+        // 还有下一章
+        updateData.currentChapterIndex = nextChapterIndex;
+        nextStatus = GenerationStatus.WRITING;
+      }
+      break;
+
+    case ReviewStage.EXERCISE_REVIEW:
+      updateData.exercisesApproved = true;
+      nextStatus = GenerationStatus.APPROVED;
+      break;
+
+    default:
+      throw new Error(`Unknown review stage: ${stage}`);
+  }
+
+  // 更新任务状态
+  await prisma.tutorialGeneration.update({
+    where: { id: state.generationId },
+    data: {
+      ...updateData,
+      status: nextStatus,
+      currentReviewStage: null,
+      currentReviewId: null,
+    },
   });
 
-  // This node is an interrupt point - execution pauses here
-  return {};
+  return {
+    status: nextStatus,
+    currentReviewStage: undefined,
+    pendingReviewId: undefined,
+    reviewFeedback: undefined,
+  };
+}
+
+/**
+ * 审核拒绝，终止流程
+ */
+async function handleReject(state: TutorialGenState): Promise<Partial<TutorialGenState>> {
+  if (!prisma) throw new Error('Prisma not set');
+
+  logger.info({ generationId: state.generationId }, 'Review rejected, terminating workflow');
+
+  await prisma.tutorialGeneration.update({
+    where: { id: state.generationId },
+    data: {
+      status: GenerationStatus.REJECTED,
+      currentReviewStage: null,
+      currentReviewId: null,
+    },
+  });
+
+  return {
+    status: GenerationStatus.REJECTED,
+    finalStatus: GenerationStatus.REJECTED,
+    currentReviewStage: undefined,
+    pendingReviewId: undefined,
+  };
+}
+
+/**
+ * 需要重新生成，回到对应阶段
+ */
+async function handleRegenerate(
+  state: TutorialGenState,
+  review: { stage: ReviewStage; comment: string | null }
+): Promise<Partial<TutorialGenState>> {
+  if (!prisma) throw new Error('Prisma not set');
+
+  logger.info({
+    stage: review.stage,
+    comment: review.comment,
+    generationId: state.generationId,
+  }, 'Regeneration requested');
+
+  // 根据审核阶段决定回到哪个状态
+  let backToStatus: GenerationStatus;
+
+  switch (review.stage) {
+    case ReviewStage.RESEARCH_REVIEW:
+      backToStatus = GenerationStatus.RESEARCHING;
+      break;
+
+    case ReviewStage.OUTLINE_REVIEW:
+      backToStatus = GenerationStatus.PLANNING;
+      break;
+
+    case ReviewStage.CHAPTER_REVIEW:
+      backToStatus = GenerationStatus.WRITING;
+      // 重置当前章节状态以便重新生成
+      await prisma.chapter.updateMany({
+        where: {
+          generationId: state.generationId,
+          order: state.currentChapterIndex,
+        },
+        data: {
+          content: '',
+          aiGenerationStatus: 'OUTLINE',
+        },
+      });
+      // 删除该章节的sections
+      const chapter = await prisma.chapter.findFirst({
+        where: {
+          generationId: state.generationId,
+          order: state.currentChapterIndex,
+        },
+      });
+      if (chapter) {
+        await prisma.section.deleteMany({
+          where: { chapterId: chapter.id },
+        });
+      }
+      break;
+
+    case ReviewStage.EXERCISE_REVIEW:
+      backToStatus = GenerationStatus.GENERATING_EXERCISES;
+      break;
+
+    default:
+      throw new Error(`Unknown review stage: ${review.stage}`);
+  }
+
+  // 更新任务状态
+  await prisma.tutorialGeneration.update({
+    where: { id: state.generationId },
+    data: {
+      status: backToStatus,
+      currentReviewStage: null,
+      currentReviewId: null,
+      reviewFeedback: review.comment,
+    },
+  });
+
+  return {
+    status: backToStatus,
+    currentReviewStage: undefined,
+    pendingReviewId: undefined,
+    reviewFeedback: review.comment || undefined,
+  };
+}
+
+/**
+ * 创建章节审核记录
+ * 在章节内容生成完成后调用
+ */
+export async function createChapterReview(
+  generationId: string,
+  chapterIndex: number,
+  chapterTitle: string,
+  chapterContent: string,
+  chapterId: string
+) {
+  if (!prisma) throw new Error('Prisma not set');
+
+  return prisma.generationReview.create({
+    data: {
+      generationId,
+      stage: ReviewStage.CHAPTER_REVIEW,
+      reviewData: {
+        chapterIndex,
+        chapterTitle,
+        chapterContent: chapterContent.slice(0, 5000), // 限制大小
+        chapterId,
+      },
+    },
+  });
 }

@@ -1,3 +1,5 @@
+import { SourceType } from '@prisma/client';
+
 interface OutlineInput {
   order: number;
   title: string;
@@ -9,6 +11,10 @@ interface SearchResultInput {
   title: string;
   url: string;
   snippet: string;
+  isOfficial?: boolean;
+  sourceType?: SourceType;
+  domainScore?: number;
+  relevanceScore?: number;
 }
 
 interface SectionInput {
@@ -47,9 +53,13 @@ export function generateSectionsPrompt(
   chapter: OutlineInput,
   searchResults: SearchResultInput[]
 ): string {
+  // 添加可信度标记
   const sourcesText = searchResults
-    .slice(0, 3)
-    .map((r) => `- ${r.title}: ${r.snippet}`)
+    .map((r, i) => {
+      const badge = r.isOfficial ? '🏆 [官方]' :
+                    r.sourceType === 'EDUCATIONAL' ? '📚 [权威]' : '';
+      return `${i + 1}. ${badge} ${r.title}\n   ${r.snippet.slice(0, 200)}`;
+    })
     .join('\n');
 
   return `你是一个专业的技术教程作者。请将以下章节拆分为多个小节，每个小节聚焦一个具体的知识点或技能点。
@@ -76,6 +86,12 @@ ${sourcesText || '无'}
 3. 小节之间要有逻辑递进关系
 4. 覆盖所有关键知识点
 5. 第一个小节应该是引入/概述，最后一个小节应该是总结/实践
+
+## 参考资料使用指引
+
+- 🏆 [官方] 来源是最权威的，确保内容准确
+- 📚 [权威] 来源是高质量的教育内容
+- 参考资料按可信度排序，优先参考排在前面的
 
 ## 输出格式
 
@@ -105,10 +121,23 @@ export function expandSectionPrompt(
           .join('\n')
       : '无前置小节';
 
-  const sourcesText = searchResults
-    .slice(0, 2)
-    .map((r) => `- ${r.title}: ${r.snippet}`)
-    .join('\n');
+  // 按可信度和相关性排序并添加标记
+  const sortedResults = [...searchResults].sort((a, b) => {
+    // 优先官方来源
+    if (a.isOfficial && !b.isOfficial) return -1;
+    if (!a.isOfficial && b.isOfficial) return 1;
+    // 然后按相关性
+    return (b.relevanceScore || 0) - (a.relevanceScore || 0);
+  });
+
+  const sourcesText = sortedResults
+    .map((r) => {
+      const badge = r.isOfficial ? '🏆 官方' :
+                    r.sourceType === 'EDUCATIONAL' ? '📚 权威' :
+                    r.relevanceScore && r.relevanceScore > 0.5 ? '✓ 高度相关' : '';
+      return `- ${badge} ${r.title}\n  ${r.snippet.slice(0, 150)}\n  参考: ${r.url}`;
+    })
+    .join('\n\n');
 
   return `你是一个专业的技术教程作者。请为以下小节生成详细、专业、易懂的内容。
 
@@ -123,22 +152,27 @@ export function expandSectionPrompt(
 
 ${contextText}
 
-## 参考资料
+## 参考资料（已按相关性和可信度排序）
 
 ${sourcesText || '无'}
 
-## 写作要求
+## 写作指引
 
 1. **内容深度**: 深入讲解每个关键要点，提供具体的例子和解释
 2. **代码示例**: 如适用，包含清晰、可运行的代码示例，使用 \`\`\`language 格式
 3. **连贯性**: 与前置小节保持逻辑连贯，自然过渡
-4. **格式规范**: 使用 Markdown 格式，包括：
+4. **参考资料使用**:
+   - **优先参考带 🏆 标记的官方文档**，确保技术准确性
+   - **✓ 高度相关** 的资料提供了当前小节的具体实现细节
+   - 如果参考资料与你要表达的内容冲突，**以官方文档为准**
+   - 涉及代码示例时，**务必验证语法正确性**
+5. **格式规范**: 使用 Markdown 格式，包括：
    - 适当的标题层级
    - 列表和编号
    - 代码块（带语言标识）
    - 重点内容加粗
-5. **字数控制**: 内容长度应在目标字数的 ±20% 范围内
-6. **专业准确**: 技术概念准确，术语使用规范
+6. **字数控制**: 内容长度应在目标字数的 ±20% 范围内
+7. **专业准确**: 技术概念准确，术语使用规范
 
 ## 输出格式
 

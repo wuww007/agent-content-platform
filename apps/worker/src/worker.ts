@@ -1,5 +1,5 @@
 import { Worker, Job, Queue } from "bullmq";
-import { GenerationStatus } from "@prisma/client";
+import { GenerationStatus, ReviewAction } from "@prisma/client";
 import {
   createTutorialGraph,
   createInitialState,
@@ -164,15 +164,81 @@ function determineStatusFromState(
 // 正在处理的任务集合（用于幂等性检查）
 const processingJobs = new Set<string>();
 
-const worker = new Worker<GenerationJobData>(
+// 处理审核后继续执行的任务
+async function processResumeJob(job: Job<{ generationId: string; reviewId: string; action: string }>) {
+  const { generationId, reviewId, action } = job.data;
+  logger.info(
+    { generationId, reviewId, action, jobId: job.id },
+    "Resuming generation after human review"
+  );
+
+  const graph = createTutorialGraph(prisma);
+
+  try {
+    // 从checkpoint恢复状态
+    const savedState = await restoreFromCheckpoint(generationId);
+
+    if (!savedState) {
+      throw new Error(`No checkpoint found for generation ${generationId}`);
+    }
+
+    // 更新状态以反映审核结果
+    const state = {
+      ...savedState,
+      pendingReviewId: reviewId,
+    };
+
+    // 执行图
+    const result = await graph.invoke(state, {
+      configurable: { thread_id: generationId },
+    });
+
+    // 更新最终状态
+    const finalStatus = result.status || GenerationStatus.PENDING_REVIEW;
+
+    await prisma.tutorialGeneration.update({
+      where: { id: generationId },
+      data: {
+        status: finalStatus,
+        currentChapterIndex: result.currentChapterIndex || 0,
+        revisionAttempts: result.revisionAttempts || {},
+      },
+    });
+
+    logger.info(
+      { generationId, finalStatus, jobId: job.id },
+      "Generation resumed and completed"
+    );
+  } catch (error) {
+    logger.error(
+      { err: error, generationId, jobId: job.id },
+      "Failed to resume generation"
+    );
+
+    // 更新失败状态
+    try {
+      await prisma.tutorialGeneration.update({
+        where: { id: generationId },
+        data: { status: GenerationStatus.FAILED },
+      });
+    } catch (dbError) {
+      logger.error({ err: dbError, generationId }, "Failed to update failed status");
+    }
+
+    throw error;
+  }
+}
+
+const worker = new Worker<GenerationJobData | { generationId: string; reviewId: string; action: string }>(
   "tutorial-generation",
   async (job) => {
-    const { generationId } = job.data;
+    const jobName = job.name;
+    const generationId = (job.data as any).generationId;
 
     // 幂等性检查：如果任务已经在处理中，跳过
     if (processingJobs.has(generationId)) {
       logger.warn(
-        { generationId, jobId: job.id },
+        { generationId, jobId: job.id, jobName },
         "Job already being processed, skipping duplicate"
       );
       return;
@@ -181,12 +247,18 @@ const worker = new Worker<GenerationJobData>(
     processingJobs.add(generationId);
 
     try {
+      // 根据任务类型选择处理方法
+      if (jobName === 'resume-generation') {
+        return await processResumeJob(job as Job<{ generationId: string; reviewId: string; action: string }>);
+      }
+
+      // 默认处理generate-tutorial任务
       let attempts = 0;
       let lastError: Error | undefined;
 
       while (attempts < MAX_RETRIES) {
         try {
-          return await processJob(job);
+          return await processJob(job as Job<GenerationJobData>);
         } catch (error) {
           attempts++;
           lastError = error as Error;
@@ -194,7 +266,7 @@ const worker = new Worker<GenerationJobData>(
           if (attempts < MAX_RETRIES) {
             logger.warn(
               {
-                generationId: job.data.generationId,
+                generationId: (job.data as GenerationJobData).generationId,
                 attempt: attempts,
                 jobId: job.id,
               },

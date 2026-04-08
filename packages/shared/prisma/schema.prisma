@@ -17,6 +17,7 @@ enum UserRole {
 enum ExerciseType {
   QUIZ
   CODING
+  SHORT_ANSWER  // 简答题
 }
 
 enum ExerciseRequirement {
@@ -29,6 +30,32 @@ enum SubmissionStatus {
   PASSED
   FAILED
   ERROR
+}
+
+// ==================== AI生成可信度评估 ====================
+
+enum SourceType {
+  OFFICIAL    // 官方文档 (react.dev, docs.python.org)
+  GITHUB      // GitHub 仓库
+  EDUCATIONAL // 知名教育平台 (MDN, W3Schools)
+  COMMUNITY   // 社区博客 (Dev.to, Medium)
+  FORUM       // 论坛 (StackOverflow, Reddit)
+  UNKNOWN
+}
+
+// ==================== 人工审核相关 ====================
+
+enum ReviewStage {
+  RESEARCH_REVIEW      // Research结果审核
+  OUTLINE_REVIEW       // 大纲审核
+  CHAPTER_REVIEW       // 章节内容审核
+  EXERCISE_REVIEW      // 练习题审核
+}
+
+enum ReviewAction {
+  APPROVE      // 通过，进入下一步
+  REJECT       // 拒绝，终止流程
+  REGENERATE   // 重新生成（带修改意见）
 }
 
 model User {
@@ -120,12 +147,19 @@ model Exercise {
   createdAt       DateTime            @default(now())
   updatedAt       DateTime            @updatedAt
 
+  // AI生成相关
+  aiGenerated     Boolean             @default(false)
+  generationId    String?             // 关联 TutorialGeneration
+  isPublished     Boolean             @default(false)
+
   chapter         Chapter             @relation(fields: [chapterId], references: [id], onDelete: Cascade)
   quizData        QuizExercise?
   codingData      CodingExercise?
+  shortAnswerData ShortAnswerExercise? // 简答题
   submissions     ExerciseSubmission[]
 
   @@index([chapterId, order])
+  @@index([chapterId, type])
 }
 
 model QuizExercise {
@@ -148,6 +182,18 @@ model CodingExercise {
 
   exercise      Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
   testCases     TestCase[]
+}
+
+// 简答题数据
+model ShortAnswerExercise {
+  id            String   @id @default(cuid())
+  exerciseId    String   @unique
+  question      String   // 问题描述
+  sampleAnswer  String   // 参考答案要点
+  keyPoints     Json     // 评分要点（关键词/概念列表）
+  difficulty    String   // easy/medium/hard
+
+  exercise      Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
 }
 
 model TestCase {
@@ -220,6 +266,17 @@ model TutorialGeneration {
   revisionAttempts    Json?         // Record<chapterId, attempts>
   outlineReviewResult Json?         // 大纲审阅结果
 
+  // 人工审核相关
+  currentReviewStage  ReviewStage?  // 当前处于哪个审核阶段
+  currentReviewId     String?       // 当前待审核记录ID
+  reviewFeedback      String?       // 上次审核的修改意见
+
+  // 各阶段通过标记（用于幂等性检查）
+  researchApproved    Boolean       @default(false)
+  outlineApproved     Boolean       @default(false)
+  chaptersApproved    Boolean       @default(false)  // 所有章节都完成
+  exercisesApproved   Boolean       @default(false)
+
   submittedAt     DateTime?
   reviewedAt      DateTime?
   reviewedBy      String?
@@ -231,6 +288,7 @@ model TutorialGeneration {
   // 关联数据
   searchResults   SearchResult[]
   chapters        Chapter[]
+  reviews         GenerationReview[]
 
   @@index([status])
   @@index([createdAt])
@@ -238,14 +296,20 @@ model TutorialGeneration {
 
 // 搜索结果表
 model SearchResult {
-  id              String   @id @default(cuid())
+  id              String      @id @default(cuid())
   generationId    String
   title           String
   url             String
   snippet         String
-  content         String?  // 可选：完整内容或摘要
-  relevanceScore  Float?   // 相关性评分
-  createdAt       DateTime @default(now())
+  content         String?     // 可选：完整内容或摘要
+  relevanceScore  Float?      // 相关性评分
+
+  // 新增：可信度评估字段
+  sourceType      SourceType  @default(UNKNOWN)
+  domainScore     Int         @default(0)  // 0-100
+  isOfficial      Boolean     @default(false)
+
+  createdAt       DateTime    @default(now())
 
   generation      TutorialGeneration @relation(fields: [generationId], references: [id], onDelete: Cascade)
 
@@ -260,13 +324,42 @@ model LangGraphCheckpoint {
   updatedAt DateTime @updatedAt
 }
 
+// 生成任务人工审核记录
+model GenerationReview {
+  id                String       @id @default(cuid())
+  generationId      String
+  stage             ReviewStage  // 审核阶段
+
+  // 审核内容快照
+  reviewData        Json?        // 当前阶段的数据快照（如搜索结果、大纲、章节内容等）
+
+  // 审核结果
+  action            ReviewAction?
+  comment           String?      // 审核意见
+  reviewedBy        String?      // 审核人
+  reviewedAt        DateTime?
+
+  // 修改后重新生成的关联
+  parentReviewId    String?      // 上级审核（如果是重新生成）
+  parentReview      GenerationReview? @relation("Regeneration", fields: [parentReviewId], references: [id])
+  childReviews      GenerationReview[] @relation("Regeneration")
+
+  createdAt         DateTime     @default(now())
+
+  generation        TutorialGeneration @relation(fields: [generationId], references: [id], onDelete: Cascade)
+
+  @@index([generationId, stage])
+  @@index([generationId, createdAt])
+}
+
 // 生成任务状态
 enum GenerationStatus {
   RESEARCHING
   PLANNING
   WRITING
   VALIDATING
-  PENDING_REVIEW
+  PENDING_REVIEW      // 待人工审核
+  GENERATING_EXERCISES // 生成练习题
   APPROVED
   REJECTED
   FAILED

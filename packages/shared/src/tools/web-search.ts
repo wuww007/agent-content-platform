@@ -18,7 +18,7 @@ export interface SearchResult {
 
 export interface SearchQuery {
   query: string;
-  category?: 'general' | 'scholar' | 'news';
+  category?: 'general' | 'scholar' | 'news' | 'official' | 'community';
 }
 
 export async function webSearch(queries: SearchQuery[]): Promise<SearchResult[]> {

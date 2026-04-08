@@ -239,8 +239,15 @@ export default function Home() {
             <h1 className="text-2xl font-bold text-gray-900">AI 课程生成平台</h1>
             <p className="text-gray-600 mt-1">创建和管理 AI 生成的课程内容</p>
           </div>
-          {/* Worker Status Indicator */}
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border">
+          <div className="flex items-center gap-3">
+            <a
+              href="/admin"
+              className="px-4 py-2 bg-gray-800 text-white rounded-lg hover:bg-gray-900 transition-colors text-sm"
+            >
+              管理后台
+            </a>
+            {/* Worker Status Indicator */}
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border">
             {workerStatus.loading ? (
               <>
                 <div className="w-2 h-2 rounded-full bg-gray-400 animate-pulse" />

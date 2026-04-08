@@ -3,7 +3,12 @@ import { webSearch, SearchQuery } from '../../tools/web-search.js';
 import { generateSearchQueriesPrompt } from '../prompts/research.js';
 import { TutorialGenState } from '../state.js';
 import { logger } from '../../core/logger.js';
-import { PrismaClient, GenerationStatus } from '@prisma/client';
+import { PrismaClient, GenerationStatus, SourceType, ReviewStage } from '@prisma/client';
+import {
+  scoreSearchResults,
+  selectDiverseResults,
+  RESEARCH_CONFIG,
+} from '../../config/official-sources.js';
 
 const model = createAnthropicClient({ temperature: 0.2 });
 
@@ -24,68 +29,233 @@ export async function researchNode(
   }
 
   try {
-    // 幂等性检查：如果已有搜索结果，直接返回
-    const existingResults = await prisma.searchResult.count({
-      where: { generationId: state.generationId },
+    // 幂等性检查：如果已有审核通过的research结果，直接返回
+    const generation = await prisma.tutorialGeneration.findUnique({
+      where: { id: state.generationId },
+      select: { researchApproved: true },
     });
 
-    if (existingResults > 0) {
-      logger.info(
-        { resultCount: existingResults, generationId: state.generationId },
-        'Search results already exist, skipping research'
-      );
+    if (generation?.researchApproved) {
+      logger.info({ generationId: state.generationId }, 'Research already approved, skipping');
       return {
         status: GenerationStatus.PLANNING,
       };
     }
 
-    // 生成搜索查询
-    const prompt = generateSearchQueriesPrompt(state.topic, state.targetAudience);
-    const response = await model.invoke(prompt);
-    const content = response.content as string;
+    // 检查是否已有搜索结果（可能是重新生成）
+    const existingResults = await prisma.searchResult.count({
+      where: { generationId: state.generationId },
+    });
 
-    let queries: string[] = [];
-    try {
-      // Try to extract JSON from markdown code block first
-      const codeBlockMatch = content.match(/```(?:json)?\s*([\s\S]*?)```/);
-      const jsonContent = codeBlockMatch ? codeBlockMatch[1].trim() : content;
-      const jsonMatch = jsonContent.match(/\[[\s\S]*\]/);
-      if (jsonMatch) {
-        queries = JSON.parse(jsonMatch[0]);
-      }
-    } catch (e) {
-      logger.warn({ err: e, content }, 'Failed to parse search queries, using fallback');
-      queries = [
-        `${state.topic} tutorial guide`,
-        `${state.topic} best practices`,
-        `${state.topic} examples`,
-      ];
+    if (existingResults > 0 && !state.reviewFeedback) {
+      logger.info(
+        { resultCount: existingResults, generationId: state.generationId },
+        'Search results already exist, skipping research'
+      );
+      return {
+        status: GenerationStatus.PENDING_REVIEW,
+        currentReviewStage: ReviewStage.RESEARCH_REVIEW,
+      };
     }
 
-    const searchQueries: SearchQuery[] = queries.map((q) => ({ query: q, category: 'general' }));
+    // 如果有审核反馈，根据反馈调整搜索策略
+    let searchQueries: SearchQuery[] = [];
+    if (state.reviewFeedback) {
+      logger.info({ feedback: state.reviewFeedback }, 'Adjusting search based on review feedback');
+      // 解析反馈中的关键词，生成更精准的查询
+      searchQueries = generateAdjustedQueries(state.topic, state.reviewFeedback);
+    } else {
+      // 生成搜索查询
+      const prompt = generateSearchQueriesPrompt(state.topic, state.targetAudience);
+      const response = await model.invoke(prompt);
+      const content = response.content as string;
+
+      let queries: string[] = [];
+      try {
+        // Try to extract JSON from markdown code block first
+        const codeBlockMatch = content.match(/```(?:json)?\s*([\s\S]*?)```/);
+        const jsonContent = codeBlockMatch ? codeBlockMatch[1].trim() : content;
+        const jsonMatch = jsonContent.match(/\[[\s\S]*\]/);
+        if (jsonMatch) {
+          queries = JSON.parse(jsonMatch[0]);
+        }
+      } catch (e) {
+        logger.warn({ err: e, content }, 'Failed to parse search queries, using fallback');
+        queries = [
+          `${state.topic} tutorial guide`,
+          `${state.topic} best practices`,
+          `${state.topic} examples`,
+        ];
+      }
+
+      searchQueries = queries.map((q) => ({ query: q, category: 'general' }));
+    }
+
+    // 执行搜索
     const searchResults = await webSearch(searchQueries);
 
-    // 保存搜索结果到数据库
-    await prisma.$transaction(
-      searchResults.map((result) =>
+    // 对结果进行可信度评分和相关性计算
+    const scoredResults = scoreSearchResults(
+      searchResults.map((r) => ({ title: r.title, url: r.url, snippet: r.snippet })),
+      state.topic
+    );
+
+    // 分层过滤，选择最优质的结果
+    const selectedResults = selectDiverseResults(scoredResults, {
+      ...RESEARCH_CONFIG.quota,
+      maxTotal: RESEARCH_CONFIG.maxResultsToStore,
+    });
+
+    logger.info(
+      {
+        totalResults: searchResults.length,
+        selectedResults: selectedResults.length,
+        officialCount: selectedResults.filter((r) => r.isOfficial).length,
+        educationalCount: selectedResults.filter((r) => r.sourceType === SourceType.EDUCATIONAL).length,
+        generationId: state.generationId,
+      },
+      'Research completed with credibility scoring'
+    );
+
+    // 保存搜索结果到数据库（使用事务）
+    await prisma!.$transaction([
+      // 如果是重新生成，先删除旧结果
+      prisma.searchResult.deleteMany({
+        where: { generationId: state.generationId },
+      }),
+      // 插入新结果
+      ...selectedResults.map((result) =>
         prisma!.searchResult.create({
           data: {
             generationId: state.generationId,
             title: result.title,
             url: result.url,
             snippet: result.snippet,
+            sourceType: result.sourceType,
+            domainScore: result.domainScore,
+            isOfficial: result.isOfficial,
+            relevanceScore: result.relevanceScore,
           },
         })
-      )
+      ),
+    ]);
+
+    // 创建人工审核记录
+    const review = await prisma.generationReview.create({
+      data: {
+        generationId: state.generationId,
+        stage: ReviewStage.RESEARCH_REVIEW,
+        reviewData: {
+          searchResults: selectedResults.map((r) => ({
+            title: r.title,
+            url: r.url,
+            snippet: r.snippet,
+            isOfficial: r.isOfficial,
+            domainScore: r.domainScore,
+            sourceType: r.sourceType,
+            matchedSource: r.matchedSource,
+          })),
+          totalFound: searchResults.length,
+          selectedCount: selectedResults.length,
+          officialCount: selectedResults.filter((r) => r.isOfficial).length,
+        },
+      },
+    });
+
+    // 更新任务状态为待审核
+    await prisma.tutorialGeneration.update({
+      where: { id: state.generationId },
+      data: {
+        status: GenerationStatus.PENDING_REVIEW,
+        currentReviewStage: ReviewStage.RESEARCH_REVIEW,
+        currentReviewId: review.id,
+      },
+    });
+
+    logger.info(
+      { resultCount: selectedResults.length, generationId: state.generationId, reviewId: review.id },
+      'Research completed and pending human review'
     );
 
-    logger.info({ resultCount: searchResults.length, generationId: state.generationId }, 'Research completed and saved to database');
-
     return {
-      status: GenerationStatus.PLANNING,
+      status: GenerationStatus.PENDING_REVIEW,
+      currentReviewStage: ReviewStage.RESEARCH_REVIEW,
+      pendingReviewId: review.id,
     };
   } catch (error) {
     logger.error({ err: error, generationId: state.generationId }, 'Research node failed');
     throw error;
   }
+}
+
+/**
+ * 根据审核反馈生成调整后的搜索查询
+ */
+function generateAdjustedQueries(topic: string, feedback: string): SearchQuery[] {
+  // 简单的关键词提取逻辑
+  const feedbackLower = feedback.toLowerCase();
+
+  const queries: SearchQuery[] = [
+    // 基础查询
+    { query: `${topic} official documentation`, category: 'official' },
+    { query: `${topic} best practices 2024`, category: 'general' },
+  ];
+
+  // 如果反馈提到需要更多官方来源
+  if (feedbackLower.includes('official') || feedbackLower.includes('权威') || feedbackLower.includes('官方')) {
+    queries.unshift(
+      { query: `${topic} site:docs.* OR inurl:docs`, category: 'official' },
+      { query: `${topic} site:*.dev OR site:*.org`, category: 'official' }
+    );
+  }
+
+  // 如果反馈提到需要更多示例
+  if (feedbackLower.includes('example') || feedbackLower.includes('示例') || feedbackLower.includes('例子')) {
+    queries.push(
+      { query: `${topic} examples tutorial`, category: 'general' },
+      { query: `${topic} code examples github`, category: 'community' }
+    );
+  }
+
+  // 如果反馈提到需要更多深度内容
+  if (feedbackLower.includes('depth') || feedbackLower.includes('深度') || feedbackLower.includes('详细')) {
+    queries.push(
+      { query: `${topic} advanced guide`, category: 'general' },
+      { query: `${topic} comprehensive tutorial`, category: 'general' }
+    );
+  }
+
+  return queries.slice(0, 5);
+}
+
+/**
+ * 获取用于Planner的搜索结果（已过滤）
+ */
+export async function getSearchResultsForPlanner(
+  generationId: string,
+  maxResults: number = RESEARCH_CONFIG.maxResultsForPlanner
+): Promise<Array<{ title: string; url: string; snippet: string; isOfficial: boolean; sourceType: SourceType; domainScore: number }>> {
+  if (!prisma) {
+    throw new Error('Prisma client not set');
+  }
+
+  const results = await prisma.searchResult.findMany({
+    where: { generationId },
+    orderBy: [
+      { isOfficial: 'desc' },
+      { domainScore: 'desc' },
+      { relevanceScore: 'desc' },
+    ],
+    take: maxResults,
+    select: {
+      title: true,
+      url: true,
+      snippet: true,
+      isOfficial: true,
+      sourceType: true,
+      domainScore: true,
+    },
+  });
+
+  return results;
 }

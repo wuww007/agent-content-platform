@@ -1,0 +1,388 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { useParams, useRouter } from "next/navigation";
+import Link from "next/link";
+
+interface Review {
+  id: string;
+  stage: string;
+  reviewData: any;
+  action: string | null;
+  comment: string | null;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+  generation: {
+    id: string;
+    topic: string;
+    targetAudience: string;
+    status: string;
+  };
+}
+
+const stageLabels: Record<string, string> = {
+  RESEARCH_REVIEW: "搜索结果审核",
+  OUTLINE_REVIEW: "大纲审核",
+  CHAPTER_REVIEW: "章节内容审核",
+  EXERCISE_REVIEW: "练习题审核",
+};
+
+export default function ReviewDetailPage() {
+  const params = useParams();
+  const router = useRouter();
+  const id = params.id as string;
+
+  const [review, setReview] = useState<Review | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [actionLoading, setActionLoading] = useState(false);
+  const [comment, setComment] = useState("");
+
+  useEffect(() => {
+    fetchReview();
+  }, [id]);
+
+  const fetchReview = async () => {
+    try {
+      const res = await fetch(`/api/admin/reviews/${id}`);
+      const data = await res.json();
+      setReview(data.review);
+    } catch (error) {
+      console.error("Failed to fetch review:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleAction = async (action: "APPROVE" | "REJECT" | "REGENERATE") => {
+    if (!review) return;
+
+    if (action === "REGENERATE" && !comment.trim()) {
+      alert("重新生成需要提供修改意见");
+      return;
+    }
+
+    setActionLoading(true);
+    try {
+      const res = await fetch(`/api/admin/reviews/${id}/action`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action,
+          comment: comment || undefined,
+        }),
+      });
+
+      if (res.ok) {
+        router.push("/admin/reviews");
+      } else {
+        const error = await res.json();
+        alert(error.error || "操作失败");
+      }
+    } catch (error) {
+      alert("网络错误");
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="p-8 text-center text-gray-500">加载中...</div>
+    );
+  }
+
+  if (!review) {
+    return (
+      <div className="p-8 text-center text-gray-500">审核记录不存在</div>
+    );
+  }
+
+  const isProcessed = !!review.action;
+
+  return (
+    <div className="p-8">
+      {/* Header */}
+      <div className="flex items-center gap-4 mb-6">
+        <Link
+          href="/admin/reviews"
+          className="text-gray-500 hover:text-gray-700"
+        >
+          ← 返回列表
+        </Link>
+        <h1 className="text-2xl font-bold text-gray-900">
+          {stageLabels[review.stage] || review.stage}
+        </h1>
+      </div>
+
+      {/* Generation Info */}
+      <div className="bg-white rounded-lg border p-6 mb-6">
+        <h2 className="text-lg font-semibold text-gray-900 mb-4">
+          课程信息
+        </h2>
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <span className="text-gray-500 text-sm">主题</span>
+            <p className="font-medium">{review.generation.topic}</p>
+          </div>
+          <div>
+            <span className="text-gray-500 text-sm">目标受众</span>
+            <p className="font-medium">{review.generation.targetAudience}</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Review Content - Different based on stage */}
+      <div className="bg-white rounded-lg border p-6 mb-6">
+        <h2 className="text-lg font-semibold text-gray-900 mb-4">
+          审核内容
+        </h2>
+        {renderReviewContent(review)}
+      </div>
+
+      {/* Action Section */}
+      {!isProcessed ? (
+        <div className="bg-white rounded-lg border p-6">
+          <h2 className="text-lg font-semibold text-gray-900 mb-4">
+            审核操作
+          </h2>
+
+          <textarea
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+            placeholder="审核意见（重新生成时必填）"
+            className="w-full px-3 py-2 border rounded-lg mb-4 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            rows={4}
+          />
+
+          <div className="flex gap-4">
+            <button
+              onClick={() => handleAction("APPROVE")}
+              disabled={actionLoading}
+              className="flex-1 bg-green-600 text-white py-3 rounded-lg hover:bg-green-700 disabled:bg-gray-400 transition-colors font-medium"
+            >
+              {actionLoading ? "处理中..." : "通过"}
+            </button>
+            <button
+              onClick={() => handleAction("REGENERATE")}
+              disabled={actionLoading}
+              className="flex-1 bg-blue-600 text-white py-3 rounded-lg hover:bg-blue-700 disabled:bg-gray-400 transition-colors font-medium"
+            >
+              {actionLoading ? "处理中..." : "重新生成"}
+            </button>
+            <button
+              onClick={() => handleAction("REJECT")}
+              disabled={actionLoading}
+              className="flex-1 bg-red-600 text-white py-3 rounded-lg hover:bg-red-700 disabled:bg-gray-400 transition-colors font-medium"
+            >
+              {actionLoading ? "处理中..." : "拒绝"}
+            </button>
+          </div>
+
+          <p className="text-sm text-gray-500 mt-4">
+            • 通过：进入下一阶段 / 完成
+            <br />
+            • 重新生成：根据意见重新生成当前阶段内容
+            <br />• 拒绝：终止整个生成流程
+          </p>
+        </div>
+      ) : (
+        <div className="bg-gray-50 rounded-lg border p-6">
+          <h2 className="text-lg font-semibold text-gray-900 mb-4">
+            审核结果
+          </h2>
+          <div className="space-y-2">
+            <p>
+              <span className="text-gray-500">操作：</span>
+              <span
+                className={`font-medium ${
+                  review.action === "APPROVE"
+                    ? "text-green-600"
+                    : review.action === "REJECT"
+                    ? "text-red-600"
+                    : "text-blue-600"
+                }`}
+              >
+                {review.action === "APPROVE"
+                  ? "已通过"
+                  : review.action === "REJECT"
+                  ? "已拒绝"
+                  : "已请求重新生成"}
+              </span>
+            </p>
+            {review.comment && (
+              <p>
+                <span className="text-gray-500">意见：</span>
+                {review.comment}
+              </p>
+            )}
+            <p>
+              <span className="text-gray-500">审核人：</span>
+              {review.reviewedBy}
+            </p>
+            <p>
+              <span className="text-gray-500">审核时间：</span>
+              {review.reviewedAt
+                ? new Date(review.reviewedAt).toLocaleString("zh-CN")
+                : "-"}
+            </p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function renderReviewContent(review: Review) {
+  const { stage, reviewData } = review;
+
+  switch (stage) {
+    case "RESEARCH_REVIEW":
+      return <ResearchReviewContent data={reviewData} />;
+    case "OUTLINE_REVIEW":
+      return <OutlineReviewContent data={reviewData} />;
+    case "CHAPTER_REVIEW":
+      return <ChapterReviewContent data={reviewData} />;
+    default:
+      return (
+        <pre className="text-sm text-gray-600 overflow-auto">
+          {JSON.stringify(reviewData, null, 2)}
+        </pre>
+      );
+  }
+}
+
+function ResearchReviewContent({ data }: { data: any }) {
+  const searchResults = data?.searchResults || [];
+
+  return (
+    <div>
+      <div className="mb-4 text-sm text-gray-500">
+        共 {data?.totalFound || 0} 条搜索结果，选中 {searchResults.length} 条高质量来源
+      </div>
+      <div className="space-y-3 max-h-96 overflow-y-auto">
+        {searchResults.map((result: any, index: number) => (
+          <div
+            key={index}
+            className={`p-4 rounded-lg border ${
+              result.isOfficial
+                ? "bg-purple-50 border-purple-200"
+                : "bg-gray-50"
+            }`}
+          >
+            <div className="flex items-center gap-2 mb-1">
+              {result.isOfficial && (
+                <span className="px-2 py-0.5 bg-purple-100 text-purple-700 text-xs rounded font-medium">
+                  官方
+                </span>
+              )}
+              <span className="text-xs text-gray-400">
+                可信度: {result.domainScore}/100
+              </span>
+            </div>
+            <h4 className="font-medium text-gray-900">{result.title}</h4>
+            <p className="text-sm text-gray-600 mt-1">{result.snippet}</p>
+            <a
+              href={result.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-sm text-blue-600 hover:underline mt-1 block"
+            >
+              {result.url}
+            </a>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function OutlineReviewContent({ data }: { data: any }) {
+  const chapters = data?.chapters || [];
+
+  return (
+    <div>
+      <div className="mb-4 text-sm text-gray-500">
+        共 {data?.chapterCount || chapters.length} 章
+      </div>
+      <div className="space-y-4">
+        {chapters.map((chapter: any, index: number) => (
+          <div key={index} className="p-4 bg-gray-50 rounded-lg border">
+            <div className="flex items-center gap-2 mb-2">
+              <span className="text-gray-400 font-medium">
+                第 {chapter.order} 章
+              </span>
+              <span className="text-gray-400">|</span>
+              <span className="text-gray-400">
+                预计 {chapter.estimatedReadTime} 分钟
+              </span>
+            </div>
+            <h4 className="font-medium text-gray-900 text-lg">
+              {chapter.title}
+            </h4>
+            <p className="text-sm text-gray-600 mt-1">
+              {chapter.description}
+            </p>
+            <div className="mt-2">
+              <span className="text-sm text-gray-500">要点：</span>
+              <div className="flex flex-wrap gap-2 mt-1">
+                {chapter.keyPoints?.map((point: string, i: number) => (
+                  <span
+                    key={i}
+                    className="px-2 py-1 bg-white text-gray-700 text-sm rounded border"
+                  >
+                    {point}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ChapterReviewContent({ data }: { data: any }) {
+  const content = data?.chapterContent || "";
+
+  return (
+    <div>
+      <div className="mb-4">
+        <h3 className="font-medium text-gray-900">
+          {data?.chapterTitle || "章节内容"}
+        </h3>
+      </div>
+      <div className="prose prose-sm max-w-none bg-gray-50 p-6 rounded-lg border overflow-auto max-h-96">
+        <div dangerouslySetInnerHTML={{ __html: renderMarkdown(content) }} />
+      </div>
+    </div>
+  );
+}
+
+// Simple markdown to HTML converter
+function renderMarkdown(markdown: string): string {
+  if (!markdown) return "";
+
+  return (
+    markdown
+      // Headers
+      .replace(/^### (.*$)/gim, "<h3 class=\"text-lg font-semibold mt-4 mb-2\">$1</h3>")
+      .replace(/^## (.*$)/gim, "<h2 class=\"text-xl font-semibold mt-6 mb-3\">$1</h2>")
+      .replace(/^# (.*$)/gim, "<h1 class=\"text-2xl font-bold mt-8 mb-4\">$1</h1>")
+      // Bold
+      .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
+      // Code blocks
+      .replace(
+        /```(\w+)?\n([\s\S]*?)```/g,
+        '<pre class="bg-gray-800 text-white p-4 rounded-lg overflow-x-auto my-4"><code>$2</code></pre>'
+      )
+      // Inline code
+      .replace(/`([^`]+)`/g, '<code class="bg-gray-200 px-1.5 py-0.5 rounded text-sm">$1</code>')
+      // Lists
+      .replace(/^\* (.*$)/gim, "<li class=\"ml-4\">$1</li>")
+      .replace(/(<li.*<\/li>\n?)+/g, "<ul class=\"list-disc my-2\">$&</ul>")
+      // Paragraphs
+      .replace(/\n/gim, "<br />")
+  );
+}
