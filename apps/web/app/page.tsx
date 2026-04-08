@@ -19,18 +19,35 @@ interface Chapter {
   revisionCount: number;
 }
 
+interface SearchResult {
+  title: string;
+  url: string;
+  snippet: string;
+  isOfficial: boolean;
+  domainScore: number;
+  sourceType: string;
+  matchedSource?: string;
+}
+
+interface ReviewData {
+  searchResults?: SearchResult[];
+  totalFound?: number;
+  selectedCount?: number;
+  officialCount?: number;
+}
+
 interface GenerationDetail extends Generation {
   chapters: Chapter[];
   pendingReview?: {
     id: string;
     stage: string;
-    reviewData: any;
+    reviewData: ReviewData;
     action: string | null;
     comment: string | null;
     reviewedBy: string | null;
     reviewedAt: string | null;
     createdAt: string;
-  } | null;
+  };
 }
 
 const restartOptions = [
