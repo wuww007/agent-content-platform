@@ -121,6 +121,7 @@ async function processJob(job: Job<GenerationJobData>) {
 
     const result = await graph.invoke(initialState, {
       configurable: { thread_id: generationId },
+      recursionLimit: 120, // 支持复杂教程：8章×10sections + 前置后置节点
     });
 
     // 根据结果更新 TutorialGeneration 状态
@@ -229,6 +230,7 @@ async function processResumeJob(job: Job<{ generationId: string; reviewId: strin
     // 执行图
     const result = await graph.invoke(state, {
       configurable: { thread_id: generationId },
+      recursionLimit: 120, // 支持复杂教程：8章×10sections + 前置后置节点
     });
 
     // 更新最终状态

@@ -21,6 +21,16 @@ interface Chapter {
 
 interface GenerationDetail extends Generation {
   chapters: Chapter[];
+  pendingReview?: {
+    id: string;
+    stage: string;
+    reviewData: any;
+    action: string | null;
+    comment: string | null;
+    reviewedBy: string | null;
+    reviewedAt: string | null;
+    createdAt: string;
+  } | null;
 }
 
 const restartOptions = [
