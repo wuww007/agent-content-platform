@@ -81,7 +81,8 @@ export async function plannerNode(
     // 获取搜索结果（带可信度信息）
     const searchResults = await getSearchResultsForPlanner(
       state.generationId,
-      RESEARCH_CONFIG.maxResultsForPlanner
+      RESEARCH_CONFIG.maxResultsForPlanner,
+      prisma
     );
 
     if (searchResults.length === 0) {

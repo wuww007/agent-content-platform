@@ -268,8 +268,9 @@ export default function Home() {
             )}
           </div>
         </div>
+      </div>
 
-        {/* Create Form */}
+      {/* Create Form */}
         <div className="bg-white rounded-lg shadow-sm border p-6 mb-6">
           <h2 className="text-lg font-semibold mb-4">创建新课程</h2>
           <form onSubmit={handleSubmit} className="space-y-4">

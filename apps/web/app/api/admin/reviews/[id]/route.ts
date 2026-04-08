@@ -77,7 +77,7 @@ async function getRelatedChapterData(reviewId: string) {
               description: true,
               estimatedTime: true,
             },
-            orderBy: { order: 'asc' },
+            orderBy: { order: 'asc' as const },
           },
         },
       },

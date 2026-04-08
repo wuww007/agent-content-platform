@@ -110,8 +110,8 @@ export async function POST(
           where: { courseId: generation.course.id },
           data: {
             content: '',
-            originalContent: null,
-            codeBlocks: null,
+            originalContent: null as unknown as undefined,
+            codeBlocks: null as unknown as undefined,
             aiGenerationStatus: 'OUTLINE' as const,
           },
         });

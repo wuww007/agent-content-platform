@@ -93,10 +93,15 @@ function getRelevantSourcesForSection(
  */
 export function shouldContinueWriting(
   state: TutorialGenState
-): 'outline' | 'expanding' | 'merging' | 'write' | 'validate' {
+): 'outline' | 'expanding' | 'merging' | 'write' | 'validate' | 'humanReview' {
   // 如果已进入验证阶段
   if (state.status === GenerationStatus.VALIDATING) {
     return 'validate';
+  }
+
+  // 如果正在等待人工审核，直接去 humanReview
+  if (state.status === GenerationStatus.PENDING_REVIEW) {
+    return 'humanReview';
   }
 
   // 如果有 writingPhase，按阶段路由

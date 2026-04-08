@@ -7,7 +7,7 @@ import { validatorNode, shouldContinueValidating } from './nodes/validator.js';
 import { humanReviewNode } from './nodes/human-review.js';
 import { plannerReviewerNode, shouldContinueReview } from './nodes/planner-reviewer.js';
 import { PrismaCheckpointer } from './checkpointer.js';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, ReviewStage } from '@prisma/client';
 import { GenerationStatus } from '@prisma/client';
 import { OutlineReviewResult } from './schemas/reviewer.js';
 
@@ -48,6 +48,27 @@ function replaceSectionIndex(
   // 如果right显式设置为undefined，尊重这个值
   // 否则保留left
   return right !== undefined ? right : left;
+}
+
+// 人工审核后的路由函数
+function routeAfterHumanReview(state: TutorialGenState): string {
+  // 根据当前审核阶段决定下一步
+  switch (state.currentReviewStage) {
+    case ReviewStage.RESEARCH_REVIEW:
+      return 'planner';
+    case ReviewStage.OUTLINE_REVIEW:
+      return 'writer';
+    case ReviewStage.CHAPTER_REVIEW:
+      return 'writer';
+    case ReviewStage.EXERCISE_REVIEW:
+      return END;
+    default:
+      // 如果没有明确的阶段，根据状态决定
+      if (state.status === GenerationStatus.PLANNING) {
+        return 'planner';
+      }
+      return END;
+  }
 }
 
 const TutorialState = Annotation.Root({
@@ -92,7 +113,8 @@ export function createTutorialGraph(prisma: PrismaClient) {
     .addNode('validator', validatorNode)
     .addNode('humanReview', humanReviewNode)
     .addEdge(START, 'research')
-    .addEdge('research', 'planner')
+    .addEdge('research', 'humanReview')
+    .addConditionalEdges('humanReview', routeAfterHumanReview)
     .addEdge('planner', 'plannerReviewer')
     .addConditionalEdges('plannerReviewer', shouldContinueReview, {
       approve: 'writer',
@@ -104,12 +126,12 @@ export function createTutorialGraph(prisma: PrismaClient) {
       merging: 'writer',
       write: 'writer',
       validate: 'validator',
+      humanReview: 'humanReview',
     })
     .addConditionalEdges('validator', shouldContinueValidating, {
       revise: 'writer',
       finish: 'humanReview',
-    })
-    .addEdge('humanReview', END);
+    });
 
   return workflow.compile({ checkpointer, interruptBefore: ['humanReview'] });
 }

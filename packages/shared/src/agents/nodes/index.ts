@@ -4,3 +4,4 @@ export { plannerReviewerNode, shouldContinueReview, setPlannerReviewerPrisma } f
 export { writerNode, shouldContinueWriting, setWriterPrisma } from './writer.js';
 export { validatorNode, shouldContinueValidating, setValidatorPrisma } from './validator.js';
 export { humanReviewNode, setHumanReviewPrisma } from './human-review.js';
+export { setOfficialSourcesPrisma } from '../../config/official-sources.js';

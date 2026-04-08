@@ -14,7 +14,7 @@ export async function GET(
         course: {
           include: {
             chapters: {
-              orderBy: { order: 'asc' },
+              orderBy: { order: 'asc' as const },
               select: {
                 id: true,
                 order: true,
@@ -28,9 +28,8 @@ export async function GET(
         },
         // 包含当前待审核记录
         reviews: {
-          where: {
-            id: generation?.currentReviewId || undefined,
-          },
+          take: 1,
+          orderBy: { createdAt: 'desc' as const },
           select: {
             id: true,
             stage: true,

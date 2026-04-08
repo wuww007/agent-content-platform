@@ -76,13 +76,13 @@ export async function POST(request: NextRequest) {
     }, { status: 202 });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      requestLogger.warn({ errors: error.errors }, 'Validation failed');
+      requestLogger.warn({ issues: error.issues }, 'Validation failed');
       return NextResponse.json(
         {
           error: 'Validation failed',
-          details: error.errors.map(e => ({
-            field: e.path.join('.'),
-            message: e.message,
+          details: error.issues.map((issue: z.ZodIssue) => ({
+            field: issue.path.join('.'),
+            message: issue.message,
           })),
         },
         { status: 400 }

@@ -10,6 +10,7 @@ import {
   setWriterPrisma,
   setValidatorPrisma,
   setHumanReviewPrisma,
+  setOfficialSourcesPrisma,
 } from "@agent/shared";
 import { prisma } from "@agent/shared/db";
 import { GenerationJobData } from "./queue.js";
@@ -35,6 +36,7 @@ function initializeNodePrismaClients() {
   setWriterPrisma(prisma);
   setValidatorPrisma(prisma);
   setHumanReviewPrisma(prisma);
+  setOfficialSourcesPrisma(prisma);
   logger.info("Prisma clients initialized for all nodes");
 }
 
@@ -67,6 +69,20 @@ async function processJob(job: Job<GenerationJobData>) {
     { generationId, topic, jobId: job.id },
     "Starting tutorial generation job",
   );
+
+  // 首先检查 generation 记录是否存在
+  const generation = await prisma.tutorialGeneration.findUnique({
+    where: { id: generationId },
+    select: { id: true, status: true },
+  });
+
+  if (!generation) {
+    logger.warn(
+      { generationId, jobId: job.id },
+      "Generation record not found, skipping job (likely deleted)",
+    );
+    return;
+  }
 
   const graph = createTutorialGraph(prisma);
 
@@ -129,7 +145,7 @@ async function processJob(job: Job<GenerationJobData>) {
       "Tutorial generation failed",
     );
 
-    // 更新失败状态
+    // 更新失败状态（记录可能被删除，忽略 P2025 错误）
     try {
       await prisma.tutorialGeneration.update({
         where: { id: generationId },
@@ -137,11 +153,19 @@ async function processJob(job: Job<GenerationJobData>) {
           status: GenerationStatus.FAILED,
         },
       });
-    } catch (dbError) {
-      logger.error(
-        { err: dbError, generationId },
-        "Failed to update failed status",
-      );
+    } catch (dbError: any) {
+      // P2025 = 记录未找到，可能是被用户删除了，忽略此错误
+      if (dbError?.code === 'P2025') {
+        logger.info(
+          { generationId },
+          "Generation record not found for status update (likely deleted)",
+        );
+      } else {
+        logger.error(
+          { err: dbError, generationId },
+          "Failed to update failed status",
+        );
+      }
     }
 
     throw error;
@@ -171,6 +195,20 @@ async function processResumeJob(job: Job<{ generationId: string; reviewId: strin
     { generationId, reviewId, action, jobId: job.id },
     "Resuming generation after human review"
   );
+
+  // 首先检查 generation 记录是否存在
+  const generation = await prisma.tutorialGeneration.findUnique({
+    where: { id: generationId },
+    select: { id: true, status: true },
+  });
+
+  if (!generation) {
+    logger.warn(
+      { generationId, jobId: job.id },
+      "Generation record not found, skipping resume job (likely deleted)",
+    );
+    return;
+  }
 
   const graph = createTutorialGraph(prisma);
 
@@ -215,14 +253,21 @@ async function processResumeJob(job: Job<{ generationId: string; reviewId: strin
       "Failed to resume generation"
     );
 
-    // 更新失败状态
+    // 更新失败状态（记录可能被删除，忽略 P2025 错误）
     try {
       await prisma.tutorialGeneration.update({
         where: { id: generationId },
         data: { status: GenerationStatus.FAILED },
       });
-    } catch (dbError) {
-      logger.error({ err: dbError, generationId }, "Failed to update failed status");
+    } catch (dbError: any) {
+      if (dbError?.code === 'P2025') {
+        logger.info(
+          { generationId },
+          "Generation record not found for status update (likely deleted)",
+        );
+      } else {
+        logger.error({ err: dbError, generationId }, "Failed to update failed status");
+      }
     }
 
     throw error;
@@ -340,14 +385,29 @@ async function gracefulShutdown(signal: string) {
 
   isHealthy = false;
 
+  // 设置强制退出超时（10秒后强制退出）
+  const forceExitTimeout = setTimeout(() => {
+    logger.error("Shutdown timeout reached, forcing exit");
+    process.exit(1);
+  }, 10000);
+
   try {
-    await worker.close();
+    // 使用较短超时关闭 worker，避免等待长时间任务
+    await worker.close(false);
+    logger.info("Worker closed");
+
     await generationQueue.close();
+    logger.info("Queue closed");
+
     await prisma.$disconnect();
+    logger.info("Database disconnected");
+
+    clearTimeout(forceExitTimeout);
     logger.info("Graceful shutdown completed");
     process.exit(0);
   } catch (error) {
     logger.error({ err: error }, "Error during graceful shutdown");
+    clearTimeout(forceExitTimeout);
     process.exit(1);
   }
 }

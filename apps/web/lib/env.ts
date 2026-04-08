@@ -19,7 +19,7 @@ const parsed = envSchema.safeParse(process.env);
 if (!parsed.success) {
   console.error(
     '❌ Invalid environment variables:\n',
-    parsed.error.errors.map((e) => `  - ${e.path.join('.')}: ${e.message}`).join('\n')
+    parsed.error.issues.map((e: z.ZodIssue) => `  - ${e.path.join('.')}: ${e.message}`).join('\n')
   );
   // 在构建时只打印警告，不退出
   if (process.env.NODE_ENV === 'production') {

@@ -266,15 +266,15 @@ export function calculateRelevance(
  */
 export async function getSearchResultsForPlanner(
   generationId: string,
-  maxResults: number = RESEARCH_CONFIG.maxResultsForPlanner
+  maxResults: number = RESEARCH_CONFIG.maxResultsForPlanner,
+  prismaClient?: PrismaClient
 ): Promise<Array<{ title: string; url: string; snippet: string; isOfficial: boolean; sourceType: SourceType; domainScore: number }>> {
-  if (!prisma) {
-    // 动态导入以避免循环依赖
-    const { PrismaClient } = await import('@prisma/client');
-    prisma = new PrismaClient();
+  const client = prismaClient ?? prisma;
+  if (!client) {
+    throw new Error('PrismaClient not available. Call setOfficialSourcesPrisma() first or pass prismaClient parameter.');
   }
 
-  const results = await prisma.searchResult.findMany({
+  const results = await client.searchResult.findMany({
     where: { generationId },
     orderBy: [
       { isOfficial: 'desc' },
