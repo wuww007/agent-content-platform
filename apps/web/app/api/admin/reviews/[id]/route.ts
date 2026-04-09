@@ -3,10 +3,10 @@ import { prisma } from '@agent/shared/db';
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = await params;
+    const { id } = await context.params;
 
     const review = await prisma.generationReview.findUnique({
       where: { id },

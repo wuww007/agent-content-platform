@@ -14,10 +14,10 @@ const generationQueue = new Queue('tutorial-generation', {
 
 export async function POST(
   request: Request,
-  { params }: { params: Promise<{ id: string; action: string }> }
+  context: { params: Promise<{ id: string; action: string }> }
 ) {
   try {
-    const { id, action: urlAction } = await params;
+    const { id, action: urlAction } = await context.params;
     const body = await request.json().catch(() => ({}));
 
     const generation = await prisma.tutorialGeneration.findUnique({

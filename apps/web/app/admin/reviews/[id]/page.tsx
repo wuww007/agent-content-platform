@@ -4,6 +4,15 @@ import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 
+interface Chapter {
+  id: string;
+  order: number;
+  title: string;
+  content: string;
+  description: string;
+  estimatedTime: number;
+}
+
 interface Review {
   id: string;
   stage: string;
@@ -18,6 +27,7 @@ interface Review {
     topic: string;
     targetAudience: string;
     status: string;
+    chapters?: Chapter[];
   };
 }
 
@@ -234,7 +244,7 @@ export default function ReviewDetailPage() {
 }
 
 function renderReviewContent(review: Review) {
-  const { stage, reviewData } = review;
+  const { stage, reviewData, generation } = review;
 
   switch (stage) {
     case "RESEARCH_REVIEW":
@@ -242,7 +252,7 @@ function renderReviewContent(review: Review) {
     case "OUTLINE_REVIEW":
       return <OutlineReviewContent data={reviewData} />;
     case "CHAPTER_REVIEW":
-      return <ChapterReviewContent data={reviewData} />;
+      return <ChapterReviewContent data={reviewData} chapters={generation.chapters} />;
     default:
       return (
         <pre className="text-sm text-gray-600 overflow-auto">
@@ -343,18 +353,67 @@ function OutlineReviewContent({ data }: { data: any }) {
   );
 }
 
-function ChapterReviewContent({ data }: { data: any }) {
-  const content = data?.chapterContent || "";
+function ChapterReviewContent({
+  data,
+  chapters,
+}: {
+  data: any;
+  chapters?: Chapter[];
+}) {
+  const currentChapterIndex = data?.chapterIndex ?? 0;
+  const currentChapterId = data?.chapterId;
+
+  // 按 order 排序章节
+  const sortedChapters = chapters
+    ? [...chapters].sort((a, b) => a.order - b.order)
+    : [];
 
   return (
     <div>
-      <div className="mb-4">
-        <h3 className="font-medium text-gray-900">
-          {data?.chapterTitle || "章节内容"}
-        </h3>
+      {/* 章节导航列表 */}
+      <div className="mb-6">
+        <h4 className="text-sm font-medium text-gray-700 mb-3">
+          章节列表（共 {sortedChapters.length} 章）
+        </h4>
+        <div className="flex flex-wrap gap-2">
+          {sortedChapters.map((chapter) => {
+            const isCurrent =
+              chapter.id === currentChapterId ||
+              chapter.order === currentChapterIndex;
+            return (
+              <a
+                key={chapter.id}
+                href={`#chapter-${chapter.id}`}
+                className={`px-3 py-1.5 text-sm rounded-lg border transition-colors ${
+                  isCurrent
+                    ? "bg-blue-50 border-blue-300 text-blue-700 font-medium"
+                    : "bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100"
+                }`}
+              >
+                第{chapter.order}章 {chapter.title}
+              </a>
+            );
+          })}
+        </div>
       </div>
-      <div className="prose prose-sm max-w-none bg-gray-50 p-6 rounded-lg border overflow-auto max-h-96">
-        <div dangerouslySetInnerHTML={{ __html: renderMarkdown(content) }} />
+
+      {/* 当前审核章节内容 */}
+      <div id={`chapter-${currentChapterId}`} className="scroll-mt-4">
+        <div className="mb-4 flex items-center gap-2">
+          <span className="px-2 py-1 bg-blue-100 text-blue-700 text-xs rounded font-medium">
+            当前审核
+          </span>
+          <h3 className="font-medium text-gray-900">
+            第{currentChapterIndex + 1}章：{data?.chapterTitle || "章节内容"}
+          </h3>
+        </div>
+        <div className="prose prose-sm max-w-none bg-gray-50 p-6 rounded-lg border overflow-auto max-h-96">
+          <div
+            dangerouslySetInnerHTML={{
+              __html: renderMarkdown(data?.chapterContent || ""),
+            }}
+          />
+        </div>
       </div>
     </div>
   );

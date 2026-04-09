@@ -3,10 +3,10 @@ import { prisma } from '@agent/shared/db';
 
 export async function GET(
   request: Request,
-  { params }: { params: Promise<{ id: string }> }
+  context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = await params;
+    const { id } = await context.params;
 
     const generation = await prisma.tutorialGeneration.findUnique({
       where: { id },

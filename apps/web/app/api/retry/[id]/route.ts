@@ -22,10 +22,10 @@ const validRestartStatuses: GenerationStatus[] = [
 
 export async function POST(
   request: Request,
-  { params }: { params: Promise<{ id: string }> }
+  context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = await params;
+    const { id } = await context.params;
     const body = await request.json();
     const { restartFrom } = body;
 
