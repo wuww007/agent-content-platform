@@ -1,0 +1,388 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import {
+  writerNode,
+  shouldContinueWriting,
+  generateSectionsOutline,
+  expandSection,
+  mergeSections,
+  setWriterPrisma,
+} from '../../../src/agents/nodes/writer.js';
+import { prismaMock, resetPrismaMock } from '../../mocks/prisma.js';
+import {
+  GenerationStatus,
+  ReviewStage,
+  ChapterAIGenerationStatus,
+  SectionStatus,
+} from '@prisma/client';
+import { TutorialGenState, WritingPhase } from '../../../src/agents/state.js';
+
+// Mock dependencies - sections must have at least 3 per schema
+vi.mock('../../../src/core/llm-tools.js', () => ({
+  createChapterLLM: vi.fn().mockReturnValue({ invoke: vi.fn() }),
+  createSectionsOutlineLLM: vi.fn().mockReturnValue({
+    invoke: vi.fn().mockResolvedValue({
+      sections: [
+        { id: 'sec-1', title: 'Introduction', keyPoints: ['Overview', 'Setup'], targetLength: 500 },
+        { id: 'sec-2', title: 'Core Concepts', keyPoints: ['Basics', 'Examples'], targetLength: 800 },
+        { id: 'sec-3', title: 'Advanced Topics', keyPoints: ['Deep Dive', 'Best Practices'], targetLength: 600 },
+      ],
+    }),
+  }),
+  createSectionContentLLM: vi.fn().mockReturnValue({
+    invoke: vi.fn().mockResolvedValue({
+      content: 'This is detailed section content about the topic that is long enough to pass the minimum length validation of 200 characters. It covers all the key points in detail with examples.',
+      codeBlocks: [],
+    }),
+  }),
+}));
+
+// Mock schemas to bypass validation in tests
+vi.mock('../../../src/agents/schemas/index.js', () => ({
+  chapterSectionsOutlineSchema: {
+    safeParse: vi.fn((data) => ({ success: true, data })),
+  },
+  sectionContentSchema: {
+    safeParse: vi.fn((data) => ({ success: true, data })),
+  },
+}));
+
+vi.mock('../../../src/config/official-sources.js', () => ({
+  calculateRelevance: vi.fn().mockReturnValue(0.8),
+  selectDiverseResults: vi.fn().mockImplementation((results) => results),
+}));
+
+vi.mock('../../../src/agents/nodes/human-review.js', () => ({
+  createChapterReview: vi.fn().mockResolvedValue({ id: 'review-123' }),
+}));
+
+describe('writerNode', () => {
+  const mockGenerationId = 'gen-123';
+  const mockChapterId = 'chapter-456';
+  const mockCourseId = 'course-789';
+
+  const baseState: TutorialGenState = {
+    generationId: mockGenerationId,
+    topic: 'React Tutorial',
+    targetAudience: 'beginner',
+    currentChapterIndex: 0,
+    status: GenerationStatus.WRITING,
+    revisionAttempts: {},
+  };
+
+  const mockChapters = [
+    {
+      id: mockChapterId,
+      order: 1,
+      title: 'Chapter 1',
+      content: '',
+      keyPoints: ['point1', 'point2'],
+      outlineDescription: 'Description',
+      generationId: mockGenerationId,
+    },
+  ];
+
+  beforeEach(() => {
+    resetPrismaMock();
+    setWriterPrisma(prismaMock);
+  });
+
+  describe('shouldContinueWriting', () => {
+    it('status=PENDING_REVIEW 时应返回 humanReview', () => {
+      const state = { ...baseState, status: GenerationStatus.PENDING_REVIEW };
+      expect(shouldContinueWriting(state)).toBe('humanReview');
+    });
+
+    it('status=VALIDATING 时应返回 validate', () => {
+      const state = { ...baseState, status: GenerationStatus.VALIDATING };
+      expect(shouldContinueWriting(state)).toBe('validate');
+    });
+
+    it('writingPhase=outline 时应返回 outline', () => {
+      const state = { ...baseState, writingPhase: 'outline' as WritingPhase };
+      expect(shouldContinueWriting(state)).toBe('outline');
+    });
+
+    it('writingPhase=expanding 时应返回 expanding', () => {
+      const state = { ...baseState, writingPhase: 'expanding' as WritingPhase };
+      expect(shouldContinueWriting(state)).toBe('expanding');
+    });
+
+    it('writingPhase=merging 时应返回 merging', () => {
+      const state = { ...baseState, writingPhase: 'merging' as WritingPhase };
+      expect(shouldContinueWriting(state)).toBe('merging');
+    });
+  });
+
+  describe('writerNode 路由', () => {
+    beforeEach(() => {
+      prismaMock.chapter.findMany.mockResolvedValue(mockChapters as any);
+      prismaMock.section.findMany.mockResolvedValue([]);
+    });
+
+    it('无章节时应抛出错误', async () => {
+      prismaMock.chapter.findMany.mockResolvedValue([]);
+
+      await expect(writerNode(baseState)).rejects.toThrow('No chapters found');
+    });
+
+    it('所有章节完成时应返回 VALIDATING 状态', async () => {
+      prismaMock.chapter.findMany.mockResolvedValue(mockChapters as any);
+
+      const state = { ...baseState, currentChapterIndex: 1 };
+      const result = await writerNode(state);
+
+      expect(result.status).toBe(GenerationStatus.VALIDATING);
+    });
+
+    it('章节已有内容时应跳过并进入下一章', async () => {
+      prismaMock.chapter.findMany.mockResolvedValue([
+        { ...mockChapters[0], content: 'Already has content' },
+      ] as any);
+
+      const result = await writerNode(baseState);
+
+      expect(result.currentChapterIndex).toBe(1);
+      expect(result.status).toBe(GenerationStatus.VALIDATING);
+    });
+
+    it('无 writingPhase 时应开始生成 sections 大纲', async () => {
+      prismaMock.section.findMany.mockResolvedValue([]);
+      prismaMock.section.createMany.mockResolvedValue({ count: 3 } as any);
+      prismaMock.searchResult.findMany.mockResolvedValue([]);
+
+      const result = await writerNode(baseState);
+
+      expect(result.writingPhase).toBe('expanding');
+      expect(result.currentSectionIndex).toBe(0);
+    });
+  });
+
+  describe('generateSectionsOutline', () => {
+    beforeEach(() => {
+      prismaMock.chapter.findMany.mockResolvedValue(mockChapters as any);
+      prismaMock.section.findMany.mockResolvedValue([]);
+      prismaMock.section.createMany.mockResolvedValue({ count: 2 } as any);
+      prismaMock.searchResult.findMany.mockResolvedValue([]);
+    });
+
+    it('已有 sections 时应跳过并返回 expanding 阶段', async () => {
+      prismaMock.section.findMany.mockResolvedValue([
+        { id: 'sec-1', chapterId: mockChapterId, order: 0, title: 'Section 1' },
+      ] as any);
+
+      const state = { ...baseState, writingPhase: 'outline' as WritingPhase };
+      const result = await generateSectionsOutline(state);
+
+      expect(result.writingPhase).toBe('expanding');
+      expect(result.currentSectionIndex).toBe(0);
+    });
+
+    it('应该成功生成并保存 sections', async () => {
+      const state = { ...baseState, writingPhase: 'outline' as WritingPhase };
+      const result = await generateSectionsOutline(state);
+
+      expect(prismaMock.section.createMany).toHaveBeenCalledWith({
+        data: [
+          expect.objectContaining({
+            chapterId: mockChapterId,
+            title: 'Introduction',
+            keyPoints: ['Overview', 'Setup'],
+            targetLength: 500,
+            status: SectionStatus.OUTLINED,
+          }),
+          expect.objectContaining({
+            chapterId: mockChapterId,
+            title: 'Core Concepts',
+            keyPoints: ['Basics', 'Examples'],
+            targetLength: 800,
+            status: SectionStatus.OUTLINED,
+          }),
+          expect.objectContaining({
+            chapterId: mockChapterId,
+            title: 'Advanced Topics',
+            keyPoints: ['Deep Dive', 'Best Practices'],
+            targetLength: 600,
+            status: SectionStatus.OUTLINED,
+          }),
+        ],
+      });
+
+      expect(result.writingPhase).toBe('expanding');
+    });
+
+    it('生成的 sections 为空时应抛出错误', async () => {
+      prismaMock.chapter.findMany.mockResolvedValue(mockChapters as any);
+      prismaMock.section.findMany.mockResolvedValue([]);
+
+      // Override schema mock to return failure for empty sections
+      const { chapterSectionsOutlineSchema } = await import('../../../src/agents/schemas/index.js');
+      vi.mocked(chapterSectionsOutlineSchema.safeParse).mockReturnValueOnce({
+        success: false,
+        error: new Error('sections is empty'),
+      } as any);
+
+      const state = { ...baseState, writingPhase: 'outline' as WritingPhase };
+
+      await expect(generateSectionsOutline(state)).rejects.toThrow('empty');
+    });
+  });
+
+  describe('expandSection', () => {
+    const mockSections = [
+      { id: 'sec-1', chapterId: mockChapterId, order: 0, title: 'Section 1', keyPoints: ['point1'], targetLength: 500, content: null, status: SectionStatus.OUTLINED },
+      { id: 'sec-2', chapterId: mockChapterId, order: 1, title: 'Section 2', keyPoints: ['point2'], targetLength: 600, content: null, status: SectionStatus.OUTLINED },
+      { id: 'sec-3', chapterId: mockChapterId, order: 2, title: 'Section 3', keyPoints: ['point3'], targetLength: 700, content: null, status: SectionStatus.OUTLINED },
+    ];
+
+    beforeEach(() => {
+      prismaMock.chapter.findMany.mockResolvedValue(mockChapters as any);
+      prismaMock.section.findMany.mockResolvedValue(mockSections as any);
+      prismaMock.section.update.mockResolvedValue({} as any);
+      prismaMock.searchResult.findMany.mockResolvedValue([
+        { title: 'React Docs', url: 'http://react.dev', snippet: 'Official', isOfficial: true, sourceType: 'OFFICIAL', domainScore: 90 },
+      ] as any);
+    });
+
+    it('所有 sections 完成时应进入 merging 阶段', async () => {
+      const state = {
+        ...baseState,
+        writingPhase: 'expanding' as WritingPhase,
+        currentSectionIndex: 3,
+      };
+
+      const result = await expandSection(state);
+
+      expect(result.writingPhase).toBe('merging');
+    });
+
+    it('应该更新 section 内容并标记完成', async () => {
+      prismaMock.section.update.mockResolvedValue({ id: 'sec-1' } as any);
+
+      const state = {
+        ...baseState,
+        writingPhase: 'expanding' as WritingPhase,
+        currentSectionIndex: 0,
+      };
+
+      const result = await expandSection(state);
+
+      expect(prismaMock.section.update).toHaveBeenCalledWith({
+        where: { id: 'sec-1' },
+        data: expect.objectContaining({
+          content: expect.any(String),
+          status: SectionStatus.COMPLETED,
+        }),
+      });
+
+      expect(result.currentSectionIndex).toBe(1);
+    });
+
+    it('内容太短时应抛出错误', async () => {
+      // Override schema mock to return failure for short content
+      const { sectionContentSchema } = await import('../../../src/agents/schemas/index.js');
+      vi.mocked(sectionContentSchema.safeParse).mockReturnValueOnce({
+        success: false,
+        error: new Error('content is too short'),
+      } as any);
+
+      const state = {
+        ...baseState,
+        writingPhase: 'expanding' as WritingPhase,
+        currentSectionIndex: 0,
+      };
+
+      await expect(expandSection(state)).rejects.toThrow('too short');
+    });
+
+    it('最后一个 section 完成时应返回 merging 阶段', async () => {
+      const state = {
+        ...baseState,
+        writingPhase: 'expanding' as WritingPhase,
+        currentSectionIndex: 2,
+      };
+
+      const result = await expandSection(state);
+
+      expect(result.writingPhase).toBe('merging');
+      expect(result.currentSectionIndex).toBeUndefined();
+    });
+  });
+
+  describe('mergeSections', () => {
+    const longContent = 'This is a very long section content that exceeds the minimum requirement of 200 characters. It needs to be long enough so that when combined with other sections, the total merged content passes the validation check for minimum content length requirement of the chapter. Here is more text to make sure it is definitely over 200 characters.';
+    const mockCompletedSections = [
+      { id: 'sec-1', chapterId: mockChapterId, order: 0, title: 'Section 1', content: longContent, codeBlocks: [], status: SectionStatus.COMPLETED },
+      { id: 'sec-2', chapterId: mockChapterId, order: 1, title: 'Section 2', content: longContent, codeBlocks: [], status: SectionStatus.COMPLETED },
+    ];
+
+    beforeEach(() => {
+      prismaMock.chapter.findMany.mockResolvedValue(mockChapters as any);
+      prismaMock.section.findMany.mockResolvedValue(mockCompletedSections as any);
+      prismaMock.chapter.update.mockResolvedValue({} as any);
+      prismaMock.tutorialGeneration.update.mockResolvedValue({} as any);
+      prismaMock.generationReview.create.mockResolvedValue({ id: 'review-123' } as any);
+    });
+
+    it('应该合并 sections 为完整章节', async () => {
+      const state = {
+        ...baseState,
+        writingPhase: 'merging' as WritingPhase,
+      };
+
+      await mergeSections(state);
+
+      expect(prismaMock.chapter.update).toHaveBeenCalledWith({
+        where: { id: mockChapterId },
+        data: expect.objectContaining({
+          content: expect.stringContaining('## Section 1'),
+          originalContent: expect.any(String),
+          aiGenerationStatus: ChapterAIGenerationStatus.GENERATING,
+        }),
+      });
+    });
+
+    it('无 completed sections 时应抛出错误', async () => {
+      prismaMock.section.findMany.mockResolvedValue([]);
+
+      const state = {
+        ...baseState,
+        writingPhase: 'merging' as WritingPhase,
+      };
+
+      await expect(mergeSections(state)).rejects.toThrow('No completed sections');
+    });
+
+    it('合并内容太短时应抛出错误', async () => {
+      prismaMock.section.findMany.mockResolvedValue([
+        { id: 'sec-1', chapterId: mockChapterId, order: 0, title: 'Section 1', content: 'Short', codeBlocks: [], status: SectionStatus.COMPLETED },
+      ] as any);
+
+      const state = {
+        ...baseState,
+        writingPhase: 'merging' as WritingPhase,
+      };
+
+      await expect(mergeSections(state)).rejects.toThrow('too short');
+    });
+
+    it('应该创建章节审核记录并更新任务状态', async () => {
+      const state = {
+        ...baseState,
+        writingPhase: 'merging' as WritingPhase,
+      };
+
+      const result = await mergeSections(state);
+
+      expect(prismaMock.tutorialGeneration.update).toHaveBeenCalledWith({
+        where: { id: mockGenerationId },
+        data: expect.objectContaining({
+          status: GenerationStatus.PENDING_REVIEW,
+          currentReviewStage: ReviewStage.CHAPTER_REVIEW,
+        }),
+      });
+
+      expect(result.status).toBe(GenerationStatus.PENDING_REVIEW);
+      expect(result.currentReviewStage).toBe(ReviewStage.CHAPTER_REVIEW);
+    });
+  });
+});
