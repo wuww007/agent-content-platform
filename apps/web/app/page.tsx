@@ -38,6 +38,7 @@ interface ReviewData {
 
 interface GenerationDetail extends Generation {
   chapters: Chapter[];
+  skillDescription?: string;
   pendingReview?: {
     id: string;
     stage: string;
@@ -445,6 +446,12 @@ export default function Home() {
                       <span className="w-20 text-gray-500">主题</span>
                       <span className="text-gray-900">
                         {selectedGeneration.topic}
+                      </span>
+                    </div>
+                    <div className="flex">
+                      <span className="w-20 text-gray-500">技能描述</span>
+                      <span className="text-gray-900 text-sm">
+                        {selectedGeneration.skillDescription || '未提供'}
                       </span>
                     </div>
                     <div className="flex">
