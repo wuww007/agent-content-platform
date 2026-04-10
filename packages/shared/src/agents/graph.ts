@@ -1,5 +1,11 @@
 import { Annotation, StateGraph, START, END } from '@langchain/langgraph';
-import { TutorialGenState, createInitialState, WritingPhase } from './state.js';
+import {
+  TutorialGenState,
+  createInitialState,
+  WritingPhase,
+  ClarificationQuestion,
+  TutorialScheme,
+} from './state.js';
 import { researchNode } from './nodes/research.js';
 import { plannerNode } from './nodes/planner.js';
 import { writerNode, shouldContinueWriting } from './nodes/writer.js';
@@ -7,6 +13,10 @@ import { validatorNode, shouldContinueValidating } from './nodes/validator.js';
 import { humanReviewNode } from './nodes/human-review.js';
 import { plannerReviewerNode, shouldContinueReview } from './nodes/planner-reviewer.js';
 import { topicGeneratorNode, setTopicGeneratorPrisma } from './nodes/topic-generator.js';
+import {
+  requirementClarificationNode,
+  setClarificationPrisma,
+} from './nodes/clarification.js';
 import { PrismaCheckpointer } from './checkpointer.js';
 import { PrismaClient, ReviewStage } from '@prisma/client';
 import { GenerationStatus } from '@prisma/client';
@@ -63,6 +73,8 @@ function routeAfterHumanReview(state: TutorialGenState): string {
       return 'writer';
     case ReviewStage.EXERCISE_REVIEW:
       return END;
+    case ReviewStage.REQUIREMENT_CLARIFICATION:
+      return 'requirementClarification';
     default:
       // 如果没有明确的阶段，根据状态决定
       if (state.status === GenerationStatus.PLANNING) {
@@ -77,6 +89,11 @@ const TutorialState = Annotation.Root({
   topic: Annotation<string>(),
   targetAudience: Annotation<string>(),
   skillDescription: Annotation<string | undefined>(),
+  clarificationQuestions: Annotation<ClarificationQuestion[] | undefined>(),
+  clarificationAnswers: Annotation<Record<string, string> | undefined>(),
+  proposedSchemes: Annotation<TutorialScheme[] | undefined>(),
+  selectedScheme: Annotation<TutorialScheme | undefined>(),
+  clarificationAttempts: Annotation<number | undefined>(),
   currentChapterIndex: Annotation<number>({
     reducer: (_left, right) => right,
     default: () => 0,
@@ -105,13 +122,15 @@ const TutorialState = Annotation.Root({
 });
 
 export function createTutorialGraph(prisma: PrismaClient) {
-  // 设置 topic generator 的 Prisma 客户端
+  // 设置各节点的 Prisma 客户端
   setTopicGeneratorPrisma(prisma);
+  setClarificationPrisma(prisma);
 
   const checkpointer = new PrismaCheckpointer(prisma);
 
   const workflow = new StateGraph(TutorialState)
     .addNode('generateTopic', topicGeneratorNode)
+    .addNode('requirementClarification', requirementClarificationNode)
     .addNode('research', researchNode)
     .addNode('planner', plannerNode)
     .addNode('plannerReviewer', plannerReviewerNode)
@@ -119,7 +138,8 @@ export function createTutorialGraph(prisma: PrismaClient) {
     .addNode('validator', validatorNode)
     .addNode('humanReview', humanReviewNode)
     .addEdge(START, 'generateTopic')
-    .addEdge('generateTopic', 'research')
+    .addEdge('generateTopic', 'requirementClarification')
+    .addEdge('requirementClarification', 'humanReview')
     .addEdge('research', 'humanReview')
     .addConditionalEdges('humanReview', routeAfterHumanReview)
     .addEdge('planner', 'plannerReviewer')
