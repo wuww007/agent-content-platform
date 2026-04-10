@@ -2,6 +2,13 @@ import { TutorialGenState } from '../state.js';
 import { logger } from '../../core/logger.js';
 import { PrismaClient, ReviewStage, ReviewAction, GenerationStatus } from '@prisma/client';
 
+// Clarification action types
+export type ClarificationAction =
+  | 'CLARIFICATION_ANSWERED'
+  | 'SCHEME_SELECTED'
+  | 'SKIP_CLARIFICATION'
+  | 'REGENERATE_SCHEMES';
+
 let prisma: PrismaClient | undefined;
 
 export function setHumanReviewPrisma(client: PrismaClient) {
@@ -133,6 +140,24 @@ async function handleApprove(
       nextStatus = GenerationStatus.APPROVED;
       break;
 
+    case ReviewStage.REQUIREMENT_CLARIFICATION: {
+      const review = await prisma.generationReview.findUnique({
+        where: { id: state.pendingReviewId! },
+      });
+      const action = review?.reviewData?.clarificationAction as ClarificationAction;
+
+      if (action === 'SCHEME_SELECTED') {
+        // 提取选中的方案
+        const selectedScheme = review?.reviewData?.selectedScheme;
+        updateData.selectedScheme = selectedScheme;
+        nextStatus = GenerationStatus.RESEARCHING;
+      } else {
+        // 其他情况（回答完成、跳过）保持在当前阶段
+        nextStatus = GenerationStatus.PENDING_REVIEW;
+      }
+      break;
+    }
+
     default:
       throw new Error(`Unknown review stage: ${stage}`);
   }
@@ -238,6 +263,18 @@ async function handleRegenerate(
     case ReviewStage.EXERCISE_REVIEW:
       backToStatus = GenerationStatus.GENERATING_EXERCISES;
       break;
+
+    case ReviewStage.REQUIREMENT_CLARIFICATION: {
+      backToStatus = GenerationStatus.PENDING_REVIEW;
+      // 清除已生成的方案，保留回答
+      await prisma.tutorialGeneration.update({
+        where: { id: state.generationId },
+        data: {
+          proposedSchemes: null,
+        },
+      });
+      break;
+    }
 
     default:
       throw new Error(`Unknown review stage: ${review.stage}`);
