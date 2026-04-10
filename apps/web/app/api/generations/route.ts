@@ -38,6 +38,8 @@ export async function GET() {
         updatedAt: g.updatedAt,
         courseId: g.courseId,
         chapterCount: g.course?._count.chapters || 0,
+        skillDescription: g.skillDescription,
+        currentReviewStage: g.currentReviewStage,
       })),
     });
   } catch (error) {

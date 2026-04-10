@@ -62,6 +62,7 @@ export async function GET(
       createdAt: generation.createdAt,
       updatedAt: generation.updatedAt,
       courseId: generation.courseId,
+      skillDescription: generation.skillDescription,
       // 审核相关状态
       currentReviewStage: generation.currentReviewStage,
       currentReviewId: generation.currentReviewId,
@@ -75,6 +76,9 @@ export async function GET(
       chapters: generation.course?.chapters || [],
       // 当前待审核详情
       pendingReview: pendingReview,
+      // 需求澄清阶段数据
+      clarificationQuestions: generation.clarificationQuestions,
+      clarificationAnswers: generation.clarificationAnswers,
     });
   } catch (error) {
     console.error('Failed to get generation status:', error);
