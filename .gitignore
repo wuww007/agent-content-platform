@@ -37,3 +37,6 @@ prisma/*.db
 dist/
 .turbo/
 .cache/
+
+# Worktrees
+.worktrees/
