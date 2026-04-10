@@ -64,7 +64,7 @@ async function restoreFromCheckpoint(generationId: string) {
 }
 
 async function processJob(job: Job<GenerationJobData>) {
-  const { generationId, topic, targetAudience } = job.data;
+  const { generationId, topic, targetAudience, skillDescription } = job.data;
   logger.info(
     { generationId, topic, jobId: job.id },
     "Starting tutorial generation job",
@@ -91,7 +91,7 @@ async function processJob(job: Job<GenerationJobData>) {
 
   // 如果没有保存的状态，则创建初始状态
   const initialState =
-    savedState || createInitialState(generationId, topic, targetAudience);
+    savedState || createInitialState(generationId, topic, targetAudience, skillDescription);
 
   try {
     // 只有在没有保存状态时才更新为 RESEARCHING
@@ -486,6 +486,7 @@ async function restorePendingJobs() {
             generationId: generation.id,
             topic: generation.topic,
             targetAudience: generation.targetAudience,
+            skillDescription: generation.skillDescription,
           },
           {
             jobId: generation.id, // 使用generationId作为jobId，确保幂等性

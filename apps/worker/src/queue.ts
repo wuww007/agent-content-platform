@@ -20,4 +20,5 @@ export interface GenerationJobData {
   generationId: string;
   topic: string;
   targetAudience: string;
+  skillDescription?: string;
 }
