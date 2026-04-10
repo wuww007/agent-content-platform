@@ -78,7 +78,7 @@ const stageLabels: Record<string, string> = {
 export default function Home() {
   const [generations, setGenerations] = useState<Generation[]>([]);
   const [loading, setLoading] = useState(true);
-  const [topic, setTopic] = useState("");
+  const [skillDescription, setSkillDescription] = useState("");
   const [targetAudience, setTargetAudience] = useState("developers");
   const [submitting, setSubmitting] = useState(false);
   const [selectedGeneration, setSelectedGeneration] = useState<GenerationDetail | null>(null);
@@ -137,13 +137,13 @@ export default function Home() {
       const res = await fetch("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ topic, targetAudience }),
+        body: JSON.stringify({ skillDescription, targetAudience }),
       });
 
       const data = await res.json();
       if (res.ok) {
         showToast("任务创建成功", "success");
-        setTopic("");
+        setSkillDescription("");
         fetchGenerations();
       } else if (res.status === 503) {
         showToast(data.error || "Worker 未运行，请联系管理员启动", "error");
@@ -310,16 +310,19 @@ export default function Home() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
-                课程主题
+                技能描述 / 岗位描述
               </label>
-              <input
-                type="text"
-                value={topic}
-                onChange={(e) => setTopic(e.target.value)}
-                placeholder="例如：React 基础教程"
+              <textarea
+                value={skillDescription}
+                onChange={(e) => setSkillDescription(e.target.value)}
+                placeholder="描述你想学习的技能或岗位需求，例如：需要掌握React前端开发，能够独立开发电商后台管理系统"
                 className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                rows={4}
                 required
               />
+              <p className="text-xs text-gray-500 mt-1">
+                AI 将根据描述自动生成课程主题
+              </p>
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
