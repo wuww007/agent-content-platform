@@ -1,0 +1,282 @@
+import { createAnthropicClient } from '../../core/anthropic-client.js';
+import { TutorialGenState, ClarificationQuestion, TutorialScheme } from '../state.js';
+import { logger } from '../../core/logger.js';
+import { PrismaClient, ReviewStage, GenerationStatus } from '@prisma/client';
+import {
+  generateClarificationQuestionsPrompt,
+  generateSchemesPrompt,
+} from '../prompts/clarification.js';
+
+const model = createAnthropicClient({ temperature: 0.3 });
+
+let prisma: PrismaClient | undefined;
+
+export function setClarificationPrisma(client: PrismaClient) {
+  prisma = client;
+}
+
+/**
+ * 需求澄清节点
+ * 根据 skillDescription 生成澄清问题，或基于回答生成方案
+ */
+export async function requirementClarificationNode(
+  state: TutorialGenState
+): Promise<Partial<TutorialGenState>> {
+  logger.info({ generationId: state.generationId }, 'Starting requirement clarification node');
+
+  if (!prisma) {
+    throw new Error('Prisma client not set. Call setClarificationPrisma() before running.');
+  }
+
+  try {
+    // 获取 generation 数据
+    const generation = await prisma.tutorialGeneration.findUnique({
+      where: { id: state.generationId },
+      select: { skillDescription: true, targetAudience: true },
+    });
+
+    if (!generation?.skillDescription) {
+      // 如果没有 skillDescription，跳过澄清阶段
+      logger.info({ generationId: state.generationId }, 'No skillDescription, skipping clarification');
+      return {};
+    }
+
+    // 步骤 1: 如果没有问题，生成问题
+    if (!state.clarificationQuestions || state.clarificationQuestions.length === 0) {
+      return await generateQuestions(state, generation.skillDescription, generation.targetAudience);
+    }
+
+    // 步骤 2: 如果有问题但无回答，等待用户回答（会在 humanReview 节点中断）
+    if (!state.clarificationAnswers || Object.keys(state.clarificationAnswers).length === 0) {
+      logger.info({ generationId: state.generationId }, 'Waiting for clarification answers');
+      return {
+        clarificationQuestions: state.clarificationQuestions,
+      };
+    }
+
+    // 步骤 3: 如果有回答但没有方案，生成方案
+    if (!state.proposedSchemes || state.proposedSchemes.length === 0) {
+      return await generateSchemes(
+        state,
+        generation.skillDescription,
+        generation.targetAudience,
+        state.clarificationAnswers
+      );
+    }
+
+    // 步骤 4: 如果有方案但无选择，等待用户选择（会在 humanReview 节点中断）
+    if (!state.selectedScheme) {
+      logger.info({ generationId: state.generationId }, 'Waiting for scheme selection');
+      return {
+        proposedSchemes: state.proposedSchemes,
+      };
+    }
+
+    // 步骤 5: 已有选择，直接进入 research
+    logger.info(
+      { generationId: state.generationId, schemeId: state.selectedScheme.id },
+      'Scheme selected, proceeding to research'
+    );
+    return {
+      selectedScheme: state.selectedScheme,
+    };
+  } catch (error) {
+    logger.error({ err: error, generationId: state.generationId }, 'Requirement clarification failed');
+    throw error;
+  }
+}
+
+/**
+ * 生成澄清问题
+ */
+async function generateQuestions(
+  state: TutorialGenState,
+  skillDescription: string,
+  targetAudience: string
+): Promise<Partial<TutorialGenState>> {
+  logger.info({ generationId: state.generationId }, 'Generating clarification questions');
+
+  const prompt = generateClarificationQuestionsPrompt(skillDescription, targetAudience);
+  const response = await model.invoke(prompt);
+  const content = response.content as string;
+
+  let questions: ClarificationQuestion[] = [];
+  try {
+    const jsonMatch = content.match(/\[[\s\S]*\]/);
+    if (jsonMatch) {
+      questions = JSON.parse(jsonMatch[0]);
+    }
+  } catch (e) {
+    logger.warn({ err: e, content }, 'Failed to parse questions, using defaults');
+    questions = getDefaultQuestions();
+  }
+
+  // 创建审核记录
+  const review = await prisma!.generationReview.create({
+    data: {
+      generationId: state.generationId,
+      stage: ReviewStage.REQUIREMENT_CLARIFICATION,
+      reviewData: {
+        type: 'questions',
+        questions,
+        skillDescription,
+        targetAudience,
+      },
+    },
+  });
+
+  // 更新 generation 状态
+  await prisma!.tutorialGeneration.update({
+    where: { id: state.generationId },
+    data: {
+      status: GenerationStatus.PENDING_REVIEW,
+      currentReviewStage: ReviewStage.REQUIREMENT_CLARIFICATION,
+      currentReviewId: review.id,
+      clarificationQuestions: questions,
+    },
+  });
+
+  logger.info(
+    { generationId: state.generationId, questionCount: questions.length, reviewId: review.id },
+    'Clarification questions generated'
+  );
+
+  return {
+    clarificationQuestions: questions,
+    status: GenerationStatus.PENDING_REVIEW,
+    currentReviewStage: ReviewStage.REQUIREMENT_CLARIFICATION,
+    pendingReviewId: review.id,
+  };
+}
+
+/**
+ * 生成教程方案
+ */
+async function generateSchemes(
+  state: TutorialGenState,
+  skillDescription: string,
+  targetAudience: string,
+  answers: Record<string, string>
+): Promise<Partial<TutorialGenState>> {
+  logger.info({ generationId: state.generationId }, 'Generating tutorial schemes');
+
+  // 检查重新生成次数
+  const generation = await prisma!.tutorialGeneration.findUnique({
+    where: { id: state.generationId },
+    select: { clarificationAttempts: true },
+  });
+
+  const attempts = generation?.clarificationAttempts || 0;
+  if (attempts >= 3) {
+    logger.warn({ generationId: state.generationId, attempts }, 'Max regeneration attempts reached');
+  }
+
+  const prompt = generateSchemesPrompt(skillDescription, targetAudience, answers);
+  const response = await model.invoke(prompt);
+  const content = response.content as string;
+
+  let schemes: TutorialScheme[] = [];
+  try {
+    const jsonMatch = content.match(/\[[\s\S]*\]/);
+    if (jsonMatch) {
+      schemes = JSON.parse(jsonMatch[0]);
+    }
+  } catch (e) {
+    logger.warn({ err: e, content }, 'Failed to parse schemes, using fallback');
+    schemes = [getFallbackScheme(skillDescription, targetAudience)];
+  }
+
+  // 确保每个 scheme 有 id
+  schemes = schemes.map((s, i) => ({
+    ...s,
+    id: s.id || `scheme-${i + 1}`,
+  }));
+
+  // 创建新的审核记录（方案选择）
+  const review = await prisma!.generationReview.create({
+    data: {
+      generationId: state.generationId,
+      stage: ReviewStage.REQUIREMENT_CLARIFICATION,
+      reviewData: {
+        type: 'schemes',
+        schemes,
+        answers,
+      },
+    },
+  });
+
+  // 更新 generation
+  await prisma!.tutorialGeneration.update({
+    where: { id: state.generationId },
+    data: {
+      status: GenerationStatus.PENDING_REVIEW,
+      currentReviewStage: ReviewStage.REQUIREMENT_CLARIFICATION,
+      currentReviewId: review.id,
+      proposedSchemes: schemes,
+      clarificationAttempts: attempts + 1,
+    },
+  });
+
+  logger.info(
+    { generationId: state.generationId, schemeCount: schemes.length, reviewId: review.id },
+    'Tutorial schemes generated'
+  );
+
+  return {
+    proposedSchemes: schemes,
+    status: GenerationStatus.PENDING_REVIEW,
+    currentReviewStage: ReviewStage.REQUIREMENT_CLARIFICATION,
+    pendingReviewId: review.id,
+  };
+}
+
+/**
+ * 默认问题列表（AI 生成失败时使用）
+ */
+function getDefaultQuestions(): ClarificationQuestion[] {
+  return [
+    {
+      id: 'difficulty',
+      text: '您希望教程的难度级别是？',
+      type: 'single_choice',
+      options: [
+        { value: 'beginner', label: '入门（基础概念）' },
+        { value: 'intermediate', label: '进阶（实战技巧）' },
+        { value: 'advanced', label: '高级（深入原理）' },
+      ],
+    },
+    {
+      id: 'application',
+      text: '主要应用场景是什么？',
+      type: 'text',
+    },
+    {
+      id: 'duration',
+      text: '预期学习时长？',
+      type: 'single_choice',
+      options: [
+        { value: 'short', label: '短时间（2-4小时）' },
+        { value: 'medium', label: '中等（6-10小时）' },
+        { value: 'long', label: '深度（12+小时）' },
+      ],
+    },
+  ];
+}
+
+/**
+ * 回退方案（AI 生成失败时使用）
+ */
+function getFallbackScheme(skillDescription: string, targetAudience: string): TutorialScheme {
+  return {
+    id: 'scheme-1',
+    title: `${skillDescription}完整教程`,
+    description: `为${targetAudience}设计的${skillDescription}系统教程`,
+    targetAudience,
+    learningObjectives: ['掌握核心概念', '具备实战能力'],
+    estimatedDuration: '8小时',
+    prerequisites: ['相关基础知识'],
+    searchKeywords: [skillDescription, 'tutorial', 'guide'],
+  };
+}
+
+export { prisma };
