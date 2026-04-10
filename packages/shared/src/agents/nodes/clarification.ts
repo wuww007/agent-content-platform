@@ -118,7 +118,7 @@ async function generateQuestions(
       stage: ReviewStage.REQUIREMENT_CLARIFICATION,
       reviewData: {
         type: 'questions',
-        questions,
+        questions: questions as unknown as any,
         skillDescription,
         targetAudience,
       },
@@ -132,7 +132,7 @@ async function generateQuestions(
       status: GenerationStatus.PENDING_REVIEW,
       currentReviewStage: ReviewStage.REQUIREMENT_CLARIFICATION,
       currentReviewId: review.id,
-      clarificationQuestions: questions,
+      clarificationQuestions: questions as unknown as any,
     },
   });
 
@@ -199,7 +199,7 @@ async function generateSchemes(
       stage: ReviewStage.REQUIREMENT_CLARIFICATION,
       reviewData: {
         type: 'schemes',
-        schemes,
+        schemes: schemes as unknown as any,
         answers,
       },
     },
@@ -212,7 +212,7 @@ async function generateSchemes(
       status: GenerationStatus.PENDING_REVIEW,
       currentReviewStage: ReviewStage.REQUIREMENT_CLARIFICATION,
       currentReviewId: review.id,
-      proposedSchemes: schemes,
+      proposedSchemes: schemes as unknown as any,
       clarificationAttempts: attempts + 1,
     },
   });

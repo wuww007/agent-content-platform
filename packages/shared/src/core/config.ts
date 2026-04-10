@@ -17,7 +17,7 @@ const configSchema = z.object({
     apiKey: z.string().min(1, "ANTHROPIC_API_KEY is required"),
     model: z.string().default("claude-3-5-sonnet-20241022"),
     baseUrl: z.string().optional(),
-    headers: z.record(z.string()).default({}),
+    headers: z.record(z.string(), z.string()).default({}),
   }),
   serper: z.object({
     apiKey: z.string().min(1, "SERPER_API_KEY is required"),

@@ -144,11 +144,12 @@ async function handleApprove(
       const review = await prisma.generationReview.findUnique({
         where: { id: state.pendingReviewId! },
       });
-      const action = review?.reviewData?.clarificationAction as ClarificationAction;
+      const reviewData = review?.reviewData as Record<string, any> | undefined;
+      const action = reviewData?.clarificationAction as ClarificationAction;
 
       if (action === 'SCHEME_SELECTED') {
         // 提取选中的方案
-        const selectedScheme = review?.reviewData?.selectedScheme;
+        const selectedScheme = reviewData?.selectedScheme;
         updateData.selectedScheme = selectedScheme;
         nextStatus = GenerationStatus.RESEARCHING;
       } else {
@@ -270,7 +271,7 @@ async function handleRegenerate(
       await prisma.tutorialGeneration.update({
         where: { id: state.generationId },
         data: {
-          proposedSchemes: null,
+          proposedSchemes: undefined,
         },
       });
       break;
