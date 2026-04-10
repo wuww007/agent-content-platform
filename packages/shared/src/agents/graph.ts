@@ -6,6 +6,7 @@ import { writerNode, shouldContinueWriting } from './nodes/writer.js';
 import { validatorNode, shouldContinueValidating } from './nodes/validator.js';
 import { humanReviewNode } from './nodes/human-review.js';
 import { plannerReviewerNode, shouldContinueReview } from './nodes/planner-reviewer.js';
+import { topicGeneratorNode, setTopicGeneratorPrisma } from './nodes/topic-generator.js';
 import { PrismaCheckpointer } from './checkpointer.js';
 import { PrismaClient, ReviewStage } from '@prisma/client';
 import { GenerationStatus } from '@prisma/client';
@@ -75,6 +76,7 @@ const TutorialState = Annotation.Root({
   generationId: Annotation<string>(),
   topic: Annotation<string>(),
   targetAudience: Annotation<string>(),
+  skillDescription: Annotation<string | undefined>(),
   currentChapterIndex: Annotation<number>({
     reducer: (_left, right) => right,
     default: () => 0,
@@ -103,16 +105,21 @@ const TutorialState = Annotation.Root({
 });
 
 export function createTutorialGraph(prisma: PrismaClient) {
+  // 设置 topic generator 的 Prisma 客户端
+  setTopicGeneratorPrisma(prisma);
+
   const checkpointer = new PrismaCheckpointer(prisma);
 
   const workflow = new StateGraph(TutorialState)
+    .addNode('generateTopic', topicGeneratorNode)
     .addNode('research', researchNode)
     .addNode('planner', plannerNode)
     .addNode('plannerReviewer', plannerReviewerNode)
     .addNode('writer', writerNode)
     .addNode('validator', validatorNode)
     .addNode('humanReview', humanReviewNode)
-    .addEdge(START, 'research')
+    .addEdge(START, 'generateTopic')
+    .addEdge('generateTopic', 'research')
     .addEdge('research', 'humanReview')
     .addConditionalEdges('humanReview', routeAfterHumanReview)
     .addEdge('planner', 'plannerReviewer')
