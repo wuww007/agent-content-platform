@@ -197,10 +197,18 @@ async function processResumeJob(job: Job<{ generationId: string; reviewId: strin
     "Resuming generation after human review"
   );
 
-  // 首先检查 generation 记录是否存在
+  // 首先检查 generation 记录是否存在，并获取 clarification 相关字段
   const generation = await prisma.tutorialGeneration.findUnique({
     where: { id: generationId },
-    select: { id: true, status: true },
+    select: {
+      id: true,
+      status: true,
+      clarificationAnswers: true,
+      clarificationQuestions: true,
+      proposedSchemes: true,
+      selectedScheme: true,
+      currentReviewStage: true,
+    },
   });
 
   if (!generation) {
@@ -219,6 +227,26 @@ async function processResumeJob(job: Job<{ generationId: string; reviewId: strin
 
     if (!savedState) {
       throw new Error(`No checkpoint found for generation ${generationId}`);
+    }
+
+    // 关键：从数据库获取最新的 clarification 数据更新到 state
+    // checkpoint 保存的是旧状态（用户提交回答之前）
+    if (savedState.channel_values) {
+      savedState.channel_values.clarificationAnswers = generation.clarificationAnswers;
+      savedState.channel_values.clarificationQuestions = generation.clarificationQuestions;
+      savedState.channel_values.proposedSchemes = generation.proposedSchemes;
+      savedState.channel_values.selectedScheme = generation.selectedScheme;
+      savedState.channel_values.currentReviewStage = generation.currentReviewStage;
+
+      logger.info(
+        {
+          generationId,
+          hasAnswers: !!generation.clarificationAnswers,
+          hasSchemes: !!generation.proposedSchemes,
+          hasSelected: !!generation.selectedScheme,
+        },
+        "Updated checkpoint state from database"
+      );
     }
 
     // 更新状态以反映审核结果

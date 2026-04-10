@@ -51,7 +51,11 @@ export async function humanReviewNode(
     }
 
     // 如果还未审核，保持等待状态
-    if (!review.action) {
+    // 但如果是需求澄清阶段且有 clarificationAction，则继续处理
+    const reviewData = review.reviewData as Record<string, any> | undefined;
+    const clarificationAction = reviewData?.clarificationAction as ClarificationAction | undefined;
+
+    if (!review.action && !clarificationAction) {
       logger.info({
         reviewId: review.id,
         stage: review.stage,
@@ -68,22 +72,33 @@ export async function humanReviewNode(
     logger.info({
       reviewId: review.id,
       action: review.action,
+      clarificationAction,
       stage: review.stage,
     }, 'Review decision received');
 
-    switch (review.action) {
-      case ReviewAction.APPROVE:
-        return handleApprove(state, review.stage);
+    // 优先处理标准审核 action
+    if (review.action) {
+      switch (review.action) {
+        case ReviewAction.APPROVE:
+          return handleApprove(state, review.stage);
 
-      case ReviewAction.REJECT:
-        return handleReject(state);
+        case ReviewAction.REJECT:
+          return handleReject(state);
 
-      case ReviewAction.REGENERATE:
-        return handleRegenerate(state, review);
+        case ReviewAction.REGENERATE:
+          return handleRegenerate(state, review);
 
-      default:
-        throw new Error(`Unknown review action: ${review.action}`);
+        default:
+          throw new Error(`Unknown review action: ${review.action}`);
+      }
     }
+
+    // 处理 clarification 特殊 action（用户提交回答或选择方案）
+    if (clarificationAction) {
+      return handleClarificationAction(state, review.stage, clarificationAction);
+    }
+
+    throw new Error('Unexpected state: no action or clarificationAction found');
   } catch (error) {
     logger.error({ err: error, generationId: state.generationId }, 'Human review node failed');
     throw error;
@@ -205,6 +220,68 @@ async function handleReject(state: TutorialGenState): Promise<Partial<TutorialGe
     currentReviewStage: undefined,
     pendingReviewId: undefined,
   };
+}
+
+/**
+ * 处理需求澄清阶段的特殊 action
+ * CLARIFICATION_ANSWERED: 用户已回答，继续到 requirementClarification 节点生成方案
+ * SKIP_CLARIFICATION: 跳过澄清，直接进入 research
+ * SCHEME_SELECTED: 已由 handleApprove 处理
+ * REGENERATE_SCHEMES: 重新生成方案
+ */
+async function handleClarificationAction(
+  state: TutorialGenState,
+  stage: ReviewStage,
+  clarificationAction: ClarificationAction
+): Promise<Partial<TutorialGenState>> {
+  if (!prisma) throw new Error('Prisma not set');
+
+  logger.info({
+    clarificationAction,
+    stage,
+    generationId: state.generationId,
+  }, 'Processing clarification action');
+
+  switch (clarificationAction) {
+    case 'CLARIFICATION_ANSWERED':
+    case 'SKIP_CLARIFICATION': {
+      // 用户已回答或跳过，清除当前审核记录，让流程继续到 requirementClarification 节点
+      await prisma.tutorialGeneration.update({
+        where: { id: state.generationId },
+        data: {
+          currentReviewId: null,
+        },
+      });
+
+      return {
+        status: GenerationStatus.PENDING_REVIEW,
+        currentReviewStage: undefined,
+        pendingReviewId: undefined,
+      };
+    }
+
+    case 'REGENERATE_SCHEMES': {
+      // 清除已生成的方案，保留回答，让用户继续等待新方案
+      await prisma.tutorialGeneration.update({
+        where: { id: state.generationId },
+        data: {
+          proposedSchemes: undefined,
+          currentReviewId: null,
+        },
+      });
+
+      return {
+        proposedSchemes: undefined,
+        status: GenerationStatus.PENDING_REVIEW,
+        currentReviewStage: undefined,
+        pendingReviewId: undefined,
+        reviewFeedback: 'Regenerating schemes',
+      };
+    }
+
+    default:
+      throw new Error(`Unknown clarification action: ${clarificationAction}`);
+  }
 }
 
 /**

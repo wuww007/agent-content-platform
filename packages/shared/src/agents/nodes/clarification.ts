@@ -29,10 +29,18 @@ export async function requirementClarificationNode(
   }
 
   try {
-    // 获取 generation 数据
+    // 从数据库获取完整的 generation 数据（包括 clarification 相关字段）
+    // 不依赖 state，因为 checkpoint 恢复的状态可能不完整
     const generation = await prisma.tutorialGeneration.findUnique({
       where: { id: state.generationId },
-      select: { skillDescription: true, targetAudience: true },
+      select: {
+        skillDescription: true,
+        targetAudience: true,
+        clarificationQuestions: true,
+        clarificationAnswers: true,
+        proposedSchemes: true,
+        selectedScheme: true,
+      },
     });
 
     if (!generation?.skillDescription) {
@@ -41,44 +49,58 @@ export async function requirementClarificationNode(
       return {};
     }
 
+    // 使用数据库中的数据，而不是 state（checkpoint 可能不完整）
+    const clarificationQuestions = generation.clarificationQuestions as unknown as ClarificationQuestion[] | undefined;
+    const clarificationAnswers = generation.clarificationAnswers as unknown as Record<string, string> | undefined;
+    const proposedSchemes = generation.proposedSchemes as unknown as TutorialScheme[] | undefined;
+    const selectedScheme = generation.selectedScheme as unknown as TutorialScheme | undefined;
+
+    logger.info({
+      generationId: state.generationId,
+      hasQuestions: !!clarificationQuestions?.length,
+      hasAnswers: !!clarificationAnswers && Object.keys(clarificationAnswers).length > 0,
+      hasSchemes: !!proposedSchemes?.length,
+      hasSelected: !!selectedScheme,
+    }, 'Clarification state from database');
+
     // 步骤 1: 如果没有问题，生成问题
-    if (!state.clarificationQuestions || state.clarificationQuestions.length === 0) {
+    if (!clarificationQuestions || clarificationQuestions.length === 0) {
       return await generateQuestions(state, generation.skillDescription, generation.targetAudience);
     }
 
     // 步骤 2: 如果有问题但无回答，等待用户回答（会在 humanReview 节点中断）
-    if (!state.clarificationAnswers || Object.keys(state.clarificationAnswers).length === 0) {
+    if (!clarificationAnswers || Object.keys(clarificationAnswers).length === 0) {
       logger.info({ generationId: state.generationId }, 'Waiting for clarification answers');
       return {
-        clarificationQuestions: state.clarificationQuestions,
+        clarificationQuestions,
       };
     }
 
     // 步骤 3: 如果有回答但没有方案，生成方案
-    if (!state.proposedSchemes || state.proposedSchemes.length === 0) {
+    if (!proposedSchemes || proposedSchemes.length === 0) {
       return await generateSchemes(
         state,
         generation.skillDescription,
         generation.targetAudience,
-        state.clarificationAnswers
+        clarificationAnswers
       );
     }
 
     // 步骤 4: 如果有方案但无选择，等待用户选择（会在 humanReview 节点中断）
-    if (!state.selectedScheme) {
+    if (!selectedScheme) {
       logger.info({ generationId: state.generationId }, 'Waiting for scheme selection');
       return {
-        proposedSchemes: state.proposedSchemes,
+        proposedSchemes,
       };
     }
 
     // 步骤 5: 已有选择，直接进入 research
     logger.info(
-      { generationId: state.generationId, schemeId: state.selectedScheme.id },
+      { generationId: state.generationId, schemeId: selectedScheme.id },
       'Scheme selected, proceeding to research'
     );
     return {
-      selectedScheme: state.selectedScheme,
+      selectedScheme,
     };
   } catch (error) {
     logger.error({ err: error, generationId: state.generationId }, 'Requirement clarification failed');

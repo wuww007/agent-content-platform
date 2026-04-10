@@ -80,6 +80,18 @@ function routeAfterHumanReview(state: TutorialGenState): string {
       if (state.status === GenerationStatus.PLANNING) {
         return 'planner';
       }
+      // 需求澄清阶段：有回答但没有方案，继续到 clarification 节点生成方案
+      if (
+        state.clarificationAnswers &&
+        Object.keys(state.clarificationAnswers).length > 0 &&
+        !state.proposedSchemes
+      ) {
+        return 'requirementClarification';
+      }
+      // 需求澄清阶段：已选择方案，进入 research
+      if (state.selectedScheme) {
+        return 'research';
+      }
       return END;
   }
 }

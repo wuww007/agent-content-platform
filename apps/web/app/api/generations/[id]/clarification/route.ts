@@ -110,7 +110,7 @@ export async function POST(
         where: { id: currentReview.id },
         data: {
           reviewData: {
-            ...(currentReview.reviewData as Record<string, any>),
+            ...(currentReview.reviewData as Record<string, unknown>),
             clarificationAction: skip ? 'SKIP_CLARIFICATION' : 'CLARIFICATION_ANSWERED',
             answers: skip ? {} : answers,
           },
