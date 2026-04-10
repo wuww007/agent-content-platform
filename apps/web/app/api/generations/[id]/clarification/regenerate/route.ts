@@ -62,7 +62,7 @@ export async function POST(
     await prisma.tutorialGeneration.update({
       where: { id },
       data: {
-        proposedSchemes: null,
+        proposedSchemes: undefined,
       },
     });
 
@@ -72,7 +72,7 @@ export async function POST(
       data: {
         action: 'REGENERATE',
         reviewData: {
-          ...currentReview.reviewData,
+          ...(currentReview.reviewData as Record<string, any>),
           clarificationAction: 'REGENERATE_SCHEMES',
         },
       },

@@ -67,7 +67,7 @@ export async function POST(
         data: {
           action: 'APPROVE',
           reviewData: {
-            ...currentReview.reviewData,
+            ...(currentReview.reviewData as Record<string, any>),
             clarificationAction: 'SCHEME_SELECTED',
             selectedScheme,
           },
