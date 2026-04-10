@@ -2,6 +2,28 @@ import { GenerationStatus, ReviewStage } from '@prisma/client';
 import { OutlineReviewResult } from './schemas/reviewer.js';
 
 // ============================================
+// 需求澄清阶段类型
+// ============================================
+
+export interface TutorialScheme {
+  id: string;
+  title: string;
+  description: string;
+  targetAudience: string;
+  learningObjectives: string[];
+  estimatedDuration: string;
+  prerequisites: string[];
+  searchKeywords: string[];
+}
+
+export interface ClarificationQuestion {
+  id: string;
+  text: string;
+  type: 'single_choice' | 'multiple_choice' | 'text';
+  options?: { value: string; label: string }[];
+}
+
+// ============================================
 // 写作阶段类型
 // ============================================
 
@@ -18,6 +40,13 @@ export interface TutorialGenState {
   topic: string;
   targetAudience: string;
   skillDescription?: string;  // 技能描述
+
+  // 需求澄清阶段
+  clarificationQuestions?: ClarificationQuestion[];
+  clarificationAnswers?: Record<string, string>;
+  proposedSchemes?: TutorialScheme[];
+  selectedScheme?: TutorialScheme;
+  clarificationAttempts?: number;
 
   // 进度追踪
   currentChapterIndex: number;
@@ -58,6 +87,11 @@ export const StateSchema = {
   topic: { value: null },
   targetAudience: { value: null },
   skillDescription: { value: null },
+  clarificationQuestions: { value: null },
+  clarificationAnswers: { value: null },
+  proposedSchemes: { value: null },
+  selectedScheme: { value: null },
+  clarificationAttempts: { value: 0 },
   currentChapterIndex: { value: 0 },
   status: { value: null },
   revisionAttempts: { value: {} },
