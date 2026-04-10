@@ -64,6 +64,16 @@ export async function researchNode(
       logger.info({ feedback: state.reviewFeedback }, 'Adjusting search based on review feedback');
       // 解析反馈中的关键词，生成更精准的查询
       searchQueries = generateAdjustedQueries(state.topic, state.reviewFeedback);
+    } else if (state.selectedScheme?.searchKeywords && state.selectedScheme.searchKeywords.length > 0) {
+      // 使用选定方案的搜索关键词
+      logger.info(
+        { keywords: state.selectedScheme.searchKeywords },
+        'Using selected scheme keywords for search'
+      );
+      searchQueries = state.selectedScheme.searchKeywords.map((keyword) => ({
+        query: keyword,
+        category: 'general' as const,
+      }));
     } else {
       // 生成搜索查询
       const prompt = generateSearchQueriesPrompt(state.topic, state.targetAudience);
