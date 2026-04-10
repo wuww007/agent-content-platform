@@ -1,3 +1,4 @@
+export { topicGeneratorNode, setTopicGeneratorPrisma } from './topic-generator.js';
 export { researchNode, setResearchPrisma } from './research.js';
 export { plannerNode, setPlannerPrisma } from './planner.js';
 export { plannerReviewerNode, shouldContinueReview, setPlannerReviewerPrisma } from './planner-reviewer.js';
