@@ -96,6 +96,38 @@ export default function ReviewDetailPage() {
     }
   };
 
+  const handleForceResume = async () => {
+    if (!review) return;
+
+    if (!confirm("确定要强制继续流程吗？这会重新触发工作流执行。")) {
+      return;
+    }
+
+    setActionLoading(true);
+    try {
+      const res = await fetch(`/api/admin/reviews/${id}/action`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "FORCE_RESUME",
+        }),
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        alert(data.message || "已触发流程继续");
+        router.push("/admin/reviews");
+      } else {
+        const error = await res.json();
+        alert(error.error || "操作失败");
+      }
+    } catch (error) {
+      alert("网络错误");
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="p-8 text-center text-gray-500">加载中...</div>
@@ -237,6 +269,22 @@ export default function ReviewDetailPage() {
                 : "-"}
             </p>
           </div>
+
+          {/* 强制继续按钮 - 用于处理流程中断的情况 */}
+          {review.action === "APPROVE" && (
+            <div className="mt-6 pt-6 border-t border-gray-200">
+              <p className="text-sm text-gray-500 mb-3">
+                如果流程未继续，可点击强制继续：
+              </p>
+              <button
+                onClick={() => handleForceResume()}
+                disabled={actionLoading}
+                className="bg-orange-600 text-white py-2 px-4 rounded-lg hover:bg-orange-700 disabled:bg-gray-400 transition-colors font-medium"
+              >
+                {actionLoading ? "处理中..." : "强制继续流程"}
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

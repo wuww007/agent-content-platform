@@ -440,6 +440,29 @@ export default function Home() {
     }
   };
 
+  const handleForceResume = async (reviewId: string) => {
+    if (!confirm("确定要强制继续流程吗？这会重新触发工作流执行。")) return;
+
+    try {
+      const res = await fetch(`/api/admin/reviews/${reviewId}/action`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "FORCE_RESUME" }),
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        showToast(data.message || "已触发流程继续", "success");
+        setSelectedGeneration(null);
+        fetchGenerations();
+      } else {
+        showToast(data.error || "操作失败", "error");
+      }
+    } catch (err) {
+      showToast("网络错误", "error");
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-5xl mx-auto p-6">
@@ -707,6 +730,20 @@ export default function Home() {
                         {stageLabels[selectedGeneration.pendingReview.stage] ||
                           "审核内容"}
                       </h3>
+                      {/* 已处理但流程未继续时显示强制继续按钮 */}
+                      {selectedGeneration.pendingReview.action === "APPROVE" && (
+                        <div className="mb-4 p-3 bg-orange-50 border border-orange-200 rounded-lg">
+                          <p className="text-sm text-orange-700 mb-2">
+                            该审核已通过，但流程可能未继续
+                          </p>
+                          <button
+                            onClick={() => handleForceResume(selectedGeneration.pendingReview!.id)}
+                            className="bg-orange-600 text-white px-4 py-1.5 rounded text-sm hover:bg-orange-700 transition-colors"
+                          >
+                            强制继续流程
+                          </button>
+                        </div>
+                      )}
                       <div className="bg-white rounded-lg border p-4">
                         {selectedGeneration.pendingReview.stage ===
                           "RESEARCH_REVIEW" && (

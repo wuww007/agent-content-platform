@@ -219,6 +219,12 @@ async function processResumeJob(job: Job<{ generationId: string; reviewId: strin
     return;
   }
 
+  // 获取审核记录的 stage，用于恢复 currentReviewStage
+  const review = await prisma.generationReview.findUnique({
+    where: { id: reviewId },
+    select: { stage: true },
+  });
+
   const graph = createTutorialGraph(prisma);
 
   try {
@@ -229,14 +235,18 @@ async function processResumeJob(job: Job<{ generationId: string; reviewId: strin
       throw new Error(`No checkpoint found for generation ${generationId}`);
     }
 
-    // 关键：从数据库获取最新的 clarification 数据更新到 state
+    // 关键：从数据库获取最新的 clarification 数据更新到 checkpoint
     // checkpoint 保存的是旧状态（用户提交回答之前）
     if (savedState.channel_values) {
       savedState.channel_values.clarificationAnswers = generation.clarificationAnswers;
       savedState.channel_values.clarificationQuestions = generation.clarificationQuestions;
       savedState.channel_values.proposedSchemes = generation.proposedSchemes;
       savedState.channel_values.selectedScheme = generation.selectedScheme;
-      savedState.channel_values.currentReviewStage = generation.currentReviewStage;
+      // 关键：对于 FORCE_RESUME，需要从审核记录恢复 currentReviewStage
+      // checkpoint 中的值可能是旧的（如 requirement clarification 阶段）
+      if (review?.stage) {
+        savedState.channel_values.currentReviewStage = review.stage;
+      }
       // 关键：将 pendingReviewId 放入 channel_values，这样节点才能读取到
       savedState.channel_values.pendingReviewId = reviewId;
 
@@ -247,16 +257,29 @@ async function processResumeJob(job: Job<{ generationId: string; reviewId: strin
           hasSchemes: !!generation.proposedSchemes,
           hasSelected: !!generation.selectedScheme,
           hasPendingReviewId: !!reviewId,
+          currentReviewStage: savedState.channel_values.currentReviewStage,
         },
         "Updated checkpoint state from database"
       );
     }
 
-    // 使用更新后的 savedState 作为初始状态
-    const state = savedState;
+    // 关键：将更新后的 checkpoint 保存回数据库
+    // 这样 graph.invoke(null, ...) 时会自动加载更新后的状态
+    await prisma.langGraphCheckpoint.upsert({
+      where: { threadId: generationId },
+      create: {
+        threadId: generationId,
+        state: JSON.stringify(savedState),
+      },
+      update: {
+        state: JSON.stringify(savedState),
+        updatedAt: new Date(),
+      },
+    });
 
-    // 执行图
-    const result = await graph.invoke(state, {
+    // 执行图：传入 null 让 checkpointer 自动从数据库加载 checkpoint
+    // 这样可以正确恢复状态并从断点继续，而不是从 START 重新开始
+    const result = await graph.invoke(null, {
       configurable: { thread_id: generationId },
       recursionLimit: 120, // 支持复杂教程：8章×10sections + 前置后置节点
     });
