@@ -162,7 +162,7 @@ export class PrismaCheckpointer extends BaseCheckpointSaver {
       return checkpoint;
     }
 
-    // 只保留轻量级字段
+    // 只保留轻量级字段（添加 clarification 相关字段以支持需求澄清流程）
     const lightweightValues = {
       generationId: values.generationId,
       topic: values.topic,
@@ -171,6 +171,16 @@ export class PrismaCheckpointer extends BaseCheckpointSaver {
       status: values.status,
       revisionAttempts: values.revisionAttempts,
       finalStatus: values.finalStatus,
+      // 需求澄清相关字段
+      selectedScheme: values.selectedScheme,
+      proposedSchemes: values.proposedSchemes,
+      clarificationAnswers: values.clarificationAnswers,
+      clarificationQuestions: values.clarificationQuestions,
+      clarificationAttempts: values.clarificationAttempts,
+      skillDescription: values.skillDescription,
+      // 审核相关字段
+      currentReviewStage: values.currentReviewStage,
+      pendingReviewId: values.pendingReviewId,
     };
 
     return {

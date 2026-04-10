@@ -10,7 +10,16 @@ interface SearchResultInput {
   matchedSource: string | null;
 }
 
-export function createOutlinePrompt(topic: string, searchResults: SearchResultInput[]): string {
+interface SchemeInfo {
+  title?: string;
+  description?: string;
+  targetAudience?: string;
+  learningObjectives?: string[];
+  estimatedDuration?: string;
+  prerequisites?: string[];
+}
+
+export function createOutlinePrompt(topic: string, searchResults: SearchResultInput[], scheme?: SchemeInfo): string {
   // 按可信度排序：官方 > 教育 > 其他
   const sorted = [...searchResults].sort((a, b) => {
     if (a.isOfficial && !b.isOfficial) return -1;
@@ -32,7 +41,25 @@ export function createOutlinePrompt(topic: string, searchResults: SearchResultIn
   const officialCount = sorted.filter(r => r.isOfficial).length;
   const educationalCount = sorted.filter(r => r.sourceType === 'EDUCATIONAL').length;
 
-  return `You are an expert curriculum designer creating a comprehensive tutorial on "${topic}".
+  // 构建 scheme 信息部分
+  const schemeSection = scheme ? `
+## Tutorial Requirements (IMPORTANT)
+
+Based on the selected tutorial scheme:
+
+**Title**: ${scheme.title || topic}
+**Description**: ${scheme.description || 'N/A'}
+**Target Audience**: ${scheme.targetAudience || 'General learners'}
+**Learning Objectives**:
+${scheme.learningObjectives?.map(obj => `- ${obj}`).join('\n') || '- Master the core concepts'}
+**Estimated Duration**: ${scheme.estimatedDuration || 'Self-paced'}
+**Prerequisites**:
+${scheme.prerequisites?.map(pre => `- ${pre}`).join('\n') || '- None'}
+
+Your outline MUST align with these requirements. Ensure all learning objectives are covered.
+` : '';
+
+  return `You are an expert curriculum designer creating a comprehensive tutorial on "${topic}".${schemeSection}
 
 ## Research Sources
 
@@ -56,10 +83,10 @@ When creating the outline:
 
 ## Chapter Design
 
-Guidelines for chapter count:
-- Simple topics: 6-8 chapters
+Guidelines for chapter count based on tutorial scope:
+${scheme?.estimatedDuration ? estimateChapterCount(scheme.estimatedDuration) : `- Simple topics: 6-8 chapters
 - Moderate complexity: 10-12 chapters
-- Complex/comprehensive topics: 15-20 chapters (e.g., React, Vue, Node.js)
+- Complex/comprehensive topics: 15-20 chapters (e.g., React, Vue, Node.js)`}
 
 Each chapter should:
 - Cover ONE specific concept or sub-topic (granular approach)
@@ -93,6 +120,29 @@ Return your response in this JSON format:
 }
 
 /**
+ * 根据预估时长估算章节数量
+ */
+function estimateChapterCount(duration: string): string {
+  // 解析时长字符串，如 "8小时", "6-10小时", "12+小时"
+  const hoursMatch = duration.match(/(\d+)/);
+  if (!hoursMatch) {
+    return `- Estimated chapters: 10-15 (based on complexity)`;
+  }
+
+  const hours = parseInt(hoursMatch[1]);
+
+  if (hours <= 4) {
+    return `- Short tutorial (${hours} hours): 6-8 chapters\n- Each chapter: 5-8 minutes reading time`;
+  } else if (hours <= 8) {
+    return `- Medium tutorial (${hours} hours): 10-14 chapters\n- Each chapter: 5-8 minutes reading time`;
+  } else if (hours <= 12) {
+    return `- Comprehensive tutorial (${hours} hours): 15-20 chapters\n- Each chapter: 5-8 minutes reading time`;
+  } else {
+    return `- Deep dive tutorial (${hours}+ hours): 20-30 chapters\n- Each chapter: 5-8 minutes reading time`;
+  }
+}
+
+/**
  * 创建大纲修订Prompt（用于重新生成）
  */
 export function createOutlineRevisionPrompt(
@@ -113,7 +163,8 @@ export function createOutlineRevisionPrompt(
       suggestion: string;
     }>;
   },
-  searchResults: Array<{ title: string; snippet: string; isOfficial?: boolean; sourceType?: SourceType }>
+  searchResults: Array<{ title: string; snippet: string; isOfficial?: boolean; sourceType?: SourceType }>,
+  scheme?: SchemeInfo
 ): string {
   const sourcesText = searchResults
     .map((r, i) => {
@@ -133,6 +184,19 @@ export function createOutlineRevisionPrompt(
     .map((issue) => `- [${issue.severity}] ${issue.type}: ${issue.description}\n  建议: ${issue.suggestion}`)
     .join('\n');
 
+  // 构建 scheme 信息部分
+  const schemeSection = scheme ? `
+## Tutorial Requirements (MUST ALIGN WITH)
+
+**Title**: ${scheme.title || topic}
+**Target Audience**: ${scheme.targetAudience || 'General learners'}
+**Learning Objectives**:
+${scheme.learningObjectives?.map(obj => `- ${obj}`).join('\n') || '- Master the core concepts'}
+**Estimated Duration**: ${scheme.estimatedDuration || 'Self-paced'}
+**Prerequisites**:
+${scheme.prerequisites?.map(pre => `- ${pre}`).join('\n') || '- None'}
+` : '';
+
   return `You are an expert curriculum designer. Please redesign the tutorial outline for "${topic}" based on the review feedback.
 
 ## Current Outline (with issues)
@@ -146,14 +210,15 @@ ${issuesText}
 ## Reference Sources
 
 ${sourcesText}
-
+${schemeSection}
 ## Revision Guidelines
 
 1. **Address ALL issues** mentioned in the review feedback
-2. **Maintain structure**: Keep the chapter count reasonable (6-20 chapters based on complexity)
-3. **Improve granularity**: Split chapters that are too broad, merge chapters that are too narrow
-4. **Progressive learning**: Ensure each chapter builds upon previous ones
-5. **Bite-sized**: Each chapter should be 5-8 minutes reading time
+2. **Align with requirements**: Ensure the outline meets all tutorial requirements above
+3. **Maintain structure**: Keep the chapter count reasonable${scheme ? estimateChapterCount(scheme.estimatedDuration || '') : ' (6-20 chapters based on complexity)'}
+4. **Improve granularity**: Split chapters that are too broad, merge chapters that are too narrow
+5. **Progressive learning**: Ensure each chapter builds upon previous ones
+6. **Bite-sized**: Each chapter should be 5-8 minutes reading time
 
 ## Output Format
 

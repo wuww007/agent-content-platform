@@ -94,7 +94,7 @@ export async function plannerNode(
     if (isRedesign) {
       // 重新生成模式：使用反馈
       prompt = createOutlineRevisionPrompt(
-        state.topic,
+        state.selectedScheme?.title || state.topic,
         [],
         {
           isValid: false,
@@ -110,7 +110,15 @@ export async function plannerNode(
           snippet: r.snippet,
           isOfficial: r.isOfficial,
           sourceType: r.sourceType,
-        }))
+        })),
+        state.selectedScheme ? {
+          title: state.selectedScheme.title,
+          description: state.selectedScheme.description,
+          targetAudience: state.selectedScheme.targetAudience,
+          learningObjectives: state.selectedScheme.learningObjectives,
+          estimatedDuration: state.selectedScheme.estimatedDuration,
+          prerequisites: state.selectedScheme.prerequisites,
+        } : undefined
       );
 
       // 如果是重新生成，删除旧章节
@@ -123,9 +131,9 @@ export async function plannerNode(
         });
       }
     } else {
-      // 正常生成模式
+      // 正常生成模式，使用 selectedScheme 信息
       prompt = createOutlinePrompt(
-        state.topic,
+        state.selectedScheme?.title || state.topic,
         searchResults.map((r: { title: string; url: string; snippet: string; isOfficial: boolean; sourceType: SourceType; domainScore: number }) => ({
           title: r.title,
           url: r.url,
@@ -134,7 +142,15 @@ export async function plannerNode(
           sourceType: r.sourceType,
           domainScore: r.domainScore,
           matchedSource: null,
-        }))
+        })),
+        state.selectedScheme ? {
+          title: state.selectedScheme.title,
+          description: state.selectedScheme.description,
+          targetAudience: state.selectedScheme.targetAudience,
+          learningObjectives: state.selectedScheme.learningObjectives,
+          estimatedDuration: state.selectedScheme.estimatedDuration,
+          prerequisites: state.selectedScheme.prerequisites,
+        } : undefined
       );
     }
 

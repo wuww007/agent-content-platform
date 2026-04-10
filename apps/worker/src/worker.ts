@@ -237,6 +237,8 @@ async function processResumeJob(job: Job<{ generationId: string; reviewId: strin
       savedState.channel_values.proposedSchemes = generation.proposedSchemes;
       savedState.channel_values.selectedScheme = generation.selectedScheme;
       savedState.channel_values.currentReviewStage = generation.currentReviewStage;
+      // 关键：将 pendingReviewId 放入 channel_values，这样节点才能读取到
+      savedState.channel_values.pendingReviewId = reviewId;
 
       logger.info(
         {
@@ -244,16 +246,14 @@ async function processResumeJob(job: Job<{ generationId: string; reviewId: strin
           hasAnswers: !!generation.clarificationAnswers,
           hasSchemes: !!generation.proposedSchemes,
           hasSelected: !!generation.selectedScheme,
+          hasPendingReviewId: !!reviewId,
         },
         "Updated checkpoint state from database"
       );
     }
 
-    // 更新状态以反映审核结果
-    const state = {
-      ...savedState,
-      pendingReviewId: reviewId,
-    };
+    // 使用更新后的 savedState 作为初始状态
+    const state = savedState;
 
     // 执行图
     const result = await graph.invoke(state, {

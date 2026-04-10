@@ -61,6 +61,20 @@ function replaceSectionIndex(
   return right !== undefined ? right : left;
 }
 
+// Requirement clarification 后的路由函数
+function routeAfterClarification(state: TutorialGenState): string {
+  // 如果 scheme 已选，直接到 research
+  if (state.selectedScheme) {
+    return 'research';
+  }
+  // 如果有待审核项（问题或方案），去 humanReview
+  if (state.pendingReviewId) {
+    return 'humanReview';
+  }
+  // 没有 skillDescription 或其他情况，跳过澄清直接去 research
+  return 'research';
+}
+
 // 人工审核后的路由函数
 function routeAfterHumanReview(state: TutorialGenState): string {
   // 根据当前审核阶段决定下一步
@@ -151,7 +165,7 @@ export function createTutorialGraph(prisma: PrismaClient) {
     .addNode('humanReview', humanReviewNode)
     .addEdge(START, 'generateTopic')
     .addEdge('generateTopic', 'requirementClarification')
-    .addEdge('requirementClarification', 'humanReview')
+    .addConditionalEdges('requirementClarification', routeAfterClarification)
     .addEdge('research', 'humanReview')
     .addConditionalEdges('humanReview', routeAfterHumanReview)
     .addEdge('planner', 'plannerReviewer')
