@@ -35,7 +35,6 @@ export class PrismaCheckpointer extends BaseCheckpointSaver {
       const metadata: CheckpointMetadata = {
         source: 'input',
         step: -1,
-        writes: null,
         parents: {},
       };
       return {
@@ -63,7 +62,6 @@ export class PrismaCheckpointer extends BaseCheckpointSaver {
         const metadata: CheckpointMetadata = {
           source: 'input',
           step: -1,
-          writes: null,
           parents: {},
         };
         yield {
@@ -198,5 +196,17 @@ export class PrismaCheckpointer extends BaseCheckpointSaver {
       { writes, taskId, threadId: config.configurable?.thread_id },
       'Checkpoint putWrites called'
     );
+  }
+
+  async deleteThread(threadId: string): Promise<void> {
+    try {
+      await this.prisma.langGraphCheckpoint.delete({
+        where: { threadId },
+      });
+      logger.info({ threadId }, 'Deleted checkpoint thread');
+    } catch (error) {
+      // 如果记录不存在，忽略错误
+      logger.debug({ threadId }, 'No checkpoint found to delete');
+    }
   }
 }

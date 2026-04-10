@@ -1,44 +1,53 @@
-import { Annotation, StateGraph, START, END } from '@langchain/langgraph';
+import { Annotation, StateGraph, START, END } from "@langchain/langgraph";
 import {
   TutorialGenState,
   createInitialState,
   WritingPhase,
   ClarificationQuestion,
   TutorialScheme,
-} from './state.js';
-import { researchNode } from './nodes/research.js';
-import { plannerNode } from './nodes/planner.js';
-import { writerNode, shouldContinueWriting } from './nodes/writer.js';
-import { validatorNode, shouldContinueValidating } from './nodes/validator.js';
-import { humanReviewNode } from './nodes/human-review.js';
-import { plannerReviewerNode, shouldContinueReview } from './nodes/planner-reviewer.js';
-import { topicGeneratorNode, setTopicGeneratorPrisma } from './nodes/topic-generator.js';
+} from "./state.js";
+import { researchNode } from "./nodes/research.js";
+import { plannerNode } from "./nodes/planner.js";
+import { writerNode, shouldContinueWriting } from "./nodes/writer.js";
+import { validatorNode, shouldContinueValidating } from "./nodes/validator.js";
+import { humanReviewNode } from "./nodes/human-review.js";
+import {
+  plannerReviewerNode,
+  shouldContinueReview,
+} from "./nodes/planner-reviewer.js";
+import {
+  topicGeneratorNode,
+  setTopicGeneratorPrisma,
+} from "./nodes/topic-generator.js";
 import {
   requirementClarificationNode,
   setClarificationPrisma,
-} from './nodes/clarification.js';
-import { PrismaCheckpointer } from './checkpointer.js';
-import { PrismaClient, ReviewStage } from '@prisma/client';
-import { GenerationStatus } from '@prisma/client';
-import { OutlineReviewResult } from './schemas/reviewer.js';
+} from "./nodes/clarification.js";
+import { PrismaCheckpointer } from "./checkpointer.js";
+import { PrismaClient, ReviewStage } from "@prisma/client";
+import { GenerationStatus } from "@prisma/client";
+import { OutlineReviewResult } from "./schemas/reviewer.js";
 
 // Reducer function for revision attempts
 function mergeRevisionAttempts(
   left: Record<string, number>,
-  right: Record<string, number>
+  right: Record<string, number>,
 ): Record<string, number> {
   return { ...left, ...right };
 }
 
 // Reducer function for status
-function replaceStatus(left: GenerationStatus, right: GenerationStatus): GenerationStatus {
+function replaceStatus(
+  left: GenerationStatus,
+  right: GenerationStatus,
+): GenerationStatus {
   return right;
 }
 
 // Reducer function for review result
 function mergeReviewResult(
   left: OutlineReviewResult | undefined,
-  right: OutlineReviewResult | undefined
+  right: OutlineReviewResult | undefined,
 ): OutlineReviewResult | undefined {
   return right ?? left;
 }
@@ -46,7 +55,7 @@ function mergeReviewResult(
 // Reducer for writing phase
 function replaceWritingPhase(
   left: WritingPhase | undefined,
-  right: WritingPhase | undefined
+  right: WritingPhase | undefined,
 ): WritingPhase | undefined {
   return right;
 }
@@ -54,7 +63,7 @@ function replaceWritingPhase(
 // Reducer for section index
 function replaceSectionIndex(
   left: number | undefined,
-  right: number | undefined
+  right: number | undefined,
 ): number | undefined {
   // 如果right显式设置为undefined，尊重这个值
   // 否则保留left
@@ -65,14 +74,14 @@ function replaceSectionIndex(
 function routeAfterClarification(state: TutorialGenState): string {
   // 如果 scheme 已选，直接到 research
   if (state.selectedScheme) {
-    return 'research';
+    return "research";
   }
   // 如果有待审核项（问题或方案），去 humanReview
   if (state.pendingReviewId) {
-    return 'humanReview';
+    return "humanReview";
   }
   // 没有 skillDescription 或其他情况，跳过澄清直接去 research
-  return 'research';
+  return "research";
 }
 
 // 人工审核后的路由函数
@@ -80,19 +89,19 @@ function routeAfterHumanReview(state: TutorialGenState): string {
   // 根据当前审核阶段决定下一步
   switch (state.currentReviewStage) {
     case ReviewStage.RESEARCH_REVIEW:
-      return 'planner';
+      return "planner";
     case ReviewStage.OUTLINE_REVIEW:
-      return 'writer';
+      return "writer";
     case ReviewStage.CHAPTER_REVIEW:
-      return 'writer';
+      return "writer";
     case ReviewStage.EXERCISE_REVIEW:
       return END;
     case ReviewStage.REQUIREMENT_CLARIFICATION:
-      return 'requirementClarification';
+      return "requirementClarification";
     default:
       // 如果没有明确的阶段，根据状态决定
       if (state.status === GenerationStatus.PLANNING) {
-        return 'planner';
+        return "planner";
       }
       // 需求澄清阶段：有回答但没有方案，继续到 clarification 节点生成方案
       if (
@@ -100,11 +109,11 @@ function routeAfterHumanReview(state: TutorialGenState): string {
         Object.keys(state.clarificationAnswers).length > 0 &&
         !state.proposedSchemes
       ) {
-        return 'requirementClarification';
+        return "requirementClarification";
       }
       // 需求澄清阶段：已选择方案，进入 research
       if (state.selectedScheme) {
-        return 'research';
+        return "research";
       }
       return END;
   }
@@ -145,6 +154,35 @@ const TutorialState = Annotation.Root({
     reducer: replaceSectionIndex,
     default: () => undefined,
   }),
+  // 人工审核相关字段
+  currentReviewStage: Annotation<ReviewStage | undefined>({
+    reducer: (_left, right) => right,
+    default: () => undefined,
+  }),
+  pendingReviewId: Annotation<string | undefined>({
+    reducer: (_left, right) => right,
+    default: () => undefined,
+  }),
+  reviewFeedback: Annotation<string | undefined>({
+    reducer: (_left, right) => right,
+    default: () => undefined,
+  }),
+  researchApproved: Annotation<boolean | undefined>({
+    reducer: (_left, right) => right,
+    default: () => undefined,
+  }),
+  outlineApproved: Annotation<boolean | undefined>({
+    reducer: (_left, right) => right,
+    default: () => undefined,
+  }),
+  chaptersApproved: Annotation<boolean | undefined>({
+    reducer: (_left, right) => right,
+    default: () => undefined,
+  }),
+  exercisesApproved: Annotation<boolean | undefined>({
+    reducer: (_left, right) => right,
+    default: () => undefined,
+  }),
 });
 
 export function createTutorialGraph(prisma: PrismaClient) {
@@ -155,38 +193,38 @@ export function createTutorialGraph(prisma: PrismaClient) {
   const checkpointer = new PrismaCheckpointer(prisma);
 
   const workflow = new StateGraph(TutorialState)
-    .addNode('generateTopic', topicGeneratorNode)
-    .addNode('requirementClarification', requirementClarificationNode)
-    .addNode('research', researchNode)
-    .addNode('planner', plannerNode)
-    .addNode('plannerReviewer', plannerReviewerNode)
-    .addNode('writer', writerNode)
-    .addNode('validator', validatorNode)
-    .addNode('humanReview', humanReviewNode)
-    .addEdge(START, 'generateTopic')
-    .addEdge('generateTopic', 'requirementClarification')
-    .addConditionalEdges('requirementClarification', routeAfterClarification)
-    .addEdge('research', 'humanReview')
-    .addConditionalEdges('humanReview', routeAfterHumanReview)
-    .addEdge('planner', 'plannerReviewer')
-    .addConditionalEdges('plannerReviewer', shouldContinueReview, {
-      approve: 'writer',
-      revise: 'planner',
+    .addNode("generateTopic", topicGeneratorNode)
+    .addNode("requirementClarification", requirementClarificationNode)
+    .addNode("research", researchNode)
+    .addNode("planner", plannerNode)
+    .addNode("plannerReviewer", plannerReviewerNode)
+    .addNode("writer", writerNode)
+    .addNode("validator", validatorNode)
+    .addNode("humanReview", humanReviewNode)
+    .addEdge(START, "generateTopic")
+    .addEdge("generateTopic", "requirementClarification")
+    .addConditionalEdges("requirementClarification", routeAfterClarification)
+    .addEdge("research", "humanReview")
+    .addConditionalEdges("humanReview", routeAfterHumanReview)
+    .addEdge("planner", "plannerReviewer")
+    .addConditionalEdges("plannerReviewer", shouldContinueReview, {
+      approve: "writer",
+      revise: "planner",
     })
-    .addConditionalEdges('writer', shouldContinueWriting, {
-      outline: 'writer',
-      expanding: 'writer',
-      merging: 'writer',
-      write: 'writer',
-      validate: 'validator',
-      humanReview: 'humanReview',
+    .addConditionalEdges("writer", shouldContinueWriting, {
+      outline: "writer",
+      expanding: "writer",
+      merging: "writer",
+      write: "writer",
+      validate: "validator",
+      humanReview: "humanReview",
     })
-    .addConditionalEdges('validator', shouldContinueValidating, {
-      revise: 'writer',
-      finish: 'humanReview',
+    .addConditionalEdges("validator", shouldContinueValidating, {
+      revise: "writer",
+      finish: "humanReview",
     });
 
-  return workflow.compile({ checkpointer, interruptBefore: ['humanReview'] });
+  return workflow.compile({ checkpointer, interruptBefore: ["humanReview"] });
 }
 
 export { createInitialState };
