@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { logger } from '@/lib/logger';
 
 const generateRequestSchema = z.object({
-  topic: z.string().min(1, '主题不能为空').max(200, '主题不能超过200字符'),
+  skillDescription: z.string().min(10, '技能描述至少需要10个字符').max(2000, '技能描述不能超过2000字符'),
   targetAudience: z.string().min(1, '目标受众不能为空').max(100, '目标受众不能超过100字符'),
 });
 
@@ -42,7 +42,8 @@ export async function POST(request: NextRequest) {
 
     const generation = await prisma.tutorialGeneration.create({
       data: {
-        topic: validated.topic,
+        topic: '自动生成中...',  // 临时占位符，将由AI生成
+        skillDescription: validated.skillDescription,
         targetAudience: validated.targetAudience,
         status: GenerationStatus.RESEARCHING,
       },
@@ -54,8 +55,9 @@ export async function POST(request: NextRequest) {
       'generate-tutorial',
       {
         generationId: generation.id,
-        topic: validated.topic,
+        topic: generation.topic,
         targetAudience: validated.targetAudience,
+        skillDescription: validated.skillDescription,  // 新增
       },
       {
         jobId: generation.id,
