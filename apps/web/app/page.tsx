@@ -174,15 +174,21 @@ export default function Home() {
   const handleReview = async (action: "approve" | "reject" | "revise") => {
     if (!selectedGeneration) return;
 
-    const body: Record<string, string> = {};
-    if (action === "reject") body.reason = reviewComment;
-    if (action === "revise") {
-      body.feedback = reviewComment;
-      body.restartFrom = restartFrom;
+    const review = selectedGeneration.pendingReview;
+    if (!review) {
+      showToast("没有待审核的内容", "error");
+      return;
     }
 
+    // 使用新的多阶段审核接口
+    const body: Record<string, string> = {
+      reviewId: review.id,
+      action: action === "approve" ? "APPROVE" : action === "reject" ? "REJECT" : "REGENERATE",
+    };
+    if (reviewComment) body.comment = reviewComment;
+
     try {
-      const res = await fetch(`/api/review/${selectedGeneration.id}/${action}`, {
+      const res = await fetch(`/api/review/${selectedGeneration.id}/submit-review`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
