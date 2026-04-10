@@ -255,6 +255,9 @@ model TutorialGeneration {
   targetAudience  String            @default("developers")
   status          GenerationStatus  @default(RESEARCHING)
 
+  // 新增：技能描述/岗位描述
+  skillDescription String?           // 用户输入的技能或岗位描述
+
   // 关联到生成的课程（审核通过后创建）
   courseId        String?           @unique
   course          Course?           @relation(fields: [courseId], references: [id], onDelete: SetNull)
