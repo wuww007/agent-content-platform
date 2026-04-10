@@ -46,6 +46,7 @@ enum SourceType {
 // ==================== 人工审核相关 ====================
 
 enum ReviewStage {
+  REQUIREMENT_CLARIFICATION // 需求澄清阶段
   RESEARCH_REVIEW      // Research结果审核
   OUTLINE_REVIEW       // 大纲审核
   CHAPTER_REVIEW       // 章节内容审核
@@ -273,6 +274,13 @@ model TutorialGeneration {
   currentReviewStage  ReviewStage?  // 当前处于哪个审核阶段
   currentReviewId     String?       // 当前待审核记录ID
   reviewFeedback      String?       // 上次审核的修改意见
+
+  // 需求澄清阶段数据
+  clarificationQuestions Json?      // AI生成的澄清问题 [{id, text, type, options}]
+  clarificationAnswers   Json?      // 用户回答 {questionId: answer}
+  proposedSchemes        Json?      // 生成的教程方案数组
+  selectedScheme         Json?      // 用户选择的方案
+  clarificationAttempts  Int        @default(0) // 方案重新生成次数
 
   // 各阶段通过标记（用于幂等性检查）
   researchApproved    Boolean       @default(false)
