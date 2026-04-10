@@ -17,6 +17,7 @@ export interface TutorialGenState {
   generationId: string;
   topic: string;
   targetAudience: string;
+  skillDescription?: string;  // 技能描述
 
   // 进度追踪
   currentChapterIndex: number;
@@ -56,6 +57,7 @@ export const StateSchema = {
   generationId: { value: null },
   topic: { value: null },
   targetAudience: { value: null },
+  skillDescription: { value: null },
   currentChapterIndex: { value: 0 },
   status: { value: null },
   revisionAttempts: { value: {} },
@@ -75,12 +77,14 @@ export const StateSchema = {
 export function createInitialState(
   generationId: string,
   topic: string,
-  targetAudience: string
+  targetAudience: string,
+  skillDescription?: string
 ): TutorialGenState {
   return {
     generationId,
     topic,
     targetAudience,
+    skillDescription,
     currentChapterIndex: 0,
     status: GenerationStatus.RESEARCHING,
     revisionAttempts: {},
