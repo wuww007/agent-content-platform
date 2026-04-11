@@ -11,9 +11,12 @@ import {
 let modelInstance: ReturnType<typeof createAnthropicClient> | undefined;
 let prisma: PrismaClient | undefined;
 
-function getModel() {
+async function getModel() {
   if (!modelInstance) {
-    modelInstance = createAnthropicClient({ temperature: 0.3 });
+    // Dynamic import to allow mocking in tests
+    // Use absolute import to respect vitest mocks
+    const { createAnthropicClient: createClient } = await import('@agent/shared');
+    modelInstance = createClient({ temperature: 0.3 });
   }
   return modelInstance;
 }
@@ -21,6 +24,11 @@ function getModel() {
 // For testing: allow resetting the model instance
 export function resetClarificationModel() {
   modelInstance = undefined;
+}
+
+// For testing: allow injecting a mock model
+export function setClarificationModel(mockModel: typeof modelInstance) {
+  modelInstance = mockModel;
 }
 
 export function setClarificationPrisma(client: PrismaClient) {
@@ -131,7 +139,7 @@ async function generateQuestions(
   logger.info({ generationId: state.generationId }, 'Generating clarification questions');
 
   const prompt = generateClarificationQuestionsPrompt(skillDescription, targetAudience);
-  const response = await getModel().invoke(prompt);
+  const response = await (await getModel()).invoke(prompt);
   const content = response.content as string;
 
   let questions: ClarificationQuestion[] = [];
@@ -206,7 +214,7 @@ async function generateSchemes(
   }
 
   const prompt = generateSchemesPrompt(skillDescription, targetAudience, answers);
-  const response = await getModel().invoke(prompt);
+  const response = await (await getModel()).invoke(prompt);
   const content = response.content as string;
 
   let schemes: TutorialScheme[] = [];

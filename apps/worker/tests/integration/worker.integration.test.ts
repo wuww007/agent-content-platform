@@ -33,6 +33,10 @@ vi.mock("@agent/shared", async () => {
   const actual = await vi.importActual("@agent/shared");
   return {
     ...actual,
+    resetClarificationModel: vi.fn(() => {
+      // Reset the model instance in the actual module
+      // This is handled by the actual implementation
+    }),
     // Mock tools
     webSearch: vi.fn().mockResolvedValue([
       {
@@ -47,9 +51,11 @@ vi.mock("@agent/shared", async () => {
       },
     ]),
     // Mock core LLM tools
-    createAnthropicClient: vi.fn().mockImplementation(() => {
+    createAnthropicClient: vi.fn(() => {
+      console.log('[MOCK] createAnthropicClient called at', new Date().toISOString());
       return {
         invoke: vi.fn().mockImplementation((prompt: string) => {
+          console.log('[MOCK] invoke called, prompt length:', prompt?.length, 'includes 澄清问题:', prompt?.includes('澄清问题'));
           // Clarification questions prompt - return array format
           if (prompt?.includes('澄清问题')) {
             return Promise.resolve({
