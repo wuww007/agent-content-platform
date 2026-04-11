@@ -7,9 +7,21 @@ import {
   generateSchemesPrompt,
 } from '../prompts/clarification.js';
 
-const model = createAnthropicClient({ temperature: 0.3 });
-
+// Lazy initialization to allow mocking in tests
+let modelInstance: ReturnType<typeof createAnthropicClient> | undefined;
 let prisma: PrismaClient | undefined;
+
+function getModel() {
+  if (!modelInstance) {
+    modelInstance = createAnthropicClient({ temperature: 0.3 });
+  }
+  return modelInstance;
+}
+
+// For testing: allow resetting the model instance
+export function resetClarificationModel() {
+  modelInstance = undefined;
+}
 
 export function setClarificationPrisma(client: PrismaClient) {
   prisma = client;
@@ -119,7 +131,7 @@ async function generateQuestions(
   logger.info({ generationId: state.generationId }, 'Generating clarification questions');
 
   const prompt = generateClarificationQuestionsPrompt(skillDescription, targetAudience);
-  const response = await model.invoke(prompt);
+  const response = await getModel().invoke(prompt);
   const content = response.content as string;
 
   let questions: ClarificationQuestion[] = [];
@@ -194,7 +206,7 @@ async function generateSchemes(
   }
 
   const prompt = generateSchemesPrompt(skillDescription, targetAudience, answers);
-  const response = await model.invoke(prompt);
+  const response = await getModel().invoke(prompt);
   const content = response.content as string;
 
   let schemes: TutorialScheme[] = [];
