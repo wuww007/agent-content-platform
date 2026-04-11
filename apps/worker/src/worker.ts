@@ -1,5 +1,5 @@
 import { Worker, Job, Queue } from "bullmq";
-import { GenerationStatus, ReviewAction } from "@prisma/client";
+import { GenerationStatus, PrismaClient } from "@prisma/client";
 import {
   createTutorialGraph,
   createInitialState,
@@ -12,8 +12,16 @@ import {
   setHumanReviewPrisma,
   setOfficialSourcesPrisma,
 } from "@agent/shared";
-import { prisma } from "@agent/shared/db";
+import { prisma as defaultPrisma } from "@agent/shared/db";
 import { GenerationJobData } from "./queue.js";
+
+// Prisma client 引用，可以被测试覆盖
+let prisma: PrismaClient = defaultPrisma;
+
+// 用于测试的 Prisma client 注入函数
+export function setPrismaClient(client: PrismaClient) {
+  prisma = client;
+}
 
 const redisConnection = {
   host: process.env.REDIS_HOST || "localhost",
@@ -29,14 +37,15 @@ const generationQueue = new Queue("tutorial-generation", {
 });
 
 // 初始化各节点的 Prisma client
-export function initializeNodePrismaClients() {
-  setResearchPrisma(prisma);
-  setPlannerPrisma(prisma);
-  setPlannerReviewerPrisma(prisma);
-  setWriterPrisma(prisma);
-  setValidatorPrisma(prisma);
-  setHumanReviewPrisma(prisma);
-  setOfficialSourcesPrisma(prisma);
+export function initializeNodePrismaClients(customPrisma?: PrismaClient) {
+  const client = customPrisma || prisma;
+  setResearchPrisma(client);
+  setPlannerPrisma(client);
+  setPlannerReviewerPrisma(client);
+  setWriterPrisma(client);
+  setValidatorPrisma(client);
+  setHumanReviewPrisma(client);
+  setOfficialSourcesPrisma(client);
   logger.info("Prisma clients initialized for all nodes");
 }
 
@@ -154,9 +163,9 @@ export async function processJob(job: Job<GenerationJobData>) {
           status: GenerationStatus.FAILED,
         },
       });
-    } catch (dbError: any) {
+    } catch (dbError: unknown) {
       // P2025 = 记录未找到，可能是被用户删除了，忽略此错误
-      if (dbError?.code === 'P2025') {
+      if ((dbError as { code?: string })?.code === 'P2025') {
         logger.info(
           { generationId },
           "Generation record not found for status update (likely deleted)",
@@ -312,8 +321,8 @@ export async function processResumeJob(job: Job<{ generationId: string; reviewId
         where: { id: generationId },
         data: { status: GenerationStatus.FAILED },
       });
-    } catch (dbError: any) {
-      if (dbError?.code === 'P2025') {
+    } catch (dbError: unknown) {
+      if ((dbError as { code?: string })?.code === 'P2025') {
         logger.info(
           { generationId },
           "Generation record not found for status update (likely deleted)",
@@ -327,11 +336,13 @@ export async function processResumeJob(job: Job<{ generationId: string; reviewId
   }
 }
 
-const worker = new Worker<GenerationJobData | { generationId: string; reviewId: string; action: string }>(
+type JobData = GenerationJobData | { generationId: string; reviewId: string; action: string };
+
+const worker = new Worker<JobData>(
   "tutorial-generation",
   async (job) => {
     const jobName = job.name;
-    const generationId = (job.data as any).generationId;
+    const generationId = (job.data as { generationId: string }).generationId;
 
     // 幂等性检查：如果任务已经在处理中，跳过
     if (processingJobs.has(generationId)) {

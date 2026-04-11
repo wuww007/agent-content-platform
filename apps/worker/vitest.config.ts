@@ -5,6 +5,7 @@ export default defineConfig({
     globals: true,
     environment: 'node',
     include: ['tests/**/*.test.ts'],
+    exclude: ['tests/integration/**/*.test.ts'],
     setupFiles: ['./tests/setup.ts'],
     coverage: {
       provider: 'v8',

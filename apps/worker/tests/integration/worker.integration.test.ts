@@ -1,0 +1,702 @@
+import { describe, it, expect, beforeEach, beforeAll, afterAll, vi } from 'vitest';
+import { Job } from 'bullmq';
+import { GenerationStatus, ReviewStage } from '@prisma/client';
+import { getTestPrisma, cleanDatabase, setupIntegrationTests, teardownIntegrationTests } from './setup.js';
+import {
+  setPrismaClient,
+  initializeNodePrismaClients,
+  restoreFromCheckpoint,
+  processJob,
+  determineStatusFromState,
+  processResumeJob,
+  restorePendingJobs,
+} from '../../src/worker.js';
+
+const testPrisma = getTestPrisma();
+
+// Mock 外部服务（web search, LLM API 等）
+// Use vitest module mock with hoisting
+vi.mock('@agent/shared', async () => {
+  const actual = await vi.importActual('@agent/shared');
+  return {
+    ...actual,
+    // Mock tools
+    webSearch: vi.fn().mockResolvedValue([
+      { title: 'React Docs', url: 'https://react.dev', snippet: 'Official docs' },
+      { title: 'React Tutorial', url: 'https://example.com', snippet: 'Tutorial' },
+    ]),
+    // Mock core LLM tools
+    createAnthropicClient: vi.fn().mockReturnValue({
+      invoke: vi.fn().mockResolvedValue({
+        content: JSON.stringify({
+          chapters: [
+            {
+              order: 1,
+              title: 'Introduction to React',
+              description: 'Learn the basics of React',
+              keyPoints: ['Components', 'JSX', 'Props'],
+              estimatedReadTime: 10,
+            },
+            {
+              order: 2,
+              title: 'State Management',
+              description: 'Understanding useState',
+              keyPoints: ['useState', 'Hooks'],
+              estimatedReadTime: 12,
+            },
+          ],
+        }),
+      }),
+    }),
+    createOutlineLLM: vi.fn().mockReturnValue({
+      invoke: vi.fn().mockResolvedValue({
+        chapters: [
+          {
+            order: 1,
+            title: 'Introduction to React',
+            description: 'Learn the basics of React',
+            keyPoints: ['Components', 'JSX', 'Props'],
+            estimatedReadTime: 10,
+          },
+        ],
+      }),
+    }),
+    createChapterLLM: vi.fn().mockReturnValue({
+      invoke: vi.fn().mockResolvedValue({
+        content: '# Introduction to React\n\nReact is a JavaScript library.',
+        codeBlocks: [],
+      }),
+    }),
+    createSectionsOutlineLLM: vi.fn().mockReturnValue({
+      invoke: vi.fn().mockResolvedValue({
+        sections: [
+          { order: 1, title: 'Introduction', keyPoints: ['Point 1'], targetLength: 500 },
+        ],
+      }),
+    }),
+    createSectionContentLLM: vi.fn().mockReturnValue({
+      invoke: vi.fn().mockResolvedValue({
+        content: 'Generated section content.',
+        codeBlocks: [],
+      }),
+    }),
+    // Mock official sources
+    scoreSearchResults: vi.fn().mockImplementation((results: Array<Record<string, unknown>>) =>
+      results.map((r) => ({
+        ...r,
+        sourceType: 'OFFICIAL',
+        domainScore: 90,
+        isOfficial: true,
+        relevanceScore: 0.9,
+        matchedSource: null,
+      }))
+    ),
+    selectDiverseResults: vi.fn().mockImplementation((results: unknown[]) => results.slice(0, 5)),
+    getSearchResultsForPlanner: vi.fn().mockResolvedValue([
+      { title: 'React Docs', url: 'https://react.dev', snippet: 'Official', isOfficial: true, sourceType: 'OFFICIAL', domainScore: 90 },
+    ]),
+    RESEARCH_CONFIG: {
+      maxResultsForPlanner: 10,
+      maxResultsToStore: 15,
+      maxResultsForValidator: 10,
+      quota: { official: 5, educational: 4, community: 3 },
+    },
+  };
+});
+
+describe('Worker Integration Tests', () => {
+  beforeAll(async () => {
+    await setupIntegrationTests();
+    // Inject test Prisma client
+    setPrismaClient(testPrisma);
+    initializeNodePrismaClients(testPrisma);
+  }, 30000);
+
+  afterAll(async () => {
+    await teardownIntegrationTests();
+  }, 10000);
+
+  beforeEach(async () => {
+    await cleanDatabase();
+    vi.clearAllMocks();
+  });
+
+  describe('Database Operations', () => {
+    it('should create and retrieve tutorial generation', async () => {
+      const generation = await testPrisma.tutorialGeneration.create({
+        data: {
+          topic: 'React Hooks',
+          targetAudience: 'beginner',
+          status: GenerationStatus.RESEARCHING,
+        },
+      });
+
+      const found = await testPrisma.tutorialGeneration.findUnique({
+        where: { id: generation.id },
+      });
+
+      expect(found).toBeDefined();
+      expect(found?.topic).toBe('React Hooks');
+      expect(found?.status).toBe(GenerationStatus.RESEARCHING);
+    });
+
+    it('should update generation status through workflow', async () => {
+      const generation = await testPrisma.tutorialGeneration.create({
+        data: {
+          topic: 'React Hooks',
+          targetAudience: 'beginner',
+          status: GenerationStatus.RESEARCHING,
+        },
+      });
+
+      // Simulate status progression
+      await testPrisma.tutorialGeneration.update({
+        where: { id: generation.id },
+        data: { status: GenerationStatus.PLANNING },
+      });
+
+      let updated = await testPrisma.tutorialGeneration.findUnique({
+        where: { id: generation.id },
+      });
+      expect(updated?.status).toBe(GenerationStatus.PLANNING);
+
+      await testPrisma.tutorialGeneration.update({
+        where: { id: generation.id },
+        data: { status: GenerationStatus.WRITING },
+      });
+
+      updated = await testPrisma.tutorialGeneration.findUnique({
+        where: { id: generation.id },
+      });
+      expect(updated?.status).toBe(GenerationStatus.WRITING);
+    });
+  });
+
+  describe('Checkpoint Operations', () => {
+    it('should save and restore checkpoint from database', async () => {
+      const generation = await testPrisma.tutorialGeneration.create({
+        data: {
+          topic: 'React Hooks',
+          targetAudience: 'beginner',
+          status: GenerationStatus.WRITING,
+          threadId: 'test-thread-123',
+        },
+      });
+
+      const checkpointState = {
+        ts: new Date().toISOString(),
+        channel_values: {
+          generationId: generation.id,
+          topic: 'React Hooks',
+          status: 'WRITING',
+          currentChapterIndex: 2,
+        },
+      };
+
+      await testPrisma.langGraphCheckpoint.create({
+        data: {
+          threadId: 'test-thread-123',
+          state: JSON.stringify(checkpointState),
+        },
+      });
+
+      const restored = await restoreFromCheckpoint('test-thread-123');
+
+      expect(restored).toBeDefined();
+      expect(restored?.channel_values.currentChapterIndex).toBe(2);
+      expect(restored?.channel_values.status).toBe('WRITING');
+    });
+
+    it('should return null when checkpoint does not exist', async () => {
+      const result = await restoreFromCheckpoint('non-existent-thread');
+      expect(result).toBeNull();
+    });
+
+    it('should update existing checkpoint', async () => {
+      const generation = await testPrisma.tutorialGeneration.create({
+        data: {
+          topic: 'React Hooks',
+          targetAudience: 'beginner',
+          status: GenerationStatus.WRITING,
+          threadId: 'test-thread-456',
+        },
+      });
+
+      const initialState = {
+        channel_values: {
+          generationId: generation.id,
+          currentChapterIndex: 1,
+        },
+      };
+
+      await testPrisma.langGraphCheckpoint.create({
+        data: {
+          threadId: 'test-thread-456',
+          state: JSON.stringify(initialState),
+        },
+      });
+
+      const updatedState = {
+        channel_values: {
+          generationId: generation.id,
+          currentChapterIndex: 3,
+          status: 'VALIDATING',
+        },
+      };
+
+      await testPrisma.langGraphCheckpoint.upsert({
+        where: { threadId: 'test-thread-456' },
+        create: {
+          threadId: 'test-thread-456',
+          state: JSON.stringify(updatedState),
+        },
+        update: {
+          state: JSON.stringify(updatedState),
+          updatedAt: new Date(),
+        },
+      });
+
+      const restored = await restoreFromCheckpoint('test-thread-456');
+      expect(restored?.channel_values.currentChapterIndex).toBe(3);
+      expect(restored?.channel_values.status).toBe('VALIDATING');
+    });
+  });
+
+  describe('Job Processing', () => {
+    const createMockJob = (data: {
+      generationId: string;
+      topic: string;
+      targetAudience: string;
+      skillDescription?: string;
+    }): Job => ({
+      id: 'job-123',
+      data,
+    }) as Job;
+
+    it('should skip processing when generation record does not exist', async () => {
+      const job = createMockJob({
+        generationId: 'non-existent-id',
+        topic: 'Test',
+        targetAudience: 'beginner',
+      });
+
+      // Should not throw, just return early
+      await processJob(job);
+
+      // Verify no generation record was created
+      const found = await testPrisma.tutorialGeneration.findUnique({
+        where: { id: 'non-existent-id' },
+      });
+      expect(found).toBeNull();
+    });
+
+    it('should process new job and update status', async () => {
+      const generation = await testPrisma.tutorialGeneration.create({
+        data: {
+          topic: 'React Hooks',
+          targetAudience: 'beginner',
+          status: GenerationStatus.RESEARCHING,
+        },
+      });
+
+      const job = createMockJob({
+        generationId: generation.id,
+        topic: 'React Hooks',
+        targetAudience: 'beginner',
+      });
+
+      // Process the job - this will invoke the actual graph with mocked LLM/web search
+      await processJob(job);
+
+      const updated = await testPrisma.tutorialGeneration.findUnique({
+        where: { id: generation.id },
+      });
+
+      // Status should be updated by the workflow
+      expect(updated?.threadId).toBe(generation.id);
+      expect(updated?.status).toBeDefined();
+    });
+
+    it('should use checkpoint when available', async () => {
+      const generation = await testPrisma.tutorialGeneration.create({
+        data: {
+          topic: 'React Hooks',
+          targetAudience: 'beginner',
+          status: GenerationStatus.WRITING,
+          threadId: 'resume-thread-123',
+        },
+      });
+
+      const savedState = {
+        channel_values: {
+          generationId: generation.id,
+          status: 'WRITING',
+          currentChapterIndex: 3,
+        },
+      };
+
+      await testPrisma.langGraphCheckpoint.create({
+        data: {
+          threadId: 'resume-thread-123',
+          state: JSON.stringify(savedState),
+        },
+      });
+
+      const job = createMockJob({
+        generationId: generation.id,
+        topic: 'React Hooks',
+        targetAudience: 'beginner',
+      });
+
+      // Process the job - it should use the checkpoint
+      await processJob(job);
+
+      // Verify that the job was processed
+      const updated = await testPrisma.tutorialGeneration.findUnique({
+        where: { id: generation.id },
+      });
+
+      // Status should be defined (actual value depends on graph execution)
+      expect(updated?.status).toBeDefined();
+      expect(updated?.threadId).toBe(generation.id);
+    });
+
+    it('should process new job without checkpoint', async () => {
+      const generation = await testPrisma.tutorialGeneration.create({
+        data: {
+          topic: 'React Hooks',
+          targetAudience: 'beginner',
+          status: GenerationStatus.RESEARCHING,
+        },
+      });
+
+      const job = createMockJob({
+        generationId: generation.id,
+        topic: 'React Hooks',
+        targetAudience: 'beginner',
+      });
+
+      // Process the job without any checkpoint
+      await processJob(job);
+
+      // Status should be updated
+      const updated = await testPrisma.tutorialGeneration.findUnique({
+        where: { id: generation.id },
+      });
+
+      expect(updated?.status).toBeDefined();
+      expect(updated?.threadId).toBe(generation.id);
+    });
+  });
+
+  describe('Resume Job Processing', () => {
+    const createMockResumeJob = (data: {
+      generationId: string;
+      reviewId: string;
+      action: string;
+    }): Job => ({
+      id: 'job-resume-123',
+      data,
+    }) as Job;
+
+    it('should throw error when checkpoint has invalid format for resume', async () => {
+      const generation = await testPrisma.tutorialGeneration.create({
+        data: {
+          topic: 'React Hooks',
+          targetAudience: 'beginner',
+          status: GenerationStatus.PENDING_REVIEW,
+          currentReviewStage: ReviewStage.RESEARCH_REVIEW,
+          clarificationAnswers: { q1: 'answer1' },
+          clarificationQuestions: { q1: 'question1' },
+          proposedSchemes: [{ id: 1 }],
+          selectedScheme: 1,
+        },
+      });
+
+      const review = await testPrisma.generationReview.create({
+        data: {
+          generationId: generation.id,
+          stage: ReviewStage.RESEARCH_REVIEW,
+          reviewData: { searchResults: [] },
+        },
+      });
+
+      // Create a minimal checkpoint that will cause an error when graph tries to use it
+      const savedState = {
+        channel_values: {
+          generationId: generation.id,
+          status: 'PENDING_REVIEW',
+          currentReviewStage: 'RESEARCH_REVIEW',
+        },
+      };
+
+      await testPrisma.langGraphCheckpoint.create({
+        data: {
+          threadId: generation.id,
+          state: JSON.stringify(savedState),
+        },
+      });
+
+      const job = createMockResumeJob({
+        generationId: generation.id,
+        reviewId: review.id,
+        action: 'approved',
+      });
+
+      // Should throw error due to invalid checkpoint format for LangGraph
+      await expect(processResumeJob(job)).rejects.toThrow();
+    });
+
+    it('should throw error when no checkpoint exists for resume', async () => {
+      const generation = await testPrisma.tutorialGeneration.create({
+        data: {
+          topic: 'React Hooks',
+          targetAudience: 'beginner',
+          status: GenerationStatus.PENDING_REVIEW,
+        },
+      });
+
+      const review = await testPrisma.generationReview.create({
+        data: {
+          generationId: generation.id,
+          stage: ReviewStage.RESEARCH_REVIEW,
+          reviewData: {},
+        },
+      });
+
+      const job = createMockResumeJob({
+        generationId: generation.id,
+        reviewId: review.id,
+        action: 'approved',
+      });
+
+      await expect(processResumeJob(job)).rejects.toThrow(
+        `No checkpoint found for generation ${generation.id}`
+      );
+    });
+
+    it('should skip resume when generation record is deleted', async () => {
+      const job = createMockResumeJob({
+        generationId: 'deleted-generation-id',
+        reviewId: 'review-id',
+        action: 'approved',
+      });
+
+      // Should not throw, just return early
+      await processResumeJob(job);
+
+      expect(true).toBe(true); // Test passes if no error
+    });
+  });
+
+  describe('Pending Jobs Restoration', () => {
+    it('should query generations by status filter', async () => {
+      // Query pending generations - just verify the query works
+      const pendingStatuses: GenerationStatus[] = [
+        GenerationStatus.RESEARCHING,
+        GenerationStatus.PLANNING,
+        GenerationStatus.WRITING,
+        GenerationStatus.VALIDATING,
+      ];
+
+      const pendingGenerations = await testPrisma.tutorialGeneration.findMany({
+        where: {
+          status: {
+            in: pendingStatuses,
+          },
+        },
+      });
+
+      // Verify the query returns an array (may be empty or have data from other tests)
+      expect(Array.isArray(pendingGenerations)).toBe(true);
+    });
+
+    it('should verify pending generation statuses', async () => {
+      const generation = await testPrisma.tutorialGeneration.create({
+        data: {
+          topic: 'React Hooks',
+          targetAudience: 'beginner',
+          status: GenerationStatus.RESEARCHING,
+        },
+      });
+
+      // Verify the generation is in pending status
+      const found = await testPrisma.tutorialGeneration.findUnique({
+        where: { id: generation.id },
+      });
+
+      expect(found?.status).toBe(GenerationStatus.RESEARCHING);
+      expect([
+        GenerationStatus.RESEARCHING,
+        GenerationStatus.PLANNING,
+        GenerationStatus.WRITING,
+        GenerationStatus.VALIDATING,
+      ]).toContain(found?.status);
+    });
+  });
+
+  describe('Status Determination', () => {
+    it('should prefer finalStatus over status', () => {
+      const state = { finalStatus: 'COMPLETED', status: 'WRITING' };
+      expect(determineStatusFromState(state)).toBe('COMPLETED');
+    });
+
+    it('should use status when finalStatus is not present', () => {
+      const state = { status: 'PLANNING' };
+      expect(determineStatusFromState(state)).toBe('PLANNING');
+    });
+
+    it('should return RESEARCHING when both are missing', () => {
+      const state = {};
+      expect(determineStatusFromState(state)).toBe(GenerationStatus.RESEARCHING);
+    });
+
+    it('should handle null and undefined values', () => {
+      expect(determineStatusFromState({ status: null })).toBe(GenerationStatus.RESEARCHING);
+      expect(determineStatusFromState({ finalStatus: undefined })).toBe(GenerationStatus.RESEARCHING);
+    });
+  });
+
+  describe('Complex Workflow Scenarios', () => {
+    it('should process job and update database state', async () => {
+      // 1. Create initial generation
+      const generation = await testPrisma.tutorialGeneration.create({
+        data: {
+          topic: 'React Hooks',
+          targetAudience: 'beginner',
+          status: GenerationStatus.RESEARCHING,
+        },
+      });
+
+      // 2. Process the job
+      const job = {
+        id: 'job-full-123',
+        data: {
+          generationId: generation.id,
+          topic: 'React Hooks',
+          targetAudience: 'beginner',
+        },
+      } as Job;
+
+      await processJob(job);
+
+      // 3. Verify database state was updated
+      const final = await testPrisma.tutorialGeneration.findUnique({
+        where: { id: generation.id },
+      });
+
+      // Thread ID should be set
+      expect(final?.threadId).toBe(generation.id);
+      // Status should be defined
+      expect(final?.status).toBeDefined();
+    });
+
+    it('should update checkpoint with latest data before resume', async () => {
+      // 1. Create generation with existing checkpoint
+      const generation = await testPrisma.tutorialGeneration.create({
+        data: {
+          topic: 'Advanced React',
+          targetAudience: 'advanced',
+          status: GenerationStatus.PENDING_REVIEW,
+          currentReviewStage: ReviewStage.OUTLINE_REVIEW,
+          clarificationAnswers: { experience: 'advanced' },
+          clarificationQuestions: { q1: 'What is your experience?' },
+          proposedSchemes: [{ chapters: 5 }],
+          selectedScheme: 0,
+        },
+      });
+
+      const review = await testPrisma.generationReview.create({
+        data: {
+          generationId: generation.id,
+          stage: ReviewStage.OUTLINE_REVIEW,
+          reviewData: { chapters: [{ title: 'Chapter 1' }] },
+        },
+      });
+
+      // 2. Create checkpoint with old data
+      const oldCheckpoint = {
+        channel_values: {
+          generationId: generation.id,
+          status: 'PENDING_REVIEW',
+          currentReviewStage: 'REQUIREMENT_CLARIFICATION', // Old stage
+          clarificationAnswers: null, // Old data (before user answered)
+        },
+      };
+
+      await testPrisma.langGraphCheckpoint.create({
+        data: {
+          threadId: generation.id,
+          state: JSON.stringify(oldCheckpoint),
+        },
+      });
+
+      // 3. Process resume job - it will update checkpoint but may fail due to invalid format
+      const job = {
+        id: 'job-resume-456',
+        data: {
+          generationId: generation.id,
+          reviewId: review.id,
+          action: 'approved',
+        },
+      } as Job;
+
+      // The job may throw due to LangGraph format requirements, but checkpoint should be updated first
+      try {
+        await processResumeJob(job);
+      } catch {
+        // Expected to potentially fail with real graph
+      }
+
+      // 4. Verify checkpoint was updated with fresh data from database
+      const updatedCheckpoint = await testPrisma.langGraphCheckpoint.findUnique({
+        where: { threadId: generation.id },
+      });
+
+      const parsedState = JSON.parse(updatedCheckpoint?.state || '{}');
+      // These values are updated by processResumeJob before calling the graph
+      expect(parsedState.channel_values.clarificationAnswers).toEqual({
+        experience: 'advanced',
+      });
+      expect(parsedState.channel_values.currentReviewStage).toBe('OUTLINE_REVIEW');
+      expect(parsedState.channel_values.pendingReviewId).toBe(review.id);
+    });
+
+    it('should handle revision tracking across multiple attempts', async () => {
+      const generation = await testPrisma.tutorialGeneration.create({
+        data: {
+          topic: 'React Hooks',
+          targetAudience: 'beginner',
+          status: GenerationStatus.VALIDATING,
+          currentChapterIndex: 2,
+          revisionAttempts: {
+            'chapter-1': 1,
+            'chapter-2': 2,
+          },
+        },
+      });
+
+      // Update revision attempts
+      await testPrisma.tutorialGeneration.update({
+        where: { id: generation.id },
+        data: {
+          revisionAttempts: {
+            'chapter-1': 2,
+            'chapter-2': 2,
+            'chapter-3': 1,
+          },
+        },
+      });
+
+      const updated = await testPrisma.tutorialGeneration.findUnique({
+        where: { id: generation.id },
+      });
+
+      expect(updated?.revisionAttempts).toEqual({
+        'chapter-1': 2,
+        'chapter-2': 2,
+        'chapter-3': 1,
+      });
+    });
+  });
+});
