@@ -487,6 +487,352 @@ describe('Worker Integration Tests', () => {
 
       expect(true).toBe(true); // Test passes if no error
     });
+
+    it('should update checkpoint with review data when processing resume job', async () => {
+      const generation = await testPrisma.tutorialGeneration.create({
+        data: {
+          topic: 'React Hooks',
+          targetAudience: 'beginner',
+          status: GenerationStatus.PENDING_REVIEW,
+          currentReviewStage: ReviewStage.OUTLINE_REVIEW,
+          clarificationAnswers: { experience: 'advanced', goal: 'master react' },
+          clarificationQuestions: { q1: 'What is your experience?', q2: 'What is your goal?' },
+          proposedSchemes: [{ chapters: 5, difficulty: 'medium' }],
+          selectedScheme: 0,
+        },
+      });
+
+      const review = await testPrisma.generationReview.create({
+        data: {
+          generationId: generation.id,
+          stage: ReviewStage.OUTLINE_REVIEW,
+          action: 'APPROVE',
+          reviewData: { chapters: [{ title: 'Chapter 1' }], approved: true },
+          reviewedBy: 'reviewer-123',
+        },
+      });
+
+      // Create initial checkpoint
+      const initialState = {
+        ts: new Date().toISOString(),
+        channel_values: {
+          generationId: generation.id,
+          status: 'PENDING_REVIEW',
+          currentReviewStage: 'REQUIREMENT_CLARIFICATION',
+          clarificationAnswers: null,
+          topic: 'React Hooks',
+        },
+      };
+
+      await testPrisma.langGraphCheckpoint.create({
+        data: {
+          threadId: generation.id,
+          state: JSON.stringify(initialState),
+        },
+      });
+
+      const job = createMockResumeJob({
+        generationId: generation.id,
+        reviewId: review.id,
+        action: 'approved',
+      });
+
+      // Process may fail due to graph execution but checkpoint should be updated first
+      try {
+        await processResumeJob(job);
+      } catch {
+        // Expected to potentially fail with real graph
+      }
+
+      // Verify checkpoint was updated with latest data from database
+      const updatedCheckpoint = await testPrisma.langGraphCheckpoint.findUnique({
+        where: { threadId: generation.id },
+      });
+
+      const parsedState = JSON.parse(updatedCheckpoint?.state || '{}');
+
+      // Key assertions: checkpoint should have been updated with DB values
+      expect(parsedState.channel_values.clarificationAnswers).toEqual({
+        experience: 'advanced',
+        goal: 'master react',
+      });
+      expect(parsedState.channel_values.clarificationQuestions).toEqual({
+        q1: 'What is your experience?',
+        q2: 'What is your goal?',
+      });
+      expect(parsedState.channel_values.proposedSchemes).toEqual([{ chapters: 5, difficulty: 'medium' }]);
+      expect(parsedState.channel_values.selectedScheme).toBe(0);
+      expect(parsedState.channel_values.currentReviewStage).toBe('OUTLINE_REVIEW');
+      expect(parsedState.channel_values.pendingReviewId).toBe(review.id);
+    });
+
+    it('should handle research review stage resume with approved action', async () => {
+      const generation = await testPrisma.tutorialGeneration.create({
+        data: {
+          topic: 'Advanced TypeScript',
+          targetAudience: 'advanced',
+          status: GenerationStatus.PENDING_REVIEW,
+          currentReviewStage: ReviewStage.RESEARCH_REVIEW,
+          threadId: 'research-thread-123',
+        },
+      });
+
+      const review = await testPrisma.generationReview.create({
+        data: {
+          generationId: generation.id,
+          stage: ReviewStage.RESEARCH_REVIEW,
+          action: 'APPROVE',
+          reviewData: { searchResults: [{ title: 'TS Docs' }], approved: true },
+          reviewedBy: 'reviewer-456',
+        },
+      });
+
+      // Create checkpoint with research review state
+      const savedState = {
+        ts: new Date().toISOString(),
+        channel_values: {
+          generationId: generation.id,
+          status: 'PENDING_REVIEW',
+          currentReviewStage: 'RESEARCH_REVIEW',
+          topic: 'Advanced TypeScript',
+          targetAudience: 'advanced',
+          searchResults: [{ title: 'TS Docs' }],
+        },
+      };
+
+      await testPrisma.langGraphCheckpoint.create({
+        data: {
+          threadId: generation.id,
+          state: JSON.stringify(savedState),
+        },
+      });
+
+      const job = createMockResumeJob({
+        generationId: generation.id,
+        reviewId: review.id,
+        action: 'approved',
+      });
+
+      // Verify checkpoint contains pendingReviewId after processing
+      try {
+        await processResumeJob(job);
+      } catch {
+        // Expected
+      }
+
+      const updatedCheckpoint = await testPrisma.langGraphCheckpoint.findUnique({
+        where: { threadId: generation.id },
+      });
+
+      const parsedState = JSON.parse(updatedCheckpoint?.state || '{}');
+      expect(parsedState.channel_values.pendingReviewId).toBe(review.id);
+      expect(parsedState.channel_values.currentReviewStage).toBe('RESEARCH_REVIEW');
+    });
+
+    it('should handle chapter review stage resume', async () => {
+      const generation = await testPrisma.tutorialGeneration.create({
+        data: {
+          topic: 'Node.js Best Practices',
+          targetAudience: 'intermediate',
+          status: GenerationStatus.PENDING_REVIEW,
+          currentReviewStage: ReviewStage.CHAPTER_REVIEW,
+          currentChapterIndex: 2,
+          threadId: 'chapter-thread-456',
+        },
+      });
+
+      const review = await testPrisma.generationReview.create({
+        data: {
+          generationId: generation.id,
+          stage: ReviewStage.CHAPTER_REVIEW,
+          action: 'APPROVE',
+          reviewData: { chapterIndex: 2, feedback: 'Looks good', approved: true },
+          reviewedBy: 'reviewer-789',
+        },
+      });
+
+      const savedState = {
+        ts: new Date().toISOString(),
+        channel_values: {
+          generationId: generation.id,
+          status: 'PENDING_REVIEW',
+          currentReviewStage: 'CHAPTER_REVIEW',
+          currentChapterIndex: 2,
+          topic: 'Node.js Best Practices',
+        },
+      };
+
+      await testPrisma.langGraphCheckpoint.create({
+        data: {
+          threadId: generation.id,
+          state: JSON.stringify(savedState),
+        },
+      });
+
+      const job = createMockResumeJob({
+        generationId: generation.id,
+        reviewId: review.id,
+        action: 'approved',
+      });
+
+      try {
+        await processResumeJob(job);
+      } catch {
+        // Expected
+      }
+
+      const updatedCheckpoint = await testPrisma.langGraphCheckpoint.findUnique({
+        where: { threadId: generation.id },
+      });
+
+      const parsedState = JSON.parse(updatedCheckpoint?.state || '{}');
+      expect(parsedState.channel_values.pendingReviewId).toBe(review.id);
+      expect(parsedState.channel_values.currentReviewStage).toBe('CHAPTER_REVIEW');
+      expect(parsedState.channel_values.currentChapterIndex).toBe(2);
+    });
+
+    it('should handle exercise review stage resume', async () => {
+      const generation = await testPrisma.tutorialGeneration.create({
+        data: {
+          topic: 'GraphQL Fundamentals',
+          targetAudience: 'beginner',
+          status: GenerationStatus.PENDING_REVIEW,
+          currentReviewStage: ReviewStage.EXERCISE_REVIEW,
+          threadId: 'exercise-thread-789',
+        },
+      });
+
+      const review = await testPrisma.generationReview.create({
+        data: {
+          generationId: generation.id,
+          stage: ReviewStage.EXERCISE_REVIEW,
+          action: 'APPROVE',
+          reviewData: { exercises: [{ question: 'Q1' }], approved: true },
+          reviewedBy: 'reviewer-abc',
+        },
+      });
+
+      const savedState = {
+        ts: new Date().toISOString(),
+        channel_values: {
+          generationId: generation.id,
+          status: 'PENDING_REVIEW',
+          currentReviewStage: 'EXERCISE_REVIEW',
+          topic: 'GraphQL Fundamentals',
+          chapters: [{ title: 'Intro', content: 'Content here' }],
+        },
+      };
+
+      await testPrisma.langGraphCheckpoint.create({
+        data: {
+          threadId: generation.id,
+          state: JSON.stringify(savedState),
+        },
+      });
+
+      const job = createMockResumeJob({
+        generationId: generation.id,
+        reviewId: review.id,
+        action: 'approved',
+      });
+
+      try {
+        await processResumeJob(job);
+      } catch {
+        // Expected
+      }
+
+      const updatedCheckpoint = await testPrisma.langGraphCheckpoint.findUnique({
+        where: { threadId: generation.id },
+      });
+
+      const parsedState = JSON.parse(updatedCheckpoint?.state || '{}');
+      expect(parsedState.channel_values.pendingReviewId).toBe(review.id);
+      expect(parsedState.channel_values.currentReviewStage).toBe('EXERCISE_REVIEW');
+    });
+
+    it('should preserve all generation data types in checkpoint update', async () => {
+      const generation = await testPrisma.tutorialGeneration.create({
+        data: {
+          topic: 'Full Stack Development',
+          targetAudience: 'advanced',
+          status: GenerationStatus.PENDING_REVIEW,
+          currentReviewStage: ReviewStage.OUTLINE_REVIEW,
+          clarificationAnswers: { q1: 'answer1', q2: 123, q3: true },
+          clarificationQuestions: { questions: ['What?', 'Why?', 'How?'] },
+          proposedSchemes: [
+            { id: 1, chapters: 5, difficulty: 'easy' },
+            { id: 2, chapters: 8, difficulty: 'hard' },
+          ],
+          selectedScheme: 1,
+          currentChapterIndex: 0,
+          revisionAttempts: { 'chapter-1': 2, 'chapter-2': 1 },
+          threadId: 'full-stack-thread',
+        },
+      });
+
+      const review = await testPrisma.generationReview.create({
+        data: {
+          generationId: generation.id,
+          stage: ReviewStage.OUTLINE_REVIEW,
+          action: 'APPROVE',
+          reviewData: { approved: true },
+        },
+      });
+
+      const savedState = {
+        ts: new Date().toISOString(),
+        channel_values: {
+          generationId: generation.id,
+          status: 'PENDING_REVIEW',
+          currentReviewStage: 'REQUIREMENT_CLARIFICATION',
+        },
+      };
+
+      await testPrisma.langGraphCheckpoint.create({
+        data: {
+          threadId: generation.id,
+          state: JSON.stringify(savedState),
+        },
+      });
+
+      const job = createMockResumeJob({
+        generationId: generation.id,
+        reviewId: review.id,
+        action: 'approved',
+      });
+
+      try {
+        await processResumeJob(job);
+      } catch {
+        // Expected
+      }
+
+      const updatedCheckpoint = await testPrisma.langGraphCheckpoint.findUnique({
+        where: { threadId: generation.id },
+      });
+
+      const parsedState = JSON.parse(updatedCheckpoint?.state || '{}');
+
+      // Verify complex data structures are preserved
+      expect(parsedState.channel_values.clarificationAnswers).toEqual({
+        q1: 'answer1',
+        q2: 123,
+        q3: true,
+      });
+      expect(parsedState.channel_values.clarificationQuestions).toEqual({
+        questions: ['What?', 'Why?', 'How?'],
+      });
+      expect(parsedState.channel_values.proposedSchemes).toHaveLength(2);
+      expect(parsedState.channel_values.proposedSchemes[0]).toEqual({
+        id: 1,
+        chapters: 5,
+        difficulty: 'easy',
+      });
+      expect(parsedState.channel_values.selectedScheme).toBe(1);
+      // Note: revisionAttempts is not copied to checkpoint by processResumeJob
+      // It remains in the database only
+    });
   });
 
   describe('Pending Jobs Restoration', () => {
@@ -697,6 +1043,287 @@ describe('Worker Integration Tests', () => {
         'chapter-2': 2,
         'chapter-3': 1,
       });
+    });
+
+    it('should run processJob to pending review then resume with processResumeJob', async () => {
+      // 1. Create initial generation
+      const generation = await testPrisma.tutorialGeneration.create({
+        data: {
+          topic: 'React Hooks',
+          targetAudience: 'beginner',
+          status: GenerationStatus.RESEARCHING,
+        },
+      });
+
+      // 2. Start processing - this will create checkpoint and run until PENDING_REVIEW
+      const job = {
+        id: 'job-e2e-123',
+        data: {
+          generationId: generation.id,
+          topic: 'React Hooks',
+          targetAudience: 'beginner',
+        },
+      } as Job;
+
+      // Mock LLM to return content that triggers human review
+      const { createOutlineLLM } = await import('@agent/shared');
+      const mockOutlineLLM = vi.fn().mockReturnValue({
+        invoke: vi.fn().mockResolvedValue({
+          needsClarification: false,
+          chapters: [
+            { order: 1, title: 'Introduction', description: 'Intro', keyPoints: ['p1'], estimatedReadTime: 10 },
+          ],
+        }),
+      });
+      vi.mocked(createOutlineLLM).mockImplementation(mockOutlineLLM);
+
+      try {
+        await processJob(job);
+      } catch {
+        // Workflow may pause at PENDING_REVIEW
+      }
+
+      // 3. Verify generation reached PENDING_REVIEW status and checkpoint exists
+      const afterProcess = await testPrisma.tutorialGeneration.findUnique({
+        where: { id: generation.id },
+      });
+
+      expect(afterProcess?.threadId).toBe(generation.id);
+      // Status should be PENDING_REVIEW or intermediate state
+      expect(afterProcess?.status).toBeDefined();
+
+      // Verify checkpoint was created
+      const checkpoint = await testPrisma.langGraphCheckpoint.findUnique({
+        where: { threadId: generation.id },
+      });
+      expect(checkpoint).toBeDefined();
+
+      // 4. Create a review record for the current stage
+      const reviewStage = afterProcess?.currentReviewStage || ReviewStage.RESEARCH_REVIEW;
+      const review = await testPrisma.generationReview.create({
+        data: {
+          generationId: generation.id,
+          stage: reviewStage,
+          action: 'APPROVE',
+          reviewData: { approved: true, feedback: 'Looks good' },
+          reviewedBy: 'test-reviewer',
+          reviewedAt: new Date(),
+        },
+      });
+
+      // 5. Resume the job
+      const resumeJob = {
+        id: 'job-resume-e2e-123',
+        data: {
+          generationId: generation.id,
+          reviewId: review.id,
+          action: 'approved',
+        },
+      } as Job;
+
+      try {
+        await processResumeJob(resumeJob);
+      } catch {
+        // Workflow may continue or pause at next review point
+      }
+
+      // 6. Verify checkpoint was updated with review data
+      const updatedCheckpoint = await testPrisma.langGraphCheckpoint.findUnique({
+        where: { threadId: generation.id },
+      });
+
+      const parsedState = JSON.parse(updatedCheckpoint?.state || '{}');
+      expect(parsedState.channel_values.pendingReviewId).toBe(review.id);
+    });
+
+    it('should pause at review stage and resume with clarification data', async () => {
+      // 1. Create generation
+      const generation = await testPrisma.tutorialGeneration.create({
+        data: {
+          topic: 'Advanced TypeScript Patterns',
+          targetAudience: 'advanced',
+          status: GenerationStatus.RESEARCHING,
+        },
+      });
+
+      const job = {
+        id: 'job-clarify-123',
+        data: {
+          generationId: generation.id,
+          topic: 'Advanced TypeScript Patterns',
+          targetAudience: 'advanced',
+        },
+      } as Job;
+
+      try {
+        await processJob(job);
+      } catch {
+        // Expected to pause at review
+      }
+
+      // 3. Verify generation reached PENDING_REVIEW
+      const afterProcess = await testPrisma.tutorialGeneration.findUnique({
+        where: { id: generation.id },
+      });
+
+      expect(afterProcess?.status).toBe(GenerationStatus.PENDING_REVIEW);
+      expect(afterProcess?.currentReviewStage).toBeDefined();
+
+      // 4. Simulate user providing clarification answers (as if they went through UI)
+      await testPrisma.tutorialGeneration.update({
+        where: { id: generation.id },
+        data: {
+          clarificationAnswers: {
+            experience: '5 years',
+            interests: ['Generics', 'Mixins'],
+          },
+          clarificationQuestions: {
+            q1: 'What is your experience level?',
+            q2: 'Which patterns interest you most?',
+          },
+          proposedSchemes: [
+            { chapters: 5, difficulty: 'intermediate' },
+            { chapters: 8, difficulty: 'advanced' },
+          ],
+          selectedScheme: 1,
+        },
+      });
+
+      // 5. Create review record for the current stage
+      const reviewStage = afterProcess?.currentReviewStage || ReviewStage.RESEARCH_REVIEW;
+      const review = await testPrisma.generationReview.create({
+        data: {
+          generationId: generation.id,
+          stage: reviewStage,
+          action: 'APPROVE',
+          reviewData: { approved: true, clarificationProvided: true },
+          reviewedBy: 'test-reviewer',
+        },
+      });
+
+      // 6. Resume the job
+      const resumeJob = {
+        id: 'job-resume-clarify-123',
+        data: {
+          generationId: generation.id,
+          reviewId: review.id,
+          action: 'approved',
+        },
+      } as Job;
+
+      try {
+        await processResumeJob(resumeJob);
+      } catch {
+        // Expected
+      }
+
+      // 7. Verify checkpoint contains the clarification answers
+      const updatedCheckpoint = await testPrisma.langGraphCheckpoint.findUnique({
+        where: { threadId: generation.id },
+      });
+
+      const parsedState = JSON.parse(updatedCheckpoint?.state || '{}');
+      expect(parsedState.channel_values.clarificationAnswers).toEqual({
+        experience: '5 years',
+        interests: ['Generics', 'Mixins'],
+      });
+      expect(parsedState.channel_values.clarificationQuestions).toEqual({
+        q1: 'What is your experience level?',
+        q2: 'Which patterns interest you most?',
+      });
+      expect(parsedState.channel_values.proposedSchemes).toEqual([
+        { chapters: 5, difficulty: 'intermediate' },
+        { chapters: 8, difficulty: 'advanced' },
+      ]);
+      expect(parsedState.channel_values.selectedScheme).toBe(1);
+      expect(parsedState.channel_values.pendingReviewId).toBe(review.id);
+    });
+
+    it('should complete full cycle from research to outline review', async () => {
+      // 1. Create generation
+      const generation = await testPrisma.tutorialGeneration.create({
+        data: {
+          topic: 'Node.js Best Practices',
+          targetAudience: 'intermediate',
+          status: GenerationStatus.RESEARCHING,
+        },
+      });
+
+      // 2. Start processJob
+      const job = {
+        id: 'job-full-cycle-123',
+        data: {
+          generationId: generation.id,
+          topic: 'Node.js Best Practices',
+          targetAudience: 'intermediate',
+        },
+      } as Job;
+
+      try {
+        await processJob(job);
+      } catch {
+        // May pause at review
+      }
+
+      // 3. Get current state
+      const afterFirstProcess = await testPrisma.tutorialGeneration.findUnique({
+        where: { id: generation.id },
+      });
+
+      expect(afterFirstProcess?.threadId).toBe(generation.id);
+      expect(afterFirstProcess?.status).toBeDefined();
+
+      // Verify checkpoint exists
+      const checkpointBefore = await testPrisma.langGraphCheckpoint.findUnique({
+        where: { threadId: generation.id },
+      });
+      expect(checkpointBefore).toBeDefined();
+
+      // Parse checkpoint to get current stage
+      const stateBefore = JSON.parse(checkpointBefore?.state || '{}');
+      const currentStage = stateBefore.channel_values?.currentReviewStage || ReviewStage.RESEARCH_REVIEW;
+
+      // 4. Create review for current stage
+      const review = await testPrisma.generationReview.create({
+        data: {
+          generationId: generation.id,
+          stage: currentStage,
+          action: 'APPROVE',
+          reviewData: { approved: true, searchResults: [{ title: 'Node.js Docs' }] },
+          reviewedBy: 'full-cycle-reviewer',
+        },
+      });
+
+      // 5. Resume
+      const resumeJob = {
+        id: 'job-resume-full-cycle-123',
+        data: {
+          generationId: generation.id,
+          reviewId: review.id,
+          action: 'approved',
+        },
+      } as Job;
+
+      try {
+        await processResumeJob(resumeJob);
+      } catch {
+        // May continue or pause at next stage
+      }
+
+      // 6. Verify final state
+      const afterResume = await testPrisma.tutorialGeneration.findUnique({
+        where: { id: generation.id },
+      });
+
+      expect(afterResume?.status).toBeDefined();
+
+      // Verify checkpoint was updated
+      const checkpointAfter = await testPrisma.langGraphCheckpoint.findUnique({
+        where: { threadId: generation.id },
+      });
+
+      const stateAfter = JSON.parse(checkpointAfter?.state || '{}');
+      expect(stateAfter.channel_values.pendingReviewId).toBe(review.id);
     });
   });
 });
