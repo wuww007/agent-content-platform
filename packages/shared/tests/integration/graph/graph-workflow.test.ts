@@ -83,7 +83,7 @@ vi.mock('../../../src/core/llm-tools.js', () => ({
 
 vi.mock('../../../src/config/official-sources.js', () => ({
   scoreSearchResults: vi.fn().mockImplementation((results) =>
-    results.map((r: any) => ({
+    results.map((r: Record<string, unknown>) => ({
       ...r,
       sourceType: 'OFFICIAL',
       domainScore: 90,
@@ -210,7 +210,7 @@ describe('Tutorial Graph Workflow Integration', () => {
       });
 
       expect(generation.searchResults).toHaveLength(2);
-      expect(generation.searchResults.filter((r: any) => r.isOfficial)).toHaveLength(1);
+      expect(generation.searchResults.filter((r: Record<string, unknown>) => r.isOfficial)).toHaveLength(1);
     });
 
     it('should create course and chapters during planning phase', async () => {
@@ -377,7 +377,7 @@ describe('Tutorial Graph Workflow Integration', () => {
         where: { id: generation.id },
         data: {
           revisionAttempts: {
-            ...generation.revisionAttempts,
+            ...((generation.revisionAttempts as Record<string, number> | null) || {}),
             'chapter-1': 3,
           },
         },

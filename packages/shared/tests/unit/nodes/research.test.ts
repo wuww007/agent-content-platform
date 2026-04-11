@@ -158,7 +158,7 @@ describe('researchNode', () => {
       expect(webSearch).toHaveBeenCalled();
       const calls = vi.mocked(webSearch).mock.calls;
       const queries = calls[0][0];
-      expect(queries.some((q: any) => q.query.includes('React'))).toBe(true);
+      expect(queries.some((q: { query: string; category?: string }) => q.query.includes('React'))).toBe(true);
     });
   });
 
@@ -230,7 +230,7 @@ describe('researchNode', () => {
       const calls = vi.mocked(webSearch).mock.calls;
       expect(calls.length).toBeGreaterThan(0);
       const queries = calls[0][0];
-      expect(queries.some((q: any) => q.category === 'official')).toBe(true);
+      expect(queries.some((q: { query: string; category?: string }) => q.category === 'official')).toBe(true);
     });
 
     it('提到示例时应添加示例相关查询', async () => {
@@ -258,7 +258,7 @@ describe('researchNode', () => {
       const calls = vi.mocked(webSearch).mock.calls;
       expect(calls.length).toBeGreaterThan(0);
       const queries = calls[0][0];
-      expect(queries.some((q: any) => q.query.includes('examples'))).toBe(true);
+      expect(queries.some((q: { query: string; category?: string }) => q.query.includes('examples'))).toBe(true);
     });
 
     it('提到深度内容时应添加深度相关查询', async () => {
@@ -286,7 +286,7 @@ describe('researchNode', () => {
       const calls = vi.mocked(webSearch).mock.calls;
       expect(calls.length).toBeGreaterThan(0);
       const queries = calls[0][0];
-      expect(queries.some((q: any) => q.query.includes('advanced') || q.query.includes('comprehensive'))).toBe(true);
+      expect(queries.some((q: { query: string; category?: string }) => q.query.includes('advanced') || q.query.includes('comprehensive'))).toBe(true);
     });
   });
 });
