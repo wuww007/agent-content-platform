@@ -22,3 +22,24 @@ export class NotFoundError extends AppError {
     this.name = 'NotFoundError';
   }
 }
+
+export class DatabaseError extends AppError {
+  constructor(message: string) {
+    super(message, 'DATABASE_ERROR', 500);
+    this.name = 'DatabaseError';
+  }
+}
+
+export class AIServiceError extends AppError {
+  constructor(message: string) {
+    super(message, 'AI_SERVICE_ERROR', 503);
+    this.name = 'AIServiceError';
+  }
+}
+
+export class SearchError extends AppError {
+  constructor(message: string) {
+    super(message, 'SEARCH_ERROR', 503);
+    this.name = 'SearchError';
+  }
+}
