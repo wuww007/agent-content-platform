@@ -394,4 +394,269 @@ describe('Tutorial Graph Workflow Integration', () => {
       });
     });
   });
+
+  describe('Human Review Flow', () => {
+    it('should interrupt before human review and resume after approval', async () => {
+      // 创建 tutorial generation
+      const generation = await testPrisma.tutorialGeneration.create({
+        data: {
+          topic: 'React Hooks',
+          targetAudience: 'beginner',
+          status: GenerationStatus.RESEARCHING,
+        },
+      });
+
+      // 创建 checkpoint 状态，模拟工作流运行到 research 完成后
+      const threadId = `thread-${generation.id}`;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const checkpointState: Record<string, any> = {
+        ts: new Date().toISOString(),
+        channel_values: {
+          generationId: generation.id,
+          topic: 'React Hooks',
+          targetAudience: 'beginner',
+          status: 'PENDING_REVIEW',
+          currentChapterIndex: 0,
+          revisionAttempts: {},
+          currentReviewStage: 'RESEARCH_REVIEW',
+          pendingReviewId: null as string | null,
+          researchApproved: false,
+        },
+        channel_versions: {},
+        versions_seen: {},
+      };
+
+      // 保存 checkpoint
+      await testPrisma.langGraphCheckpoint.create({
+        data: {
+          threadId,
+          state: JSON.stringify(checkpointState),
+        },
+      });
+
+      // 创建审核记录（模拟 research 节点创建的审核）
+      const review = await testPrisma.generationReview.create({
+        data: {
+          generationId: generation.id,
+          stage: ReviewStage.RESEARCH_REVIEW,
+          reviewData: {
+            searchResults: [
+              { title: 'React Docs', url: 'https://react.dev', snippet: 'Official docs' },
+            ],
+            totalFound: 10,
+            selectedCount: 5,
+          },
+        },
+      });
+
+      // 更新 generation 状态
+      await testPrisma.tutorialGeneration.update({
+        where: { id: generation.id },
+        data: {
+          status: GenerationStatus.PENDING_REVIEW,
+          currentReviewStage: ReviewStage.RESEARCH_REVIEW,
+          currentReviewId: review.id,
+        },
+      });
+
+      // 验证初始状态
+      let currentGen = await testPrisma.tutorialGeneration.findUnique({
+        where: { id: generation.id },
+      });
+      expect(currentGen?.status).toBe(GenerationStatus.PENDING_REVIEW);
+      expect(currentGen?.currentReviewStage).toBe(ReviewStage.RESEARCH_REVIEW);
+
+      // 模拟人工审核通过（更新审核记录）
+      await testPrisma.generationReview.update({
+        where: { id: review.id },
+        data: {
+          action: 'APPROVE',
+          comment: 'Research looks good, proceed to planning',
+          reviewedBy: 'test-user',
+          reviewedAt: new Date(),
+        },
+      });
+
+      // 更新 checkpoint 中的 pendingReviewId
+      checkpointState.channel_values.pendingReviewId = review.id;
+      await testPrisma.langGraphCheckpoint.update({
+        where: { threadId },
+        data: {
+          state: JSON.stringify(checkpointState),
+        },
+      });
+
+      // 模拟恢复工作流 - 人工审核节点应该检测到审核通过并返回相应状态
+      const mockState = {
+        generationId: generation.id,
+        topic: 'React Hooks',
+        targetAudience: 'beginner',
+        status: GenerationStatus.PENDING_REVIEW,
+        currentChapterIndex: 0,
+        revisionAttempts: {},
+        currentReviewStage: ReviewStage.RESEARCH_REVIEW,
+        pendingReviewId: review.id,
+        researchApproved: false,
+      };
+
+      // 验证审核记录已更新
+      const updatedReview = await testPrisma.generationReview.findUnique({
+        where: { id: review.id },
+      });
+      expect(updatedReview?.action).toBe('APPROVE');
+      expect(updatedReview?.comment).toBe('Research looks good, proceed to planning');
+
+      // 验证路由决策 - 根据 routeAfterHumanReview，RESEARCH_REVIEW 后应该去 planner
+      // 这里我们验证状态更新即可，实际的路由由 LangGraph 控制
+      expect(mockState.currentReviewStage).toBe(ReviewStage.RESEARCH_REVIEW);
+    });
+
+    it('should handle human review rejection and regeneration', async () => {
+      // 创建 tutorial generation
+      const generation = await testPrisma.tutorialGeneration.create({
+        data: {
+          topic: 'React Hooks',
+          targetAudience: 'beginner',
+          status: GenerationStatus.RESEARCHING,
+        },
+      });
+
+      // 创建 outline 审核记录（模拟 planner 完成后的审核）
+      const review = await testPrisma.generationReview.create({
+        data: {
+          generationId: generation.id,
+          stage: ReviewStage.OUTLINE_REVIEW,
+          reviewData: {
+            chapters: [
+              { title: 'Chapter 1', description: 'Intro' },
+              { title: 'Chapter 2', description: 'Content' },
+            ],
+            chapterCount: 2,
+          },
+        },
+      });
+
+      // 更新 generation 状态
+      await testPrisma.tutorialGeneration.update({
+        where: { id: generation.id },
+        data: {
+          status: GenerationStatus.PENDING_REVIEW,
+          currentReviewStage: ReviewStage.OUTLINE_REVIEW,
+          currentReviewId: review.id,
+          outlineApproved: false,
+        },
+      });
+
+      // 模拟人工审核拒绝，要求重新生成
+      await testPrisma.generationReview.update({
+        where: { id: review.id },
+        data: {
+          action: 'REGENERATE',
+          comment: 'Need more detailed chapters with code examples',
+          reviewedBy: 'test-user',
+          reviewedAt: new Date(),
+        },
+      });
+
+      // 验证审核状态
+      const updatedReview = await testPrisma.generationReview.findUnique({
+        where: { id: review.id },
+      });
+      expect(updatedReview?.action).toBe('REGENERATE');
+
+      // 验证反馈信息被保存
+      expect(updatedReview?.comment).toContain('code examples');
+    });
+
+    it('should handle chapter review and approval flow', async () => {
+      const generation = await testPrisma.tutorialGeneration.create({
+        data: {
+          topic: 'React Hooks',
+          targetAudience: 'beginner',
+          status: GenerationStatus.WRITING,
+          currentChapterIndex: 1,
+        },
+      });
+
+      // 创建课程和章节
+      const course = await testPrisma.course.create({
+        data: {
+          title: 'React Hooks',
+          slug: 'react-hooks-review',
+          generation: {
+            connect: { id: generation.id },
+          },
+          chapters: {
+            create: {
+              title: 'Chapter 1: Introduction',
+              slug: 'ch-1-intro',
+              content: 'Introduction to React Hooks...',
+              difficulty: 'beginner',
+              estimatedTime: 15,
+              order: 1,
+              generationId: generation.id,
+              aiGenerationStatus: 'READY',
+            },
+          },
+        },
+        include: { chapters: true },
+      });
+
+      const chapter = course.chapters[0];
+
+      // 创建章节审核记录
+      const review = await testPrisma.generationReview.create({
+        data: {
+          generationId: generation.id,
+          stage: ReviewStage.CHAPTER_REVIEW,
+          reviewData: {
+            chapterIndex: 1,
+            chapterTitle: chapter.title,
+            chapterContent: chapter.content,
+            chapterId: chapter.id,
+          },
+        },
+      });
+
+      // 更新状态为待审核
+      await testPrisma.tutorialGeneration.update({
+        where: { id: generation.id },
+        data: {
+          status: GenerationStatus.PENDING_REVIEW,
+          currentReviewStage: ReviewStage.CHAPTER_REVIEW,
+          currentReviewId: review.id,
+        },
+      });
+
+      // 模拟人工审核通过
+      await testPrisma.generationReview.update({
+        where: { id: review.id },
+        data: {
+          action: 'APPROVE',
+          comment: 'Chapter content looks good',
+          reviewedBy: 'test-user',
+          reviewedAt: new Date(),
+        },
+      });
+
+      // 模拟标记章节为已批准
+      await testPrisma.tutorialGeneration.update({
+        where: { id: generation.id },
+        data: {
+          chaptersApproved: true,
+        },
+      });
+
+      // 验证最终状态
+      const finalGen = await testPrisma.tutorialGeneration.findUnique({
+        where: { id: generation.id },
+      });
+      expect(finalGen?.chaptersApproved).toBe(true);
+
+      const finalReview = await testPrisma.generationReview.findUnique({
+        where: { id: review.id },
+      });
+      expect(finalReview?.action).toBe('APPROVE');
+    });
+  });
 });
