@@ -29,7 +29,7 @@ const generationQueue = new Queue("tutorial-generation", {
 });
 
 // 初始化各节点的 Prisma client
-function initializeNodePrismaClients() {
+export function initializeNodePrismaClients() {
   setResearchPrisma(prisma);
   setPlannerPrisma(prisma);
   setPlannerReviewerPrisma(prisma);
@@ -40,7 +40,7 @@ function initializeNodePrismaClients() {
   logger.info("Prisma clients initialized for all nodes");
 }
 
-async function restoreFromCheckpoint(generationId: string) {
+export async function restoreFromCheckpoint(generationId: string) {
   try {
     const checkpoint = await prisma.langGraphCheckpoint.findUnique({
       where: { threadId: generationId },
@@ -63,7 +63,7 @@ async function restoreFromCheckpoint(generationId: string) {
   return null;
 }
 
-async function processJob(job: Job<GenerationJobData>) {
+export async function processJob(job: Job<GenerationJobData>) {
   const { generationId, topic, targetAudience, skillDescription } = job.data;
   logger.info(
     { generationId, topic, jobId: job.id },
@@ -174,7 +174,7 @@ async function processJob(job: Job<GenerationJobData>) {
 }
 
 // 根据恢复的状态确定当前应该是什么 status
-function determineStatusFromState(
+export function determineStatusFromState(
   state: Record<string, unknown>,
 ): GenerationStatus {
   if (state.finalStatus) {
@@ -190,7 +190,7 @@ function determineStatusFromState(
 const processingJobs = new Set<string>();
 
 // 处理审核后继续执行的任务
-async function processResumeJob(job: Job<{ generationId: string; reviewId: string; action: string }>) {
+export async function processResumeJob(job: Job<{ generationId: string; reviewId: string; action: string }>) {
   const { generationId, reviewId, action } = job.data;
   logger.info(
     { generationId, reviewId, action, jobId: job.id },
@@ -492,7 +492,7 @@ async function startWorker() {
 }
 
 // 从数据库恢复未完成的任务
-async function restorePendingJobs() {
+export async function restorePendingJobs() {
   try {
     // 查找所有进行中的任务（非终态）
     const pendingStatuses: GenerationStatus[] = [
