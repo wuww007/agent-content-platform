@@ -11,22 +11,24 @@ import { expect } from "vitest";
 export interface TestGenerationOptions {
   topic?: string;
   targetAudience?: string;
-  skillDescription?: string;
+  skillDescription?: string | null;
   status?: GenerationStatus;
-  currentReviewStage?: ReviewStage;
-  clarificationAnswers?: Record<string, string>;
-  clarificationQuestions?: Array<{ id: string; text: string; type: string }>;
-  proposedSchemes?: Array<Record<string, unknown>>;
-  selectedScheme?: number;
+  currentReviewStage?: ReviewStage | null;
+  clarificationAnswers?: Record<string, string> | null;
+  clarificationQuestions?: Array<{ id: string; text: string; type: string }> | null;
+  proposedSchemes?: unknown[] | null;
+  selectedScheme?: unknown | null;
   currentChapterIndex?: number;
-  revisionAttempts?: Record<string, number>;
-  threadId?: string;
+  revisionAttempts?: Record<string, number> | null;
+  threadId?: string | null;
+  researchApproved?: boolean;
+  outlineApproved?: boolean;
 }
 
 export interface TestReviewOptions {
   stage: ReviewStage;
   action?: ReviewAction;
-  reviewData?: Record<string, unknown>;
+  reviewData?: unknown;
   reviewedBy?: string;
   comment?: string;
 }
@@ -48,7 +50,7 @@ export async function createTestGeneration(
     data: {
       ...defaults,
       ...options,
-    },
+    } as any,
   });
 }
 
@@ -65,7 +67,7 @@ export async function createTestReview(
       generationId,
       stage: options.stage,
       action: options.action,
-      reviewData: options.reviewData || {},
+      reviewData: (options.reviewData || {}) as any,
       reviewedBy: options.reviewedBy,
       comment: options.comment,
     },

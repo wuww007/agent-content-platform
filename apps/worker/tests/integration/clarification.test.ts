@@ -7,7 +7,6 @@ import {
   afterAll,
   vi,
 } from "vitest";
-import { Job } from "bullmq";
 import { GenerationStatus, ReviewStage } from "@prisma/client";
 import {
   getTestPrisma,
@@ -34,14 +33,22 @@ vi.mock("@agent/shared", async () => {
   const actual = await vi.importActual("@agent/shared");
   return {
     ...actual,
-    webSearch: vi.fn().mockResolvedValue([
-      { title: "Test", url: "https://test.com", snippet: "Test" },
-    ]),
+    webSearch: vi
+      .fn()
+      .mockResolvedValue([
+        { title: "Test", url: "https://test.com", snippet: "Test" },
+      ]),
     getSearchResultsForPlanner: vi.fn().mockResolvedValue([]),
     createOutlineLLM: vi.fn().mockReturnValue({
       invoke: vi.fn().mockResolvedValue({
         chapters: [
-          { order: 1, title: "Ch1", description: "Desc", keyPoints: ["P1"], estimatedReadTime: 10 },
+          {
+            order: 1,
+            title: "Ch1",
+            description: "Desc",
+            keyPoints: ["P1"],
+            estimatedReadTime: 10,
+          },
         ],
       }),
     }),
@@ -61,9 +68,12 @@ describe("Clarification Tests", () => {
     initializeNodePrismaClients(testPrisma);
     // 重新设置 mock（因为 initializeNodePrismaClients 会重置 factory）
     const { setModelFactory } = await import("@agent/shared");
-    setModelFactory(() => ({
-      invoke: mockInvoke,
-    }));
+    setModelFactory(
+      () =>
+        ({
+          invoke: mockInvoke,
+        }) as any,
+    );
   }, 30000);
 
   afterAll(async () => {
@@ -106,11 +116,11 @@ describe("Clarification Tests", () => {
       const updated = await expectGenerationStatus(
         testPrisma,
         generation.id,
-        GenerationStatus.PENDING_REVIEW
+        GenerationStatus.PENDING_REVIEW,
       );
 
       // clarificationQuestions 应该为空
-      expect(updated.clarificationQuestions).toBeNull();
+      expect(updated?.clarificationQuestions).toBeNull();
     });
   });
 
@@ -138,7 +148,9 @@ describe("Clarification Tests", () => {
       });
 
       expect(updated?.status).toBe(GenerationStatus.PENDING_REVIEW);
-      expect(updated?.currentReviewStage).toBe(ReviewStage.REQUIREMENT_CLARIFICATION);
+      expect(updated?.currentReviewStage).toBe(
+        ReviewStage.REQUIREMENT_CLARIFICATION,
+      );
       expect(updated?.clarificationQuestions).toBeDefined();
       expect(Array.isArray(updated?.clarificationQuestions)).toBe(true);
 
@@ -150,7 +162,9 @@ describe("Clarification Tests", () => {
 
       const state = JSON.parse(checkpoint?.state || "{}");
       expect(state.channel_values.pendingReviewId).toBeDefined();
-      expect(state.channel_values.currentReviewStage).toBe(ReviewStage.REQUIREMENT_CLARIFICATION);
+      expect(state.channel_values.currentReviewStage).toBe(
+        ReviewStage.REQUIREMENT_CLARIFICATION,
+      );
     });
   });
 });
