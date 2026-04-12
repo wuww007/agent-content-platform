@@ -1,0 +1,150 @@
+import {
+  describe,
+  it,
+  expect,
+  beforeEach,
+  beforeAll,
+  afterAll,
+  vi,
+} from "vitest";
+import { Job } from "bullmq";
+import { GenerationStatus, ReviewStage } from "@prisma/client";
+import {
+  getTestPrisma,
+  cleanDatabase,
+  setupIntegrationTests,
+  teardownIntegrationTests,
+} from "./setup.js";
+import {
+  setPrismaClient,
+  initializeNodePrismaClients,
+  processJob,
+} from "../../src/worker.js";
+import {
+  createTestGeneration,
+  createMockJob,
+  expectGenerationStatus,
+} from "./helpers.js";
+
+const testPrisma = getTestPrisma();
+
+vi.mock("@agent/shared", async () => {
+  const actual = await vi.importActual("@agent/shared");
+  return {
+    ...actual,
+    createAnthropicClient: vi.fn().mockImplementation(() => ({
+      invoke: vi.fn().mockResolvedValue({
+        content: JSON.stringify([
+          {
+            id: "q1",
+            text: "What is your experience?",
+            type: "text",
+          },
+        ]),
+      }),
+    })),
+    webSearch: vi.fn().mockResolvedValue([
+      { title: "Test", url: "https://test.com", snippet: "Test" },
+    ]),
+    getSearchResultsForPlanner: vi.fn().mockResolvedValue([]),
+    createOutlineLLM: vi.fn().mockReturnValue({
+      invoke: vi.fn().mockResolvedValue({
+        chapters: [
+          { order: 1, title: "Ch1", description: "Desc", keyPoints: ["P1"], estimatedReadTime: 10 },
+        ],
+      }),
+    }),
+    createChapterLLM: vi.fn().mockReturnValue({
+      invoke: vi.fn().mockResolvedValue({
+        content: "# Ch1\n\nContent",
+        codeBlocks: [],
+      }),
+    }),
+  };
+});
+
+describe("Clarification Tests", () => {
+  beforeAll(async () => {
+    await setupIntegrationTests();
+    setPrismaClient(testPrisma);
+    initializeNodePrismaClients(testPrisma);
+  }, 30000);
+
+  afterAll(async () => {
+    await teardownIntegrationTests();
+  }, 10000);
+
+  beforeEach(async () => {
+    await cleanDatabase();
+    vi.clearAllMocks();
+  });
+
+  describe("Skip Clarification", () => {
+    it("should skip clarification when no skillDescription provided", async () => {
+      // 创建不带 skillDescription 的 generation
+      const generation = await createTestGeneration(testPrisma, {
+        topic: "React Basics",
+        targetAudience: "beginner",
+        status: GenerationStatus.RESEARCHING,
+      });
+
+      const job = createMockJob({
+        generationId: generation.id,
+        topic: "React Basics",
+        targetAudience: "beginner",
+      });
+
+      await processJob(job);
+
+      // 验证没有经过 clarification 阶段，直接到达 PENDING_REVIEW
+      const updated = await expectGenerationStatus(
+        testPrisma,
+        generation.id,
+        GenerationStatus.PENDING_REVIEW
+      );
+
+      // clarificationQuestions 应该为空
+      expect(updated.clarificationQuestions).toBeNull();
+    });
+  });
+
+  describe("Generate Clarification Questions", () => {
+    it("should generate clarification questions and pause for human review", async () => {
+      const generation = await createTestGeneration(testPrisma, {
+        topic: "Advanced TypeScript",
+        targetAudience: "advanced",
+        skillDescription: "Advanced TypeScript patterns including generics",
+        status: GenerationStatus.RESEARCHING,
+      });
+
+      const job = createMockJob({
+        generationId: generation.id,
+        topic: "Advanced TypeScript",
+        targetAudience: "advanced",
+        skillDescription: "Advanced TypeScript patterns including generics",
+      });
+
+      await processJob(job);
+
+      // 验证进入 PENDING_REVIEW 状态
+      const updated = await testPrisma.tutorialGeneration.findUnique({
+        where: { id: generation.id },
+      });
+
+      expect(updated?.status).toBe(GenerationStatus.PENDING_REVIEW);
+      expect(updated?.currentReviewStage).toBe(ReviewStage.REQUIREMENT_CLARIFICATION);
+      expect(updated?.clarificationQuestions).toBeDefined();
+      expect(Array.isArray(updated?.clarificationQuestions)).toBe(true);
+
+      // 验证 checkpoint 中有 pendingReviewId
+      const checkpoint = await testPrisma.langGraphCheckpoint.findUnique({
+        where: { threadId: generation.id },
+      });
+      expect(checkpoint).toBeDefined();
+
+      const state = JSON.parse(checkpoint?.state || "{}");
+      expect(state.channel_values.pendingReviewId).toBeDefined();
+      expect(state.channel_values.currentReviewStage).toBe(ReviewStage.REQUIREMENT_CLARIFICATION);
+    });
+  });
+});
