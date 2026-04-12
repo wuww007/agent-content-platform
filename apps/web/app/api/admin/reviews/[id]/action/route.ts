@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@agent/shared/db";
-import { ReviewAction, ReviewStage, GenerationStatus } from "@prisma/client";
+import { ReviewAction } from "@prisma/client";
 import { Queue } from "bullmq";
 
 const redisConnection = {
@@ -106,7 +106,7 @@ export async function POST(
 /**
  * 强制恢复流程 - 用于已处理但流程中断的审核记录
  */
-async function handleForceResume(reviewId: string, reviewerId: string) {
+async function handleForceResume(reviewId: string, _reviewerId: string) {
   // 获取审核记录
   const review = await prisma.generationReview.findUnique({
     where: { id: reviewId },

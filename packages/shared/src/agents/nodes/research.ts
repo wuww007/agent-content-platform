@@ -9,8 +9,9 @@ import {
   selectDiverseResults,
   RESEARCH_CONFIG,
 } from '../../config/official-sources.js';
-
-const model = createAnthropicClient({ temperature: 0.2 });
+function getModel() {
+  return createAnthropicClient({ temperature: 0.2 });
+}
 
 // 声明 prisma 变量类型
 let prisma: PrismaClient | undefined;
@@ -77,7 +78,7 @@ export async function researchNode(
     } else {
       // 生成搜索查询
       const prompt = generateSearchQueriesPrompt(state.topic, state.targetAudience);
-      const response = await model.invoke(prompt);
+      const response = await getModel().invoke(prompt);
       const content = response.content as string;
 
       let queries: string[] = [];

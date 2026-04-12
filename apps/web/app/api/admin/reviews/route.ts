@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@agent/shared/db';
+import { ReviewStage } from '@prisma/client';
 
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const status = searchParams.get('status') || 'pending';
-    const stage = searchParams.get('stage');
+    const stage = searchParams.get('stage') as ReviewStage | null;
     const generationId = searchParams.get('generationId');
 
     const reviews = await prisma.generationReview.findMany({
@@ -14,7 +15,7 @@ export async function GET(request: NextRequest) {
         ...(status === 'pending' ? { action: null } : {}),
         ...(status === 'completed' ? { action: { not: null } } : {}),
         // 如果指定了阶段
-        ...(stage ? { stage: stage as any } : {}),
+        ...(stage ? { stage } : {}),
         // 如果指定了generationId
         ...(generationId ? { generationId } : {}),
       },

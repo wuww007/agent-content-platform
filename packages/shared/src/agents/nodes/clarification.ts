@@ -1,34 +1,20 @@
-import { createAnthropicClient } from '../../core/anthropic-client.js';
-import { TutorialGenState, ClarificationQuestion, TutorialScheme } from '../state.js';
-import { logger } from '../../core/logger.js';
-import { PrismaClient, ReviewStage, GenerationStatus } from '@prisma/client';
+import { createAnthropicClient } from "../../core/anthropic-client.js";
+import {
+  TutorialGenState,
+  ClarificationQuestion,
+  TutorialScheme,
+} from "../state.js";
+import { logger } from "../../core/logger.js";
+import { PrismaClient, ReviewStage, GenerationStatus } from "@prisma/client";
 import {
   generateClarificationQuestionsPrompt,
   generateSchemesPrompt,
-} from '../prompts/clarification.js';
+} from "../prompts/clarification.js";
 
-// Lazy initialization to allow mocking in tests
-let modelInstance: ReturnType<typeof createAnthropicClient> | undefined;
 let prisma: PrismaClient | undefined;
 
-async function getModel() {
-  if (!modelInstance) {
-    // Dynamic import to allow mocking in tests
-    // Use absolute import to respect vitest mocks
-    const { createAnthropicClient: createClient } = await import('@agent/shared');
-    modelInstance = createClient({ temperature: 0.3 });
-  }
-  return modelInstance;
-}
-
-// For testing: allow resetting the model instance
-export function resetClarificationModel() {
-  modelInstance = undefined;
-}
-
-// For testing: allow injecting a mock model
-export function setClarificationModel(mockModel: typeof modelInstance) {
-  modelInstance = mockModel;
+function getModel() {
+  return createAnthropicClient({ temperature: 0.3 });
 }
 
 export function setClarificationPrisma(client: PrismaClient) {
@@ -40,12 +26,17 @@ export function setClarificationPrisma(client: PrismaClient) {
  * 根据 skillDescription 生成澄清问题，或基于回答生成方案
  */
 export async function requirementClarificationNode(
-  state: TutorialGenState
+  state: TutorialGenState,
 ): Promise<Partial<TutorialGenState>> {
-  logger.info({ generationId: state.generationId }, 'Starting requirement clarification node');
+  logger.info(
+    { generationId: state.generationId },
+    "Starting requirement clarification node",
+  );
 
   if (!prisma) {
-    throw new Error('Prisma client not set. Call setClarificationPrisma() before running.');
+    throw new Error(
+      "Prisma client not set. Call setClarificationPrisma() before running.",
+    );
   }
 
   try {
@@ -65,32 +56,59 @@ export async function requirementClarificationNode(
 
     if (!generation?.skillDescription) {
       // 如果没有 skillDescription，跳过澄清阶段
-      logger.info({ generationId: state.generationId }, 'No skillDescription, skipping clarification');
+      logger.info(
+        { generationId: state.generationId },
+        "No skillDescription, skipping clarification",
+      );
       return {};
     }
 
     // 使用数据库中的数据，而不是 state（checkpoint 可能不完整）
-    const clarificationQuestions = generation.clarificationQuestions as unknown as ClarificationQuestion[] | undefined;
-    const clarificationAnswers = generation.clarificationAnswers as unknown as Record<string, string> | undefined;
-    const proposedSchemes = generation.proposedSchemes as unknown as TutorialScheme[] | undefined;
-    const selectedScheme = generation.selectedScheme as unknown as TutorialScheme | undefined;
+    const clarificationQuestions =
+      generation.clarificationQuestions as unknown as
+        | ClarificationQuestion[]
+        | undefined;
+    const clarificationAnswers = generation.clarificationAnswers as unknown as
+      | Record<string, string>
+      | undefined;
+    const proposedSchemes = generation.proposedSchemes as unknown as
+      | TutorialScheme[]
+      | undefined;
+    const selectedScheme = generation.selectedScheme as unknown as
+      | TutorialScheme
+      | undefined;
 
-    logger.info({
-      generationId: state.generationId,
-      hasQuestions: !!clarificationQuestions?.length,
-      hasAnswers: !!clarificationAnswers && Object.keys(clarificationAnswers).length > 0,
-      hasSchemes: !!proposedSchemes?.length,
-      hasSelected: !!selectedScheme,
-    }, 'Clarification state from database');
+    logger.info(
+      {
+        generationId: state.generationId,
+        hasQuestions: !!clarificationQuestions?.length,
+        hasAnswers:
+          !!clarificationAnswers &&
+          Object.keys(clarificationAnswers).length > 0,
+        hasSchemes: !!proposedSchemes?.length,
+        hasSelected: !!selectedScheme,
+      },
+      "Clarification state from database",
+    );
 
     // 步骤 1: 如果没有问题，生成问题
     if (!clarificationQuestions || clarificationQuestions.length === 0) {
-      return await generateQuestions(state, generation.skillDescription, generation.targetAudience);
+      return await generateQuestions(
+        state,
+        generation.skillDescription,
+        generation.targetAudience,
+      );
     }
 
     // 步骤 2: 如果有问题但无回答，等待用户回答（会在 humanReview 节点中断）
-    if (!clarificationAnswers || Object.keys(clarificationAnswers).length === 0) {
-      logger.info({ generationId: state.generationId }, 'Waiting for clarification answers');
+    if (
+      !clarificationAnswers ||
+      Object.keys(clarificationAnswers).length === 0
+    ) {
+      logger.info(
+        { generationId: state.generationId },
+        "Waiting for clarification answers",
+      );
       return {
         clarificationQuestions,
       };
@@ -102,13 +120,16 @@ export async function requirementClarificationNode(
         state,
         generation.skillDescription,
         generation.targetAudience,
-        clarificationAnswers
+        clarificationAnswers,
       );
     }
 
     // 步骤 4: 如果有方案但无选择，等待用户选择（会在 humanReview 节点中断）
     if (!selectedScheme) {
-      logger.info({ generationId: state.generationId }, 'Waiting for scheme selection');
+      logger.info(
+        { generationId: state.generationId },
+        "Waiting for scheme selection",
+      );
       return {
         proposedSchemes,
       };
@@ -117,13 +138,16 @@ export async function requirementClarificationNode(
     // 步骤 5: 已有选择，直接进入 research
     logger.info(
       { generationId: state.generationId, schemeId: selectedScheme.id },
-      'Scheme selected, proceeding to research'
+      "Scheme selected, proceeding to research",
     );
     return {
       selectedScheme,
     };
   } catch (error) {
-    logger.error({ err: error, generationId: state.generationId }, 'Requirement clarification failed');
+    logger.error(
+      { err: error, generationId: state.generationId },
+      "Requirement clarification failed",
+    );
     throw error;
   }
 }
@@ -134,12 +158,18 @@ export async function requirementClarificationNode(
 async function generateQuestions(
   state: TutorialGenState,
   skillDescription: string,
-  targetAudience: string
+  targetAudience: string,
 ): Promise<Partial<TutorialGenState>> {
-  logger.info({ generationId: state.generationId }, 'Generating clarification questions');
+  logger.info(
+    { generationId: state.generationId },
+    "Generating clarification questions",
+  );
 
-  const prompt = generateClarificationQuestionsPrompt(skillDescription, targetAudience);
-  const response = await (await getModel()).invoke(prompt);
+  const prompt = generateClarificationQuestionsPrompt(
+    skillDescription,
+    targetAudience,
+  );
+  const response = await getModel().invoke(prompt);
   const content = response.content as string;
 
   let questions: ClarificationQuestion[] = [];
@@ -149,7 +179,10 @@ async function generateQuestions(
       questions = JSON.parse(jsonMatch[0]);
     }
   } catch (e) {
-    logger.warn({ err: e, content }, 'Failed to parse questions, using defaults');
+    logger.warn(
+      { err: e, content },
+      "Failed to parse questions, using defaults",
+    );
     questions = getDefaultQuestions();
   }
 
@@ -159,7 +192,7 @@ async function generateQuestions(
       generationId: state.generationId,
       stage: ReviewStage.REQUIREMENT_CLARIFICATION,
       reviewData: {
-        type: 'questions',
+        type: "questions",
         questions: questions as unknown as any,
         skillDescription,
         targetAudience,
@@ -179,8 +212,12 @@ async function generateQuestions(
   });
 
   logger.info(
-    { generationId: state.generationId, questionCount: questions.length, reviewId: review.id },
-    'Clarification questions generated'
+    {
+      generationId: state.generationId,
+      questionCount: questions.length,
+      reviewId: review.id,
+    },
+    "Clarification questions generated",
   );
 
   return {
@@ -198,9 +235,12 @@ async function generateSchemes(
   state: TutorialGenState,
   skillDescription: string,
   targetAudience: string,
-  answers: Record<string, string>
+  answers: Record<string, string>,
 ): Promise<Partial<TutorialGenState>> {
-  logger.info({ generationId: state.generationId }, 'Generating tutorial schemes');
+  logger.info(
+    { generationId: state.generationId },
+    "Generating tutorial schemes",
+  );
 
   // 检查重新生成次数
   const generation = await prisma!.tutorialGeneration.findUnique({
@@ -210,11 +250,18 @@ async function generateSchemes(
 
   const attempts = generation?.clarificationAttempts || 0;
   if (attempts >= 3) {
-    logger.warn({ generationId: state.generationId, attempts }, 'Max regeneration attempts reached');
+    logger.warn(
+      { generationId: state.generationId, attempts },
+      "Max regeneration attempts reached",
+    );
   }
 
-  const prompt = generateSchemesPrompt(skillDescription, targetAudience, answers);
-  const response = await (await getModel()).invoke(prompt);
+  const prompt = generateSchemesPrompt(
+    skillDescription,
+    targetAudience,
+    answers,
+  );
+  const response = await getModel().invoke(prompt);
   const content = response.content as string;
 
   let schemes: TutorialScheme[] = [];
@@ -224,7 +271,7 @@ async function generateSchemes(
       schemes = JSON.parse(jsonMatch[0]);
     }
   } catch (e) {
-    logger.warn({ err: e, content }, 'Failed to parse schemes, using fallback');
+    logger.warn({ err: e, content }, "Failed to parse schemes, using fallback");
     schemes = [getFallbackScheme(skillDescription, targetAudience)];
   }
 
@@ -240,7 +287,7 @@ async function generateSchemes(
       generationId: state.generationId,
       stage: ReviewStage.REQUIREMENT_CLARIFICATION,
       reviewData: {
-        type: 'schemes',
+        type: "schemes",
         schemes: schemes as unknown as any,
         answers,
       },
@@ -260,8 +307,12 @@ async function generateSchemes(
   });
 
   logger.info(
-    { generationId: state.generationId, schemeCount: schemes.length, reviewId: review.id },
-    'Tutorial schemes generated'
+    {
+      generationId: state.generationId,
+      schemeCount: schemes.length,
+      reviewId: review.id,
+    },
+    "Tutorial schemes generated",
   );
 
   return {
@@ -278,28 +329,28 @@ async function generateSchemes(
 function getDefaultQuestions(): ClarificationQuestion[] {
   return [
     {
-      id: 'difficulty',
-      text: '您希望教程的难度级别是？',
-      type: 'single_choice',
+      id: "difficulty",
+      text: "您希望教程的难度级别是？",
+      type: "single_choice",
       options: [
-        { value: 'beginner', label: '入门（基础概念）' },
-        { value: 'intermediate', label: '进阶（实战技巧）' },
-        { value: 'advanced', label: '高级（深入原理）' },
+        { value: "beginner", label: "入门（基础概念）" },
+        { value: "intermediate", label: "进阶（实战技巧）" },
+        { value: "advanced", label: "高级（深入原理）" },
       ],
     },
     {
-      id: 'application',
-      text: '主要应用场景是什么？',
-      type: 'text',
+      id: "application",
+      text: "主要应用场景是什么？",
+      type: "text",
     },
     {
-      id: 'duration',
-      text: '预期学习时长？',
-      type: 'single_choice',
+      id: "duration",
+      text: "预期学习时长？",
+      type: "single_choice",
       options: [
-        { value: 'short', label: '短时间（2-4小时）' },
-        { value: 'medium', label: '中等（6-10小时）' },
-        { value: 'long', label: '深度（12+小时）' },
+        { value: "short", label: "短时间（2-4小时）" },
+        { value: "medium", label: "中等（6-10小时）" },
+        { value: "long", label: "深度（12+小时）" },
       ],
     },
   ];
@@ -308,16 +359,19 @@ function getDefaultQuestions(): ClarificationQuestion[] {
 /**
  * 回退方案（AI 生成失败时使用）
  */
-function getFallbackScheme(skillDescription: string, targetAudience: string): TutorialScheme {
+function getFallbackScheme(
+  skillDescription: string,
+  targetAudience: string,
+): TutorialScheme {
   return {
-    id: 'scheme-1',
+    id: "scheme-1",
     title: `${skillDescription}完整教程`,
     description: `为${targetAudience}设计的${skillDescription}系统教程`,
     targetAudience,
-    learningObjectives: ['掌握核心概念', '具备实战能力'],
-    estimatedDuration: '8小时',
-    prerequisites: ['相关基础知识'],
-    searchKeywords: [skillDescription, 'tutorial', 'guide'],
+    learningObjectives: ["掌握核心概念", "具备实战能力"],
+    estimatedDuration: "8小时",
+    prerequisites: ["相关基础知识"],
+    searchKeywords: [skillDescription, "tutorial", "guide"],
   };
 }
 

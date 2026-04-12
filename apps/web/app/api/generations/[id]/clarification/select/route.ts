@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@agent/shared/db';
-import { GenerationStatus, ReviewStage } from '@prisma/client';
+import { GenerationStatus, ReviewStage, Prisma } from '@prisma/client';
 import { Queue } from 'bullmq';
 
 const redisConnection = {
@@ -45,7 +45,17 @@ export async function POST(
     }
 
     // 查找选中的方案
-    const schemes = generation.proposedSchemes as any[];
+    interface Scheme {
+      id: string;
+      title: string;
+      description: string;
+      targetAudience: string;
+      estimatedDuration: string;
+      learningObjectives: string[];
+      prerequisites: string[];
+      searchKeywords: string[];
+    }
+    const schemes = (generation.proposedSchemes as unknown) as Scheme[];
     const selectedScheme = schemes?.find((s) => s.id === schemeId);
 
     if (!selectedScheme) {
@@ -61,22 +71,23 @@ export async function POST(
     }
 
     // 更新审核记录和 generation
+    const reviewDataUpdate: Prisma.InputJsonValue = {
+      ...((currentReview.reviewData as Record<string, unknown>) || {}),
+      clarificationAction: 'SCHEME_SELECTED',
+      selectedScheme: selectedScheme as unknown as Prisma.InputJsonValue,
+    };
     await prisma.$transaction([
       prisma.generationReview.update({
         where: { id: currentReview.id },
         data: {
           action: 'APPROVE',
-          reviewData: {
-            ...(currentReview.reviewData as Record<string, any>),
-            clarificationAction: 'SCHEME_SELECTED',
-            selectedScheme,
-          },
+          reviewData: reviewDataUpdate,
         },
       }),
       prisma.tutorialGeneration.update({
         where: { id },
         data: {
-          selectedScheme,
+          selectedScheme: selectedScheme as unknown as Prisma.InputJsonValue,
         },
       }),
     ]);

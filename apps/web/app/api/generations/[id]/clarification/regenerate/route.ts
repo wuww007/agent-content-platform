@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@agent/shared/db';
-import { ReviewStage } from '@prisma/client';
+import { Prisma, ReviewStage } from '@prisma/client';
 import { Queue } from 'bullmq';
 
 const redisConnection = {
@@ -67,14 +67,15 @@ export async function POST(
     });
 
     // 更新审核记录为 REGENERATE
+    const reviewDataUpdate: Prisma.InputJsonValue = {
+      ...((currentReview.reviewData as Record<string, unknown>) || {}),
+      clarificationAction: 'REGENERATE_SCHEMES',
+    };
     await prisma.generationReview.update({
       where: { id: currentReview.id },
       data: {
         action: 'REGENERATE',
-        reviewData: {
-          ...(currentReview.reviewData as Record<string, any>),
-          clarificationAction: 'REGENERATE_SCHEMES',
-        },
+        reviewData: reviewDataUpdate,
       },
     });
 

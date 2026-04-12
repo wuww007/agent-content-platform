@@ -1,12 +1,19 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
+
+interface ReviewData {
+  searchResults?: { isOfficial?: boolean }[];
+  officialCount?: number;
+  chapterCount?: number;
+  chapterTitle?: string;
+}
 
 interface Review {
   id: string;
   stage: string;
-  reviewData: any;
+  reviewData: ReviewData;
   createdAt: string;
   generation: {
     id: string;
@@ -35,21 +42,21 @@ export default function ReviewsPage() {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<"all" | "pending" | "completed">("pending");
 
-  useEffect(() => {
-    fetchReviews();
-  }, [filter]);
-
-  const fetchReviews = async () => {
+  const fetchReviews = useCallback(async () => {
     try {
       const res = await fetch(`/api/admin/reviews?status=${filter}`);
       const data = await res.json();
       setReviews(data.reviews || []);
-    } catch (error) {
-      console.error("Failed to fetch reviews:", error);
+    } catch (_error) {
+      console.error("Failed to fetch reviews:", _error);
     } finally {
       setLoading(false);
     }
-  };
+  }, [filter]);
+
+  useEffect(() => {
+    fetchReviews();
+  }, [fetchReviews]);
 
   const getReviewSummary = (review: Review) => {
     const { stage, reviewData } = review;

@@ -3,8 +3,9 @@ import { generateTopicPrompt } from '../prompts/topic-generator.js';
 import { TutorialGenState } from '../state.js';
 import { logger } from '../../core/logger.js';
 import { PrismaClient } from '@prisma/client';
-
-const model = createAnthropicClient({ temperature: 0.3 });
+function getModel() {
+  return createAnthropicClient({ temperature: 0.3 });
+}
 
 let prisma: PrismaClient | undefined;
 
@@ -41,7 +42,7 @@ export async function topicGeneratorNode(
 
     // 调用 AI 生成主题
     const prompt = generateTopicPrompt(generation.skillDescription, generation.targetAudience);
-    const response = await model.invoke(prompt);
+    const response = await getModel().invoke(prompt);
     const generatedTopic = (response.content as string).trim().replace(/^["']|["']$/g, '');
 
     // 验证生成的主题

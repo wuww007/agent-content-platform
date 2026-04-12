@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@agent/shared/db';
-import { GenerationStatus, ReviewAction, ReviewStage } from '@prisma/client';
+import { GenerationStatus, ReviewAction } from '@prisma/client';
 import { Queue } from 'bullmq';
 
 const redisConnection = {
@@ -60,7 +60,14 @@ export async function POST(
 /**
  * 处理审核提交（新的多阶段审核）
  */
-async function handleSubmitReview(generationId: string, body: any) {
+interface SubmitReviewBody {
+  reviewId: string;
+  action: string;
+  comment?: string;
+  reviewerId?: string;
+}
+
+async function handleSubmitReview(generationId: string, body: SubmitReviewBody) {
   const { reviewId, action, comment, reviewerId = 'system' } = body;
 
   if (!reviewId || !action) {
@@ -133,7 +140,17 @@ async function handleSubmitReview(generationId: string, body: any) {
 /**
  * 处理最终通过（向后兼容）
  */
-async function handleFinalApprove(generation: any, body: any) {
+interface GenerationWithCourse {
+  id: string;
+  status: GenerationStatus;
+  course: { id: string } | null;
+}
+
+interface ReviewBody {
+  reviewerId?: string;
+}
+
+async function handleFinalApprove(generation: GenerationWithCourse, body: ReviewBody) {
   if (generation.status !== GenerationStatus.PENDING_REVIEW) {
     return NextResponse.json(
       { error: 'Generation is not pending review', currentStatus: generation.status },
@@ -172,7 +189,7 @@ async function handleFinalApprove(generation: any, body: any) {
 /**
  * 处理最终拒绝（向后兼容）
  */
-async function handleFinalReject(generation: any, body: any) {
+async function handleFinalReject(generation: GenerationWithCourse, body: ReviewBody & { reason?: string }) {
   if (generation.course) {
     await prisma.course.delete({
       where: { id: generation.course.id },
@@ -196,8 +213,8 @@ async function handleFinalReject(generation: any, body: any) {
 /**
  * 处理重新生成（向后兼容）
  */
-async function handleRevise(generation: any, body: any) {
-  const restartFrom = body.restartFrom as GenerationStatus || GenerationStatus.RESEARCHING;
+async function handleRevise(generation: GenerationWithCourse, body: ReviewBody & { restartFrom?: GenerationStatus; feedback?: string }) {
+  const restartFrom = body.restartFrom || GenerationStatus.RESEARCHING;
 
   // 检查是否有正在处理的任务，防止重复提交
   const existingJob = await generationQueue.getJob(generation.id);

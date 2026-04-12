@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 
 interface Generation {
   id: string;
@@ -126,19 +126,19 @@ export default function Home() {
   const [submittingClarification, setSubmittingClarification] = useState(false);
   const [selectedSchemeId, setSelectedSchemeId] = useState<string | null>(null);
 
-  const fetchGenerations = async () => {
+  const fetchGenerations = useCallback(async () => {
     try {
       const res = await fetch("/api/generations");
       const data = await res.json();
       setGenerations(data.generations || []);
-    } catch (err) {
+    } catch (_err) {
       showToast("加载失败", "error");
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const checkWorkerStatus = async () => {
+  const checkWorkerStatus = useCallback(async () => {
     try {
       const res = await fetch("/api/health/worker");
       const data = await res.json();
@@ -147,10 +147,10 @@ export default function Home() {
         workers: data.workers || 0,
         loading: false,
       });
-    } catch (err) {
+    } catch (_err) {
       setWorkerStatus({ healthy: false, workers: 0, loading: false });
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchGenerations();
@@ -160,7 +160,7 @@ export default function Home() {
       checkWorkerStatus();
     }, 10000);
     return () => clearInterval(interval);
-  }, []);
+  }, [fetchGenerations, checkWorkerStatus]);
 
   const showToast = (message: string, type: "success" | "error") => {
     setToast({ message, type });
@@ -188,7 +188,7 @@ export default function Home() {
       } else {
         showToast(data.error || "创建失败", "error");
       }
-    } catch (err) {
+    } catch (_err) {
       showToast("网络错误", "error");
     } finally {
       setSubmitting(false);
@@ -201,7 +201,7 @@ export default function Home() {
       const res = await fetch(`/api/status/${id}`);
       const data = await res.json();
       setSelectedGeneration(data);
-    } catch (err) {
+    } catch (_err) {
       showToast("加载详情失败", "error");
     } finally {
       setDetailLoading(false);
@@ -256,7 +256,7 @@ export default function Home() {
         const data = await res.json();
         showToast(data.error || "操作失败", "error");
       }
-    } catch (err) {
+    } catch (_err) {
       showToast("网络错误", "error");
     }
   };
@@ -277,7 +277,7 @@ export default function Home() {
         const data = await res.json();
         showToast(data.error || "删除失败", "error");
       }
-    } catch (err) {
+    } catch (_err) {
       showToast("网络错误", "error");
     }
   };
@@ -308,7 +308,7 @@ export default function Home() {
       } else {
         showToast(data.error || "重试失败", "error");
       }
-    } catch (err) {
+    } catch (_err) {
       showToast("网络错误", "error");
     }
   };
@@ -344,7 +344,7 @@ export default function Home() {
       } else {
         showToast(data.error || "提交失败", "error");
       }
-    } catch (err) {
+    } catch (_err) {
       showToast("网络错误", "error");
     } finally {
       setSubmittingClarification(false);
@@ -374,7 +374,7 @@ export default function Home() {
       } else {
         showToast(data.error || "操作失败", "error");
       }
-    } catch (err) {
+    } catch (_err) {
       showToast("网络错误", "error");
     } finally {
       setSubmittingClarification(false);
@@ -404,7 +404,7 @@ export default function Home() {
       } else {
         showToast(data.error || "选择失败", "error");
       }
-    } catch (err) {
+    } catch (_err) {
       showToast("网络错误", "error");
     } finally {
       setSubmittingClarification(false);
@@ -433,7 +433,7 @@ export default function Home() {
       } else {
         showToast(data.error || "重新生成失败", "error");
       }
-    } catch (err) {
+    } catch (_err) {
       showToast("网络错误", "error");
     } finally {
       setSubmittingClarification(false);
@@ -458,7 +458,7 @@ export default function Home() {
       } else {
         showToast(data.error || "操作失败", "error");
       }
-    } catch (err) {
+    } catch (_err) {
       showToast("网络错误", "error");
     }
   };

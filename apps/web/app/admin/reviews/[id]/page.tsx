@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 
@@ -13,10 +13,44 @@ interface Chapter {
   estimatedTime: number;
 }
 
+interface SearchResult {
+  title: string;
+  url: string;
+  snippet: string;
+  isOfficial: boolean;
+  domainScore: number;
+}
+
+interface ChapterOutline {
+  order: number;
+  title: string;
+  description: string;
+  estimatedReadTime: number;
+  keyPoints?: string[];
+}
+
+interface ChapterReviewData {
+  chapterIndex?: number;
+  chapterId?: string;
+  chapterTitle?: string;
+  chapterContent?: string;
+}
+
+interface ReviewData {
+  searchResults?: SearchResult[];
+  totalFound?: number;
+  chapterCount?: number;
+  chapters?: ChapterOutline[];
+  chapterIndex?: number;
+  chapterId?: string;
+  chapterTitle?: string;
+  chapterContent?: string;
+}
+
 interface Review {
   id: string;
   stage: string;
-  reviewData: any;
+  reviewData: ReviewData;
   action: string | null;
   comment: string | null;
   reviewedBy: string | null;
@@ -48,21 +82,21 @@ export default function ReviewDetailPage() {
   const [actionLoading, setActionLoading] = useState(false);
   const [comment, setComment] = useState("");
 
-  useEffect(() => {
-    fetchReview();
-  }, [id]);
-
-  const fetchReview = async () => {
+  const fetchReview = useCallback(async () => {
     try {
       const res = await fetch(`/api/admin/reviews/${id}`);
       const data = await res.json();
       setReview(data.review);
-    } catch (error) {
-      console.error("Failed to fetch review:", error);
+    } catch (_error) {
+      console.error("Failed to fetch review:", _error);
     } finally {
       setLoading(false);
     }
-  };
+  }, [id]);
+
+  useEffect(() => {
+    fetchReview();
+  }, [fetchReview]);
 
   const handleAction = async (action: "APPROVE" | "REJECT" | "REGENERATE") => {
     if (!review) return;
@@ -86,10 +120,10 @@ export default function ReviewDetailPage() {
       if (res.ok) {
         router.push("/admin/reviews");
       } else {
-        const error = await res.json();
-        alert(error.error || "操作失败");
+        const errorData = await res.json();
+        alert(errorData.error || "操作失败");
       }
-    } catch (error) {
+    } catch (_error) {
       alert("网络错误");
     } finally {
       setActionLoading(false);
@@ -118,10 +152,10 @@ export default function ReviewDetailPage() {
         alert(data.message || "已触发流程继续");
         router.push("/admin/reviews");
       } else {
-        const error = await res.json();
-        alert(error.error || "操作失败");
+        const errorData = await res.json();
+        alert(errorData.error || "操作失败");
       }
-    } catch (error) {
+    } catch (_error) {
       alert("网络错误");
     } finally {
       setActionLoading(false);
@@ -310,7 +344,7 @@ function renderReviewContent(review: Review) {
   }
 }
 
-function ResearchReviewContent({ data }: { data: any }) {
+function ResearchReviewContent({ data }: { data: ReviewData }) {
   const searchResults = data?.searchResults || [];
 
   return (
@@ -319,7 +353,7 @@ function ResearchReviewContent({ data }: { data: any }) {
         共 {data?.totalFound || 0} 条搜索结果，选中 {searchResults.length} 条高质量来源
       </div>
       <div className="space-y-3 max-h-96 overflow-y-auto">
-        {searchResults.map((result: any, index: number) => (
+        {searchResults.map((result: SearchResult, index: number) => (
           <div
             key={index}
             className={`p-4 rounded-lg border ${
@@ -355,7 +389,7 @@ function ResearchReviewContent({ data }: { data: any }) {
   );
 }
 
-function OutlineReviewContent({ data }: { data: any }) {
+function OutlineReviewContent({ data }: { data: ReviewData }) {
   const chapters = data?.chapters || [];
 
   return (
@@ -364,7 +398,7 @@ function OutlineReviewContent({ data }: { data: any }) {
         共 {data?.chapterCount || chapters.length} 章
       </div>
       <div className="space-y-4">
-        {chapters.map((chapter: any, index: number) => (
+        {chapters.map((chapter: ChapterOutline, index: number) => (
           <div key={index} className="p-4 bg-gray-50 rounded-lg border">
             <div className="flex items-center gap-2 mb-2">
               <span className="text-gray-400 font-medium">
@@ -405,7 +439,7 @@ function ChapterReviewContent({
   data,
   chapters,
 }: {
-  data: any;
+  data: ChapterReviewData;
   chapters?: Chapter[];
 }) {
   const currentChapterIndex = data?.chapterIndex ?? 0;

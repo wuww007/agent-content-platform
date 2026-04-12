@@ -4,8 +4,9 @@ import { TutorialGenState, ValidationIssueData } from '../state.js';
 import { lintTypeScript, lintPython } from '../../tools/code-linter.js';
 import { logger } from '../../core/logger.js';
 import { PrismaClient, GenerationStatus } from '@prisma/client';
-
-const model = createAnthropicClient({ temperature: 0.2 });
+function getModel() {
+  return createAnthropicClient({ temperature: 0.2 });
+}
 
 const MAX_REVISION_ATTEMPTS = 3;
 
@@ -80,7 +81,7 @@ export async function validatorNode(
           searchResults.map((r) => ({ title: r.title, url: r.url, snippet: r.snippet }))
         );
 
-        const response = await model.invoke(prompt);
+        const response = await getModel().invoke(prompt);
         const content = response.content as string;
 
         try {

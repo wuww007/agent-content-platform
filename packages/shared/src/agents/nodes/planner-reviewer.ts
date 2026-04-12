@@ -4,8 +4,9 @@ import { TutorialGenState } from '../state.js';
 import { logger } from '../../core/logger.js';
 import { PrismaClient } from '@prisma/client';
 import { outlineReviewSchema, OutlineReviewResult } from '../schemas/reviewer.js';
-
-const model = createAnthropicClient({ temperature: 0.2 });
+function getModel() {
+  return createAnthropicClient({ temperature: 0.2 });
+}
 
 let prisma: PrismaClient | undefined;
 
@@ -105,7 +106,7 @@ export async function plannerReviewerNode(
       }))
     );
 
-    const response = await model.invoke(prompt);
+    const response = await getModel().invoke(prompt);
     const content = response.content as string;
 
     // 解析 JSON 响应

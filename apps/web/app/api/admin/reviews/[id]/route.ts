@@ -39,7 +39,7 @@ export async function GET(
     // 格式化reviewData以便前端使用
     const formattedReview = {
       ...review,
-      reviewData: review.reviewData as any,
+      reviewData: review.reviewData as Record<string, unknown>,
     };
 
     return NextResponse.json({ review: formattedReview });
