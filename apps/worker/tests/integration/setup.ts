@@ -157,12 +157,8 @@ export async function setupIntegrationTests() {
   await prisma.$connect();
   console.log('Connected to test database successfully');
 
-  // 5. 设置模型工厂 mock（必须在连接到数据库后，确保 @agent/shared 已加载）
-  const { setModelFactory } = await import('@agent/shared');
-  setModelFactory(() => ({
-    invoke: mockInvoke,
-  }));
-  console.log('Model factory mock set up');
+  // Note: model factory mock 需要在每个测试文件的 beforeAll 中设置
+  // 因为 initializeNodePrismaClients 会调用 resetModelFactory()
 }
 
 // 全局测试清理
