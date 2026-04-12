@@ -280,25 +280,33 @@ export async function processResumeJob(job: Job<{ generationId: string; reviewId
     // 执行图：传入 null 让 checkpointer 自动从数据库加载 checkpoint
     // 这样可以正确恢复状态并从断点继续，而不是从 START 重新开始
     const result = await graph.invoke(null, {
-      configurable: { thread_id: generationId },
+      configurable: {
+        thread_id: generationId,
+        __pregel_resuming: true, // 标记为从 checkpoint 恢复，避免 EmptyInputError
+      },
       recursionLimit: 120, // 支持复杂教程：8章×10sections + 前置后置节点
     });
 
-    // 更新最终状态
-    const finalStatus = result.status || GenerationStatus.PENDING_REVIEW;
+    // 处理中断或正常完成
+    // 如果在中断点（humanReview）停止，result 会是 { [INTERRUPT]: [...] }
+    const finalStatus = result?.status || GenerationStatus.PENDING_REVIEW;
+    const currentChapterIndex = result?.currentChapterIndex || 0;
+    const revisionAttempts = result?.revisionAttempts || {};
 
     await prisma.tutorialGeneration.update({
       where: { id: generationId },
       data: {
         status: finalStatus,
-        currentChapterIndex: result.currentChapterIndex || 0,
-        revisionAttempts: result.revisionAttempts || {},
+        currentChapterIndex,
+        revisionAttempts,
       },
     });
 
     logger.info(
       { generationId, finalStatus, jobId: job.id },
-      "Generation resumed and completed"
+      result?.status 
+        ? "Generation resumed and completed" 
+        : "Generation resumed and paused at interrupt point"
     );
   } catch (error) {
     logger.error(

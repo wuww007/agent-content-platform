@@ -497,7 +497,7 @@ describe("Worker Integration Tests", () => {
         data,
       }) as Job;
 
-    it("should throw error when checkpoint has invalid format for resume", async () => {
+    it("should handle checkpoint with minimal format for resume", async () => {
       const generation = await testPrisma.tutorialGeneration.create({
         data: {
           topic: "React Hooks",
@@ -520,8 +520,9 @@ describe("Worker Integration Tests", () => {
         },
       });
 
-      // Create a minimal checkpoint that will cause an error when graph tries to use it
+      // Create a minimal checkpoint
       const savedState = {
+        ts: new Date().toISOString(),
         channel_values: {
           generationId: generation.id,
           status: "PENDING_REVIEW",
@@ -542,8 +543,8 @@ describe("Worker Integration Tests", () => {
         action: "approved",
       });
 
-      // Should throw error due to invalid checkpoint format for LangGraph
-      await expect(processResumeJob(job)).rejects.toThrow();
+      // Should complete without throwing (graph will use __pregel_resuming flag)
+      await expect(processResumeJob(job)).resolves.not.toThrow();
     });
 
     it("should throw error when no checkpoint exists for resume", async () => {
