@@ -5,6 +5,7 @@
 
 import { Job } from "bullmq";
 import { PrismaClient, GenerationStatus, ReviewStage, ReviewAction } from "@prisma/client";
+import { expect } from "vitest";
 
 // 类型定义
 export interface TestGenerationOptions {
