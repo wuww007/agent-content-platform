@@ -14,6 +14,7 @@ import {
   cleanDatabase,
   setupIntegrationTests,
   teardownIntegrationTests,
+  mockInvoke,
 } from "./setup.js";
 import {
   setPrismaClient,
@@ -28,21 +29,11 @@ import {
 
 const testPrisma = getTestPrisma();
 
+// Mock webSearch and other tools
 vi.mock("@agent/shared", async () => {
   const actual = await vi.importActual("@agent/shared");
   return {
     ...actual,
-    createAnthropicClient: vi.fn().mockImplementation(() => ({
-      invoke: vi.fn().mockResolvedValue({
-        content: JSON.stringify([
-          {
-            id: "q1",
-            text: "What is your experience?",
-            type: "text",
-          },
-        ]),
-      }),
-    })),
     webSearch: vi.fn().mockResolvedValue([
       { title: "Test", url: "https://test.com", snippet: "Test" },
     ]),
@@ -68,6 +59,11 @@ describe("Clarification Tests", () => {
     await setupIntegrationTests();
     setPrismaClient(testPrisma);
     initializeNodePrismaClients(testPrisma);
+    // 重新设置 mock（因为 initializeNodePrismaClients 会重置 factory）
+    const { setModelFactory } = await import("@agent/shared");
+    setModelFactory(() => ({
+      invoke: mockInvoke,
+    }));
   }, 30000);
 
   afterAll(async () => {
@@ -77,6 +73,16 @@ describe("Clarification Tests", () => {
   beforeEach(async () => {
     await cleanDatabase();
     vi.clearAllMocks();
+    // Configure mockInvoke for clarification questions
+    mockInvoke.mockResolvedValue({
+      content: JSON.stringify([
+        {
+          id: "q1",
+          text: "What is your experience?",
+          type: "text",
+        },
+      ]),
+    });
   });
 
   describe("Skip Clarification", () => {

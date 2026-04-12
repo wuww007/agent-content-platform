@@ -1,12 +1,9 @@
-import { createAnthropicClient } from '../../core/anthropic-client.js';
+import { getModel } from '../../core/model-factory.js';
 import { createOutlineReviewPrompt } from '../prompts/planner-reviewer.js';
 import { TutorialGenState } from '../state.js';
 import { logger } from '../../core/logger.js';
 import { PrismaClient } from '@prisma/client';
 import { outlineReviewSchema, OutlineReviewResult } from '../schemas/reviewer.js';
-function getModel() {
-  return createAnthropicClient({ temperature: 0.2 });
-}
 
 let prisma: PrismaClient | undefined;
 
@@ -106,7 +103,7 @@ export async function plannerReviewerNode(
       }))
     );
 
-    const response = await getModel().invoke(prompt);
+    const response = await (await getModel({ temperature: 0.2 })).invoke(prompt);
     const content = response.content as string;
 
     // 解析 JSON 响应

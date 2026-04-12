@@ -11,6 +11,7 @@ import {
   setValidatorPrisma,
   setHumanReviewPrisma,
   setOfficialSourcesPrisma,
+  resetModelFactory,
 } from "@agent/shared";
 import { prisma as defaultPrisma } from "@agent/shared/db";
 import { GenerationJobData } from "./queue.js";
@@ -46,6 +47,8 @@ export function initializeNodePrismaClients(customPrisma?: PrismaClient) {
   setValidatorPrisma(client);
   setHumanReviewPrisma(client);
   setOfficialSourcesPrisma(client);
+  // 重置 model factory，确保生产环境使用真实客户端
+  resetModelFactory();
   logger.info("Prisma clients initialized for all nodes");
 }
 

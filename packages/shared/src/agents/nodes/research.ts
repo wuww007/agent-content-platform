@@ -1,4 +1,4 @@
-import { createAnthropicClient } from '../../core/anthropic-client.js';
+import { getModel } from '../../core/model-factory.js';
 import { webSearch, SearchQuery } from '../../tools/web-search.js';
 import { generateSearchQueriesPrompt } from '../prompts/research.js';
 import { TutorialGenState } from '../state.js';
@@ -9,9 +9,6 @@ import {
   selectDiverseResults,
   RESEARCH_CONFIG,
 } from '../../config/official-sources.js';
-function getModel() {
-  return createAnthropicClient({ temperature: 0.2 });
-}
 
 // 声明 prisma 变量类型
 let prisma: PrismaClient | undefined;
@@ -78,7 +75,7 @@ export async function researchNode(
     } else {
       // 生成搜索查询
       const prompt = generateSearchQueriesPrompt(state.topic, state.targetAudience);
-      const response = await getModel().invoke(prompt);
+      const response = await (await getModel({ temperature: 0.2 })).invoke(prompt);
       const content = response.content as string;
 
       let queries: string[] = [];

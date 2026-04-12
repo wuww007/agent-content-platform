@@ -1,4 +1,4 @@
-import { createAnthropicClient } from "../../core/anthropic-client.js";
+import { getModel } from "../../core/model-factory.js";
 import {
   TutorialGenState,
   ClarificationQuestion,
@@ -12,10 +12,6 @@ import {
 } from "../prompts/clarification.js";
 
 let prisma: PrismaClient | undefined;
-
-function getModel() {
-  return createAnthropicClient({ temperature: 0.3 });
-}
 
 export function setClarificationPrisma(client: PrismaClient) {
   prisma = client;
@@ -169,7 +165,7 @@ async function generateQuestions(
     skillDescription,
     targetAudience,
   );
-  const response = await getModel().invoke(prompt);
+  const response = await (await getModel({ temperature: 0.3 })).invoke(prompt);
   const content = response.content as string;
 
   let questions: ClarificationQuestion[] = [];
@@ -261,7 +257,7 @@ async function generateSchemes(
     targetAudience,
     answers,
   );
-  const response = await getModel().invoke(prompt);
+  const response = await (await getModel({ temperature: 0.3 })).invoke(prompt);
   const content = response.content as string;
 
   let schemes: TutorialScheme[] = [];

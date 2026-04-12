@@ -4,6 +4,7 @@ import { Pool } from 'pg';
 import { execSync } from 'child_process';
 import { fileURLToPath } from 'url';
 import { dirname, resolve } from 'path';
+import { vi } from 'vitest';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -131,6 +132,9 @@ export async function cleanDatabase() {
   ]);
 }
 
+// 全局 mockInvoke，供测试文件导入使用
+export const mockInvoke = vi.fn();
+
 // 全局测试设置
 export async function setupIntegrationTests() {
   // 1. 检查 PostgreSQL 服务器
@@ -152,6 +156,13 @@ export async function setupIntegrationTests() {
   const prisma = getTestPrisma();
   await prisma.$connect();
   console.log('Connected to test database successfully');
+
+  // 5. 设置模型工厂 mock（必须在连接到数据库后，确保 @agent/shared 已加载）
+  const { setModelFactory } = await import('@agent/shared');
+  setModelFactory(() => ({
+    invoke: mockInvoke,
+  }));
+  console.log('Model factory mock set up');
 }
 
 // 全局测试清理
