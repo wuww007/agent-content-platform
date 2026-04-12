@@ -14,6 +14,7 @@ import {
   cleanDatabase,
   setupIntegrationTests,
   teardownIntegrationTests,
+  mockInvoke,
 } from "./setup.js";
 import {
   setPrismaClient,
@@ -206,6 +207,11 @@ describe("Worker Integration Tests", () => {
     // Inject test Prisma client
     setPrismaClient(testPrisma);
     initializeNodePrismaClients(testPrisma);
+    // Inject mock model factory
+    const { setModelFactory } = await import("@agent/shared");
+    setModelFactory(() => ({
+      invoke: mockInvoke,
+    }));
   }, 30000);
 
   afterAll(async () => {
@@ -215,6 +221,25 @@ describe("Worker Integration Tests", () => {
   beforeEach(async () => {
     await cleanDatabase();
     vi.clearAllMocks();
+    // Configure mockInvoke for clarification questions (used by setModelFactory)
+    mockInvoke.mockResolvedValue({
+      content: JSON.stringify([
+        {
+          id: 'experience',
+          text: 'What is your experience level?',
+          type: 'single_choice',
+          options: [
+            { value: 'beginner', label: 'Beginner' },
+            { value: 'advanced', label: 'Advanced' },
+          ],
+        },
+        {
+          id: 'interests',
+          text: 'Which topics interest you most?',
+          type: 'text',
+        },
+      ]),
+    });
   });
 
   describe("Database Operations", () => {
