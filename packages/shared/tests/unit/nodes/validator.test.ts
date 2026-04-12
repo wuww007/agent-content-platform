@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { validatorNode, shouldContinueValidating, setValidatorPrisma } from '../../../src/agents/nodes/validator.js';
+import { validatorNode, shouldContinueValidating } from '../../../src/agents/nodes/validator.js';
 import { prismaMock, resetPrismaMock } from '../../mocks/prisma.js';
+import { setPrismaContext } from '../../../src/core/prisma-context.js';
 import { GenerationStatus } from '@prisma/client';
 import { TutorialGenState } from '../../../src/agents/state.js';
 
@@ -48,7 +49,7 @@ describe('validatorNode', () => {
 
   beforeEach(() => {
     resetPrismaMock();
-    setValidatorPrisma(prismaMock);
+    setPrismaContext(prismaMock as any);
   });
 
   describe('shouldContinueValidating', () => {

@@ -6,3 +6,4 @@ export { config } from './config.js';
 export * from './errors.js';
 export { getModel, setModelFactory, resetModelFactory } from './model-factory.js';
 export type { ModelConfig, ModelFactory } from './model-factory.js';
+export { setPrismaContext, getPrismaContext, hasPrismaContext } from './prisma-context.js';

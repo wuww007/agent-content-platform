@@ -5,9 +5,9 @@ import {
   generateSectionsOutline,
   expandSection,
   mergeSections,
-  setWriterPrisma,
 } from '../../../src/agents/nodes/writer.js';
 import { prismaMock, resetPrismaMock } from '../../mocks/prisma.js';
+import { setPrismaContext } from '../../../src/core/prisma-context.js';
 import {
   GenerationStatus,
   ReviewStage,
@@ -83,7 +83,7 @@ describe('writerNode', () => {
 
   beforeEach(() => {
     resetPrismaMock();
-    setWriterPrisma(prismaMock);
+    setPrismaContext(prismaMock as any);
   });
 
   describe('shouldContinueWriting', () => {

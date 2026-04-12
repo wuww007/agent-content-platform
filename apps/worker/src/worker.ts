@@ -4,13 +4,7 @@ import {
   createTutorialGraph,
   createInitialState,
   logger,
-  setResearchPrisma,
-  setPlannerPrisma,
-  setPlannerReviewerPrisma,
-  setWriterPrisma,
-  setValidatorPrisma,
-  setHumanReviewPrisma,
-  setOfficialSourcesPrisma,
+  setPrismaContext,
   resetModelFactory,
 } from "@agent/shared";
 import { prisma as defaultPrisma } from "@agent/shared/db";
@@ -37,19 +31,13 @@ const generationQueue = new Queue("tutorial-generation", {
   connection: redisConnection,
 });
 
-// 初始化各节点的 Prisma client
+// 初始化全局 Prisma 上下文
 export function initializeNodePrismaClients(customPrisma?: PrismaClient) {
   const client = customPrisma || prisma;
-  setResearchPrisma(client);
-  setPlannerPrisma(client);
-  setPlannerReviewerPrisma(client);
-  setWriterPrisma(client);
-  setValidatorPrisma(client);
-  setHumanReviewPrisma(client);
-  setOfficialSourcesPrisma(client);
+  setPrismaContext(client);
   // 重置 model factory，确保生产环境使用真实客户端
   resetModelFactory();
-  logger.info("Prisma clients initialized for all nodes");
+  logger.info("Prisma context initialized for all nodes");
 }
 
 export async function restoreFromCheckpoint(generationId: string) {

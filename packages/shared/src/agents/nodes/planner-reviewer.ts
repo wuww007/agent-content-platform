@@ -2,14 +2,8 @@ import { getModel } from '../../core/model-factory.js';
 import { createOutlineReviewPrompt } from '../prompts/planner-reviewer.js';
 import { TutorialGenState } from '../state.js';
 import { logger } from '../../core/logger.js';
-import { PrismaClient } from '@prisma/client';
 import { outlineReviewSchema, OutlineReviewResult } from '../schemas/reviewer.js';
-
-let prisma: PrismaClient | undefined;
-
-export function setPlannerReviewerPrisma(client: PrismaClient) {
-  prisma = client;
-}
+import { getPrismaContext, hasPrismaContext } from '../../core/prisma-context.js';
 
 // 最大重试次数
 const MAX_REVIEW_ATTEMPTS = 3;
@@ -52,8 +46,8 @@ export function shouldContinueReview(
 export async function plannerReviewerNode(
   state: TutorialGenState
 ): Promise<Partial<TutorialGenState>> {
-  if (!prisma) {
-    throw new Error('Prisma client not set. Call setPlannerReviewerPrisma() before running the graph.');
+  if (!hasPrismaContext()) {
+    throw new Error('Prisma client not set. Call setPrismaContext() before running the graph.');
   }
 
   logger.info(
@@ -63,7 +57,7 @@ export async function plannerReviewerNode(
 
   try {
     // 获取已创建的章节（由 planner 创建）
-    const chapters = await prisma.chapter.findMany({
+    const chapters = await getPrismaContext().chapter.findMany({
       where: { generationId: state.generationId },
       orderBy: { order: 'asc' },
     });
@@ -73,7 +67,7 @@ export async function plannerReviewerNode(
     }
 
     // 幂等性检查：如果已经审阅过且结果有效，直接返回
-    const generation = await prisma.tutorialGeneration.findUnique({
+    const generation = await getPrismaContext().tutorialGeneration.findUnique({
       where: { id: state.generationId },
       select: { outlineReviewResult: true },
     });
@@ -131,7 +125,7 @@ export async function plannerReviewerNode(
     }
 
     // 保存审阅结果到数据库
-    await prisma.tutorialGeneration.update({
+    await getPrismaContext().tutorialGeneration.update({
       where: { id: state.generationId },
       data: {
         outlineReviewResult: reviewResult as any,

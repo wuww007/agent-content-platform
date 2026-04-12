@@ -10,7 +10,6 @@ import {
 import { TutorialGenState, WritingPhase } from '../state.js';
 import { logger } from '../../core/logger.js';
 import {
-  PrismaClient,
   GenerationStatus,
   ChapterAIGenerationStatus,
   SectionStatus,
@@ -26,16 +25,11 @@ import {
   SectionContent,
   CodeBlock,
 } from '../schemas/index.js';
+import { getPrismaContext, hasPrismaContext } from '../../core/prisma-context.js';
 
 const chapterLLM = createChapterLLM();
 const sectionsOutlineLLM = createSectionsOutlineLLM();
 const sectionContentLLM = createSectionContentLLM();
-
-let prisma: PrismaClient | undefined;
-
-export function setWriterPrisma(client: PrismaClient) {
-  prisma = client;
-}
 
 /**
  * 计算搜索结果与section的相关性
@@ -125,13 +119,13 @@ export function shouldContinueWriting(
 export async function writerNode(
   state: TutorialGenState
 ): Promise<Partial<TutorialGenState>> {
-  if (!prisma) {
+  if (!hasPrismaContext()) {
     throw new Error(
-      'Prisma client not set. Call setWriterPrisma() before running the graph.'
+      'Prisma client not set. Call setPrismaContext() before running the graph.'
     );
   }
 
-  const chapters = await prisma.chapter.findMany({
+  const chapters = await getPrismaContext().chapter.findMany({
     where: { generationId: state.generationId },
     orderBy: { order: 'asc' },
   });
@@ -219,11 +213,7 @@ export async function writerNode(
 export async function generateSectionsOutline(
   state: TutorialGenState
 ): Promise<Partial<TutorialGenState>> {
-  if (!prisma) {
-    throw new Error('Prisma client not set');
-  }
-
-  const chapters = await prisma.chapter.findMany({
+  const chapters = await getPrismaContext().chapter.findMany({
     where: { generationId: state.generationId },
     orderBy: { order: 'asc' },
   });
@@ -231,7 +221,7 @@ export async function generateSectionsOutline(
   const currentChapter = chapters[state.currentChapterIndex];
 
   // 幂等性检查：如果已有sections，直接进入expanding阶段
-  const existingSections = await prisma.section.findMany({
+  const existingSections = await getPrismaContext().section.findMany({
     where: { chapterId: currentChapter.id },
     orderBy: { order: 'asc' },
   });
@@ -261,7 +251,7 @@ export async function generateSectionsOutline(
   );
 
   // 获取搜索结果（带可信度信息）
-  const searchResults = await prisma.searchResult.findMany({
+  const searchResults = await getPrismaContext().searchResult.findMany({
     where: { generationId: state.generationId },
     select: { title: true, url: true, snippet: true, isOfficial: true, sourceType: true, domainScore: true },
     orderBy: [
@@ -309,7 +299,7 @@ export async function generateSectionsOutline(
     }
 
     // 创建数据库记录 - 将sections保存到数据库
-    await prisma.section.createMany({
+    await getPrismaContext().section.createMany({
       data: sections.map((s, idx) => ({
         chapterId: currentChapter.id,
         order: idx,
@@ -354,15 +344,11 @@ export async function generateSectionsOutline(
 export async function expandSection(
   state: TutorialGenState
 ): Promise<Partial<TutorialGenState>> {
-  if (!prisma) {
-    throw new Error('Prisma client not set');
-  }
-
   if (state.currentSectionIndex === undefined) {
     throw new Error('No currentSectionIndex found in state');
   }
 
-  const chapters = await prisma.chapter.findMany({
+  const chapters = await getPrismaContext().chapter.findMany({
     where: { generationId: state.generationId },
     orderBy: { order: 'asc' },
   });
@@ -370,7 +356,7 @@ export async function expandSection(
   const currentChapter = chapters[state.currentChapterIndex];
 
   // 从数据库读取当前章节的所有sections
-  const sections = await prisma.section.findMany({
+  const sections = await getPrismaContext().section.findMany({
     where: { chapterId: currentChapter.id },
     orderBy: { order: 'asc' },
   });
@@ -407,13 +393,13 @@ export async function expandSection(
   );
 
   // 更新status为EXPANDING
-  await prisma.section.update({
+  await getPrismaContext().section.update({
     where: { id: currentSection.id },
     data: { status: SectionStatus.EXPANDING },
   });
 
   // 获取搜索结果（带可信度信息）
-  const allSearchResults = await prisma.searchResult.findMany({
+  const allSearchResults = await getPrismaContext().searchResult.findMany({
     where: { generationId: state.generationId },
     select: { title: true, url: true, snippet: true, isOfficial: true, sourceType: true, domainScore: true },
   });
@@ -440,7 +426,7 @@ export async function expandSection(
 
   // 构建上下文：前面已展开的 sections 的摘要
   // 从数据库读取已完成的sections作为上下文
-  const completedSections = await prisma.section.findMany({
+  const completedSections = await getPrismaContext().section.findMany({
     where: {
       chapterId: currentChapter.id,
       status: SectionStatus.COMPLETED,
@@ -498,7 +484,7 @@ export async function expandSection(
     }
 
     // 更新数据库中的section内容
-    await prisma.section.update({
+    await getPrismaContext().section.update({
       where: { id: currentSection.id },
       data: {
         content,
@@ -553,11 +539,7 @@ export async function expandSection(
 export async function mergeSections(
   state: TutorialGenState
 ): Promise<Partial<TutorialGenState>> {
-  if (!prisma) {
-    throw new Error('Prisma client not set');
-  }
-
-  const chapters = await prisma.chapter.findMany({
+  const chapters = await getPrismaContext().chapter.findMany({
     where: { generationId: state.generationId },
     orderBy: { order: 'asc' },
   });
@@ -574,7 +556,7 @@ export async function mergeSections(
 
   try {
     // 从数据库读取所有已完成的sections
-    const sections = await prisma.section.findMany({
+    const sections = await getPrismaContext().section.findMany({
       where: {
         chapterId: currentChapter.id,
         status: SectionStatus.COMPLETED,
@@ -611,7 +593,7 @@ export async function mergeSections(
     }
 
     // 保存到数据库
-    await prisma.chapter.update({
+    await getPrismaContext().chapter.update({
       where: { id: currentChapter.id },
       data: {
         content: mergedContent,
@@ -646,7 +628,7 @@ export async function mergeSections(
     );
 
     // 更新任务状态为待审核
-    await prisma.tutorialGeneration.update({
+    await getPrismaContext().tutorialGeneration.update({
       where: { id: state.generationId },
       data: {
         status: GenerationStatus.PENDING_REVIEW,

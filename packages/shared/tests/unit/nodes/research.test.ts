@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { researchNode, setResearchPrisma } from '../../../src/agents/nodes/research.js';
+import { researchNode } from '../../../src/agents/nodes/research.js';
 import { prismaMock, resetPrismaMock } from '../../mocks/prisma.js';
+import { setPrismaContext } from '../../../src/core/prisma-context.js';
 import { GenerationStatus, ReviewStage } from '@prisma/client';
 import { TutorialGenState } from '../../../src/agents/state.js';
 
@@ -58,7 +59,7 @@ describe('researchNode', () => {
 
   beforeEach(() => {
     resetPrismaMock();
-    setResearchPrisma(prismaMock);
+    setPrismaContext(prismaMock as any);
   });
 
   describe('幂等性检查', () => {

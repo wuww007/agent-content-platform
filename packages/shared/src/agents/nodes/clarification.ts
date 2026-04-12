@@ -5,17 +5,12 @@ import {
   TutorialScheme,
 } from "../state.js";
 import { logger } from "../../core/logger.js";
-import { PrismaClient, ReviewStage, GenerationStatus } from "@prisma/client";
+import { ReviewStage, GenerationStatus } from "@prisma/client";
 import {
   generateClarificationQuestionsPrompt,
   generateSchemesPrompt,
 } from "../prompts/clarification.js";
-
-let prisma: PrismaClient | undefined;
-
-export function setClarificationPrisma(client: PrismaClient) {
-  prisma = client;
-}
+import { getPrismaContext, hasPrismaContext } from "../../core/prisma-context.js";
 
 /**
  * 需求澄清节点
@@ -29,16 +24,16 @@ export async function requirementClarificationNode(
     "Starting requirement clarification node",
   );
 
-  if (!prisma) {
+  if (!hasPrismaContext()) {
     throw new Error(
-      "Prisma client not set. Call setClarificationPrisma() before running.",
+      "Prisma client not set. Call setPrismaContext() before running.",
     );
   }
 
   try {
     // 从数据库获取完整的 generation 数据（包括 clarification 相关字段）
     // 不依赖 state，因为 checkpoint 恢复的状态可能不完整
-    const generation = await prisma.tutorialGeneration.findUnique({
+    const generation = await getPrismaContext().tutorialGeneration.findUnique({
       where: { id: state.generationId },
       select: {
         skillDescription: true,
@@ -183,7 +178,7 @@ async function generateQuestions(
   }
 
   // 创建审核记录
-  const review = await prisma!.generationReview.create({
+  const review = await getPrismaContext().generationReview.create({
     data: {
       generationId: state.generationId,
       stage: ReviewStage.REQUIREMENT_CLARIFICATION,
@@ -197,7 +192,7 @@ async function generateQuestions(
   });
 
   // 更新 generation 状态
-  await prisma!.tutorialGeneration.update({
+  await getPrismaContext().tutorialGeneration.update({
     where: { id: state.generationId },
     data: {
       status: GenerationStatus.PENDING_REVIEW,
@@ -239,7 +234,7 @@ async function generateSchemes(
   );
 
   // 检查重新生成次数
-  const generation = await prisma!.tutorialGeneration.findUnique({
+  const generation = await getPrismaContext().tutorialGeneration.findUnique({
     where: { id: state.generationId },
     select: { clarificationAttempts: true },
   });
@@ -278,7 +273,7 @@ async function generateSchemes(
   }));
 
   // 创建新的审核记录（方案选择）
-  const review = await prisma!.generationReview.create({
+  const review = await getPrismaContext().generationReview.create({
     data: {
       generationId: state.generationId,
       stage: ReviewStage.REQUIREMENT_CLARIFICATION,
@@ -291,7 +286,7 @@ async function generateSchemes(
   });
 
   // 更新 generation
-  await prisma!.tutorialGeneration.update({
+  await getPrismaContext().tutorialGeneration.update({
     where: { id: state.generationId },
     data: {
       status: GenerationStatus.PENDING_REVIEW,
@@ -371,4 +366,3 @@ function getFallbackScheme(
   };
 }
 
-export { prisma };

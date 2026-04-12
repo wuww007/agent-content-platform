@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { plannerNode, setPlannerPrisma } from '../../../src/agents/nodes/planner.js';
+import { plannerNode } from '../../../src/agents/nodes/planner.js';
 import { prismaMock, resetPrismaMock } from '../../mocks/prisma.js';
+import { setPrismaContext } from '../../../src/core/prisma-context.js';
 import { GenerationStatus, ReviewStage, ChapterAIGenerationStatus } from '@prisma/client';
 import { TutorialGenState } from '../../../src/agents/state.js';
 
@@ -51,7 +52,7 @@ describe('plannerNode', () => {
 
   beforeEach(() => {
     resetPrismaMock();
-    setPlannerPrisma(prismaMock);
+    setPrismaContext(prismaMock as any);
   });
 
   describe('幂等性检查', () => {

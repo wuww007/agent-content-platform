@@ -3,7 +3,6 @@ import { createOutlinePrompt, createOutlineRevisionPrompt } from "../prompts/pla
 import { TutorialGenState } from "../state.js";
 import { logger } from "../../core/logger.js";
 import {
-  PrismaClient,
   GenerationStatus,
   ChapterAIGenerationStatus,
   ReviewStage,
@@ -15,14 +14,9 @@ import {
   OutlineChapter,
 } from "../schemas/index.js";
 import { getSearchResultsForPlanner, RESEARCH_CONFIG } from "../../config/official-sources.js";
+import { getPrismaContext, hasPrismaContext } from "../../core/prisma-context.js";
 
 const llm = createOutlineLLM();
-
-let prisma: PrismaClient | undefined;
-
-export function setPlannerPrisma(client: PrismaClient) {
-  prisma = client;
-}
 
 export async function plannerNode(
   state: TutorialGenState,
@@ -32,9 +26,9 @@ export async function plannerNode(
     "Starting planner node",
   );
 
-  if (!prisma) {
+  if (!hasPrismaContext()) {
     throw new Error(
-      "Prisma client not set. Call setPlannerPrisma() before running the graph.",
+      "Prisma client not set. Call setPrismaContext() before running the graph.",
     );
   }
 
@@ -46,7 +40,7 @@ export async function plannerNode(
     }
 
     // 检查是否已有章节且需要审核
-    const existingGeneration = await prisma.tutorialGeneration.findUnique({
+    const existingGeneration = await getPrismaContext().tutorialGeneration.findUnique({
       where: { id: state.generationId },
       include: { course: { include: { chapters: true } } },
     });
@@ -81,8 +75,7 @@ export async function plannerNode(
     // 获取搜索结果（带可信度信息）
     const searchResults = await getSearchResultsForPlanner(
       state.generationId,
-      RESEARCH_CONFIG.maxResultsForPlanner,
-      prisma
+      RESEARCH_CONFIG.maxResultsForPlanner
     );
 
     if (searchResults.length === 0) {
@@ -123,10 +116,10 @@ export async function plannerNode(
 
       // 如果是重新生成，删除旧章节
       if (existingGeneration?.course) {
-        await prisma.section.deleteMany({
+        await getPrismaContext().section.deleteMany({
           where: { chapter: { courseId: existingGeneration.course.id } },
         });
-        await prisma.chapter.deleteMany({
+        await getPrismaContext().chapter.deleteMany({
           where: { courseId: existingGeneration.course.id },
         });
       }
@@ -192,7 +185,7 @@ export async function plannerNode(
 
     const courseSlug = `${slug}-${state.generationId.slice(0, 8)}`;
 
-    const course = await prisma.$transaction(async (tx) => {
+    const course = await getPrismaContext().$transaction(async (tx) => {
       // 查找或创建course
       let course = await tx.course.findUnique({
         where: { slug: courseSlug },
@@ -303,9 +296,7 @@ async function createOutlineReview(
   generationId: string,
   chapters: Array<{ order: number; title: string; description: string; keyPoints: string[]; estimatedReadTime?: number }>
 ) {
-  if (!prisma) throw new Error("Prisma not set");
-
-  return prisma.generationReview.create({
+  return getPrismaContext().generationReview.create({
     data: {
       generationId,
       stage: ReviewStage.OUTLINE_REVIEW,

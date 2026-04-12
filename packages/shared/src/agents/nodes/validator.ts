@@ -3,16 +3,10 @@ import { validateChapterPrompt } from '../prompts/validator.js';
 import { TutorialGenState, ValidationIssueData } from '../state.js';
 import { lintTypeScript, lintPython } from '../../tools/code-linter.js';
 import { logger } from '../../core/logger.js';
-import { PrismaClient, GenerationStatus } from '@prisma/client';
+import { GenerationStatus } from '@prisma/client';
+import { getPrismaContext, hasPrismaContext } from '../../core/prisma-context.js';
 
 const MAX_REVISION_ATTEMPTS = 3;
-
-// 声明 prisma 变量类型
-let prisma: PrismaClient | undefined;
-
-export function setValidatorPrisma(client: PrismaClient) {
-  prisma = client;
-}
 
 export function shouldContinueValidating(state: TutorialGenState): 'revise' | 'finish' {
   // 如果状态是 WRITING，说明需要修订
@@ -25,12 +19,12 @@ export function shouldContinueValidating(state: TutorialGenState): 'revise' | 'f
 export async function validatorNode(
   state: TutorialGenState
 ): Promise<Partial<TutorialGenState>> {
-  if (!prisma) {
-    throw new Error('Prisma client not set. Call setValidatorPrisma() before running the graph.');
+  if (!hasPrismaContext()) {
+    throw new Error('Prisma client not set. Call setPrismaContext() before running the graph.');
   }
 
   // 获取所有章节
-  const chapters = await prisma.chapter.findMany({
+  const chapters = await getPrismaContext().chapter.findMany({
     where: { generationId: state.generationId },
     orderBy: { order: 'asc' },
   });
@@ -40,7 +34,7 @@ export async function validatorNode(
   }
 
   // 获取搜索结果用于验证上下文
-  const searchResults = await prisma.searchResult.findMany({
+  const searchResults = await getPrismaContext().searchResult.findMany({
     where: { generationId: state.generationId },
     select: { title: true, url: true, snippet: true },
   });
@@ -123,7 +117,7 @@ export async function validatorNode(
 
       // 更新章节验证状态（只有在新验证或发现新代码问题时）
       if (existingIssues.length === 0 || issues.length !== existingIssues.length) {
-        await prisma.chapter.update({
+        await getPrismaContext().chapter.update({
           where: { id: chapter.id },
           data: {
             validationIssues: issues as any,

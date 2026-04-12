@@ -1,6 +1,7 @@
 import { TutorialGenState } from '../state.js';
 import { logger } from '../../core/logger.js';
-import { PrismaClient, ReviewStage, ReviewAction, GenerationStatus } from '@prisma/client';
+import { ReviewStage, ReviewAction, GenerationStatus } from '@prisma/client';
+import { getPrismaContext, hasPrismaContext } from '../../core/prisma-context.js';
 
 // Clarification action types
 export type ClarificationAction =
@@ -9,12 +10,6 @@ export type ClarificationAction =
   | 'SKIP_CLARIFICATION'
   | 'REGENERATE_SCHEMES';
 
-let prisma: PrismaClient | undefined;
-
-export function setHumanReviewPrisma(client: PrismaClient) {
-  prisma = client;
-}
-
 /**
  * 人工审核检查节点
  * 检查当前是否有待审核项，根据审核结果决定下一步
@@ -22,8 +17,8 @@ export function setHumanReviewPrisma(client: PrismaClient) {
 export async function humanReviewNode(
   state: TutorialGenState
 ): Promise<Partial<TutorialGenState>> {
-  if (!prisma) {
-    throw new Error('Prisma client not set. Call setHumanReviewPrisma() before running the graph.');
+  if (!hasPrismaContext()) {
+    throw new Error('Prisma client not set. Call setPrismaContext() before running the graph.');
   }
 
   logger.info({
@@ -42,7 +37,7 @@ export async function humanReviewNode(
     }
 
     // 获取当前审核记录的状态
-    const review = await prisma.generationReview.findUnique({
+    const review = await getPrismaContext().generationReview.findUnique({
       where: { id: state.pendingReviewId },
     });
 
@@ -112,8 +107,6 @@ async function handleApprove(
   state: TutorialGenState,
   stage: ReviewStage
 ): Promise<Partial<TutorialGenState>> {
-  if (!prisma) throw new Error('Prisma not set');
-
   logger.info({ stage, generationId: state.generationId }, 'Review approved, proceeding to next stage');
 
   let nextStatus: GenerationStatus;
@@ -132,7 +125,7 @@ async function handleApprove(
 
     case ReviewStage.CHAPTER_REVIEW:
       // 检查是否还有下一章需要写
-      const chapters = await prisma.chapter.findMany({
+      const chapters = await getPrismaContext().chapter.findMany({
         where: { generationId: state.generationId },
         orderBy: { order: 'asc' },
       });
@@ -156,7 +149,7 @@ async function handleApprove(
       break;
 
     case ReviewStage.REQUIREMENT_CLARIFICATION: {
-      const review = await prisma.generationReview.findUnique({
+      const review = await getPrismaContext().generationReview.findUnique({
         where: { id: state.pendingReviewId! },
       });
       const reviewData = review?.reviewData as Record<string, any> | undefined;
@@ -179,7 +172,7 @@ async function handleApprove(
   }
 
   // 更新任务状态
-  await prisma.tutorialGeneration.update({
+  await getPrismaContext().tutorialGeneration.update({
     where: { id: state.generationId },
     data: {
       ...updateData,
@@ -201,11 +194,9 @@ async function handleApprove(
  * 审核拒绝，终止流程
  */
 async function handleReject(state: TutorialGenState): Promise<Partial<TutorialGenState>> {
-  if (!prisma) throw new Error('Prisma not set');
-
   logger.info({ generationId: state.generationId }, 'Review rejected, terminating workflow');
 
-  await prisma.tutorialGeneration.update({
+  await getPrismaContext().tutorialGeneration.update({
     where: { id: state.generationId },
     data: {
       status: GenerationStatus.REJECTED,
@@ -234,8 +225,6 @@ async function handleClarificationAction(
   stage: ReviewStage,
   clarificationAction: ClarificationAction
 ): Promise<Partial<TutorialGenState>> {
-  if (!prisma) throw new Error('Prisma not set');
-
   logger.info({
     clarificationAction,
     stage,
@@ -246,7 +235,7 @@ async function handleClarificationAction(
     case 'CLARIFICATION_ANSWERED':
     case 'SKIP_CLARIFICATION': {
       // 用户已回答或跳过，清除当前审核记录，让流程继续到 requirementClarification 节点
-      await prisma.tutorialGeneration.update({
+      await getPrismaContext().tutorialGeneration.update({
         where: { id: state.generationId },
         data: {
           currentReviewId: null,
@@ -262,7 +251,7 @@ async function handleClarificationAction(
 
     case 'REGENERATE_SCHEMES': {
       // 清除已生成的方案，保留回答，让用户继续等待新方案
-      await prisma.tutorialGeneration.update({
+      await getPrismaContext().tutorialGeneration.update({
         where: { id: state.generationId },
         data: {
           proposedSchemes: undefined,
@@ -291,8 +280,6 @@ async function handleRegenerate(
   state: TutorialGenState,
   review: { stage: ReviewStage; comment: string | null }
 ): Promise<Partial<TutorialGenState>> {
-  if (!prisma) throw new Error('Prisma not set');
-
   logger.info({
     stage: review.stage,
     comment: review.comment,
@@ -314,7 +301,7 @@ async function handleRegenerate(
     case ReviewStage.CHAPTER_REVIEW:
       backToStatus = GenerationStatus.WRITING;
       // 重置当前章节状态以便重新生成
-      await prisma.chapter.updateMany({
+      await getPrismaContext().chapter.updateMany({
         where: {
           generationId: state.generationId,
           order: state.currentChapterIndex,
@@ -325,14 +312,14 @@ async function handleRegenerate(
         },
       });
       // 删除该章节的sections
-      const chapter = await prisma.chapter.findFirst({
+      const chapter = await getPrismaContext().chapter.findFirst({
         where: {
           generationId: state.generationId,
           order: state.currentChapterIndex,
         },
       });
       if (chapter) {
-        await prisma.section.deleteMany({
+        await getPrismaContext().section.deleteMany({
           where: { chapterId: chapter.id },
         });
       }
@@ -345,7 +332,7 @@ async function handleRegenerate(
     case ReviewStage.REQUIREMENT_CLARIFICATION: {
       backToStatus = GenerationStatus.PENDING_REVIEW;
       // 清除已生成的方案，保留回答
-      await prisma.tutorialGeneration.update({
+      await getPrismaContext().tutorialGeneration.update({
         where: { id: state.generationId },
         data: {
           proposedSchemes: undefined,
@@ -359,7 +346,7 @@ async function handleRegenerate(
   }
 
   // 更新任务状态
-  await prisma.tutorialGeneration.update({
+  await getPrismaContext().tutorialGeneration.update({
     where: { id: state.generationId },
     data: {
       status: backToStatus,
@@ -388,9 +375,7 @@ export async function createChapterReview(
   chapterContent: string,
   chapterId: string
 ) {
-  if (!prisma) throw new Error('Prisma not set');
-
-  return prisma.generationReview.create({
+  return getPrismaContext().generationReview.create({
     data: {
       generationId,
       stage: ReviewStage.CHAPTER_REVIEW,

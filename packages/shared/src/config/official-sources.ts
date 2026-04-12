@@ -1,11 +1,5 @@
-import { SourceType, PrismaClient } from '@prisma/client';
-
-// Prisma client instance for database queries
-let prisma: PrismaClient | undefined;
-
-export function setOfficialSourcesPrisma(client: PrismaClient) {
-  prisma = client;
-}
+import { SourceType } from '@prisma/client';
+import { getPrismaContext, hasPrismaContext } from '../core/prisma-context.js';
 
 export interface SourcePattern {
   pattern: RegExp;
@@ -266,15 +260,13 @@ export function calculateRelevance(
  */
 export async function getSearchResultsForPlanner(
   generationId: string,
-  maxResults: number = RESEARCH_CONFIG.maxResultsForPlanner,
-  prismaClient?: PrismaClient
+  maxResults: number = RESEARCH_CONFIG.maxResultsForPlanner
 ): Promise<Array<{ title: string; url: string; snippet: string; isOfficial: boolean; sourceType: SourceType; domainScore: number }>> {
-  const client = prismaClient ?? prisma;
-  if (!client) {
-    throw new Error('PrismaClient not available. Call setOfficialSourcesPrisma() first or pass prismaClient parameter.');
+  if (!hasPrismaContext()) {
+    throw new Error('Prisma client not set. Call setPrismaContext() before running.');
   }
 
-  const results = await client.searchResult.findMany({
+  const results = await getPrismaContext().searchResult.findMany({
     where: { generationId },
     orderBy: [
       { isOfficial: 'desc' },

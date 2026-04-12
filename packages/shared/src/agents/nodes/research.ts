@@ -3,32 +3,26 @@ import { webSearch, SearchQuery } from '../../tools/web-search.js';
 import { generateSearchQueriesPrompt } from '../prompts/research.js';
 import { TutorialGenState } from '../state.js';
 import { logger } from '../../core/logger.js';
-import { PrismaClient, GenerationStatus, SourceType, ReviewStage } from '@prisma/client';
+import { GenerationStatus, SourceType, ReviewStage } from '@prisma/client';
 import {
   scoreSearchResults,
   selectDiverseResults,
   RESEARCH_CONFIG,
 } from '../../config/official-sources.js';
-
-// 声明 prisma 变量类型
-let prisma: PrismaClient | undefined;
-
-export function setResearchPrisma(client: PrismaClient) {
-  prisma = client;
-}
+import { getPrismaContext, hasPrismaContext } from '../../core/prisma-context.js';
 
 export async function researchNode(
   state: TutorialGenState
 ): Promise<Partial<TutorialGenState>> {
   logger.info({ topic: state.topic, generationId: state.generationId }, 'Starting research node');
 
-  if (!prisma) {
-    throw new Error('Prisma client not set. Call setResearchPrisma() before running the graph.');
+  if (!hasPrismaContext()) {
+    throw new Error('Prisma client not set. Call setPrismaContext() before running the graph.');
   }
 
   try {
     // 幂等性检查：如果已有审核通过的research结果，直接返回
-    const generation = await prisma.tutorialGeneration.findUnique({
+    const generation = await getPrismaContext().tutorialGeneration.findUnique({
       where: { id: state.generationId },
       select: { researchApproved: true },
     });
@@ -41,7 +35,7 @@ export async function researchNode(
     }
 
     // 检查是否已有搜索结果（可能是重新生成）
-    const existingResults = await prisma.searchResult.count({
+    const existingResults = await getPrismaContext().searchResult.count({
       where: { generationId: state.generationId },
     });
 
@@ -126,14 +120,14 @@ export async function researchNode(
     );
 
     // 保存搜索结果到数据库（使用事务）
-    await prisma!.$transaction([
+    await getPrismaContext().$transaction([
       // 如果是重新生成，先删除旧结果
-      prisma.searchResult.deleteMany({
+      getPrismaContext().searchResult.deleteMany({
         where: { generationId: state.generationId },
       }),
       // 插入新结果
       ...selectedResults.map((result) =>
-        prisma!.searchResult.create({
+        getPrismaContext().searchResult.create({
           data: {
             generationId: state.generationId,
             title: result.title,
@@ -149,7 +143,7 @@ export async function researchNode(
     ]);
 
     // 创建人工审核记录
-    const review = await prisma.generationReview.create({
+    const review = await getPrismaContext().generationReview.create({
       data: {
         generationId: state.generationId,
         stage: ReviewStage.RESEARCH_REVIEW,
@@ -171,7 +165,7 @@ export async function researchNode(
     });
 
     // 更新任务状态为待审核
-    await prisma.tutorialGeneration.update({
+    await getPrismaContext().tutorialGeneration.update({
       where: { id: state.generationId },
       data: {
         status: GenerationStatus.PENDING_REVIEW,
@@ -243,11 +237,11 @@ export async function getSearchResultsForPlanner(
   generationId: string,
   maxResults: number = RESEARCH_CONFIG.maxResultsForPlanner
 ): Promise<Array<{ title: string; url: string; snippet: string; isOfficial: boolean; sourceType: SourceType; domainScore: number }>> {
-  if (!prisma) {
+  if (!hasPrismaContext()) {
     throw new Error('Prisma client not set');
   }
 
-  const results = await prisma.searchResult.findMany({
+  const results = await getPrismaContext().searchResult.findMany({
     where: { generationId },
     orderBy: [
       { isOfficial: 'desc' },

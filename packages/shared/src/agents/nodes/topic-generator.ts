@@ -2,21 +2,15 @@ import { getModel } from '../../core/model-factory.js';
 import { generateTopicPrompt } from '../prompts/topic-generator.js';
 import { TutorialGenState } from '../state.js';
 import { logger } from '../../core/logger.js';
-import { PrismaClient } from '@prisma/client';
-
-let prisma: PrismaClient | undefined;
-
-export function setTopicGeneratorPrisma(client: PrismaClient) {
-  prisma = client;
-}
+import { getPrismaContext, hasPrismaContext } from '../../core/prisma-context.js';
 
 export async function topicGeneratorNode(
   state: TutorialGenState
 ): Promise<Partial<TutorialGenState>> {
   logger.info({ generationId: state.generationId }, 'Starting topic generation node');
 
-  if (!prisma) {
-    throw new Error('Prisma client not set. Call setTopicGeneratorPrisma() before running the graph.');
+  if (!hasPrismaContext()) {
+    throw new Error('Prisma client not set. Call setPrismaContext() before running the graph.');
   }
 
   try {
@@ -27,7 +21,7 @@ export async function topicGeneratorNode(
     }
 
     // 获取 skillDescription
-    const generation = await prisma.tutorialGeneration.findUnique({
+    const generation = await getPrismaContext().tutorialGeneration.findUnique({
       where: { id: state.generationId },
       select: { skillDescription: true, targetAudience: true },
     });
@@ -50,7 +44,7 @@ export async function topicGeneratorNode(
     logger.info({ topic: generatedTopic, generationId: state.generationId }, 'Generated topic from skill description');
 
     // 更新数据库中的 topic
-    await prisma.tutorialGeneration.update({
+    await getPrismaContext().tutorialGeneration.update({
       where: { id: state.generationId },
       data: { topic: generatedTopic },
     });

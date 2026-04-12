@@ -15,14 +15,9 @@ import {
   plannerReviewerNode,
   shouldContinueReview,
 } from "./nodes/planner-reviewer.js";
-import {
-  topicGeneratorNode,
-  setTopicGeneratorPrisma,
-} from "./nodes/topic-generator.js";
-import {
-  requirementClarificationNode,
-  setClarificationPrisma,
-} from "./nodes/clarification.js";
+import { topicGeneratorNode } from "./nodes/topic-generator.js";
+import { requirementClarificationNode } from "./nodes/clarification.js";
+import { setPrismaContext } from "../core/prisma-context.js";
 import { PrismaCheckpointer } from "./checkpointer.js";
 import { PrismaClient, ReviewStage } from "@prisma/client";
 import { GenerationStatus } from "@prisma/client";
@@ -186,9 +181,8 @@ const TutorialState = Annotation.Root({
 });
 
 export function createTutorialGraph(prisma: PrismaClient) {
-  // 设置各节点的 Prisma 客户端
-  setTopicGeneratorPrisma(prisma);
-  setClarificationPrisma(prisma);
+  // 设置全局 Prisma 上下文
+  setPrismaContext(prisma);
 
   const checkpointer = new PrismaCheckpointer(prisma);
 
