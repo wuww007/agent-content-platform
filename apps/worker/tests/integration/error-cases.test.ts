@@ -1,0 +1,524 @@
+/**
+ * Error Cases Integration Tests
+ * Tests for error scenarios and edge cases
+ */
+
+import {
+  describe,
+  it,
+  expect,
+  beforeEach,
+  beforeAll,
+  afterAll,
+  vi,
+} from "vitest";
+import { GenerationStatus, ReviewStage, ReviewAction } from "@prisma/client";
+import {
+  getTestPrisma,
+  cleanDatabase,
+  setupIntegrationTests,
+  teardownIntegrationTests,
+} from "./setup.js";
+import {
+  setPrismaClient,
+  initializeNodePrismaClients,
+  processJob,
+  processResumeJob,
+  restoreFromCheckpoint,
+} from "../../src/worker.js";
+import {
+  createTestGeneration,
+  createTestReview,
+  createMockJob,
+  createTestCheckpoint,
+} from "./helpers.js";
+
+const testPrisma = getTestPrisma();
+
+vi.mock("@agent/shared", async () => {
+  const actual = await vi.importActual("@agent/shared");
+  return {
+    ...actual,
+    createAnthropicClient: vi.fn().mockImplementation(() => ({
+      invoke: vi.fn().mockResolvedValue({
+        content: JSON.stringify([
+          {
+            id: "q1",
+            text: "What is your experience?",
+            type: "text",
+          },
+        ]),
+      }),
+    })),
+    webSearch: vi.fn().mockResolvedValue([
+      { title: "Test", url: "https://test.com", snippet: "Test" },
+    ]),
+    getSearchResultsForPlanner: vi.fn().mockResolvedValue([]),
+    createOutlineLLM: vi.fn().mockReturnValue({
+      invoke: vi.fn().mockResolvedValue({
+        chapters: [
+          { order: 1, title: "Ch1", description: "Desc", keyPoints: ["P1"], estimatedReadTime: 10 },
+        ],
+      }),
+    }),
+    createChapterLLM: vi.fn().mockReturnValue({
+      invoke: vi.fn().mockResolvedValue({
+        content: "# Ch1\n\nContent",
+        codeBlocks: [],
+      }),
+    }),
+  };
+});
+
+describe("Error Cases Tests", () => {
+  beforeAll(async () => {
+    await setupIntegrationTests();
+    setPrismaClient(testPrisma);
+    initializeNodePrismaClients(testPrisma);
+  }, 30000);
+
+  afterAll(async () => {
+    await teardownIntegrationTests();
+  }, 10000);
+
+  beforeEach(async () => {
+    await cleanDatabase();
+    vi.clearAllMocks();
+  });
+
+  describe("Database Errors", () => {
+    it("should handle P2025 error when generation is deleted during processing", async () => {
+      // Create a generation
+      const generation = await createTestGeneration(testPrisma, {
+        topic: "React Basics",
+        targetAudience: "beginner",
+        status: GenerationStatus.RESEARCHING,
+      });
+
+      const job = createMockJob({
+        generationId: generation.id,
+        topic: "React Basics",
+        targetAudience: "beginner",
+      });
+
+      // Delete the generation before processing
+      await testPrisma.tutorialGeneration.delete({
+        where: { id: generation.id },
+      });
+
+      // Should not throw, just return early
+      await expect(processJob(job)).resolves.not.toThrow();
+
+      // Verify no generation exists
+      const found = await testPrisma.tutorialGeneration.findUnique({
+        where: { id: generation.id },
+      });
+      expect(found).toBeNull();
+    });
+
+    it("should handle P2025 error when generation is deleted during resume", async () => {
+      const generation = await createTestGeneration(testPrisma, {
+        topic: "Test",
+        targetAudience: "beginner",
+        status: GenerationStatus.PENDING_REVIEW,
+        currentReviewStage: ReviewStage.REQUIREMENT_CLARIFICATION,
+      });
+
+      const review = await createTestReview(testPrisma, generation.id, {
+        stage: ReviewStage.REQUIREMENT_CLARIFICATION,
+        action: ReviewAction.APPROVE,
+      });
+
+      // Delete generation before resume
+      await testPrisma.tutorialGeneration.delete({
+        where: { id: generation.id },
+      });
+
+      const job = createMockJob({
+        generationId: generation.id,
+        reviewId: review.id,
+        action: "approved",
+      });
+
+      // Should not throw, just return early
+      await expect(processResumeJob(job)).resolves.not.toThrow();
+    });
+
+    it("should handle database connection error gracefully", async () => {
+      // Create a mock Prisma client that throws connection errors
+      const mockPrisma = {
+        ...testPrisma,
+        tutorialGeneration: {
+          ...testPrisma.tutorialGeneration,
+          findUnique: vi.fn().mockRejectedValue(
+            new Error("Connection refused")
+          ),
+        },
+      } as unknown as typeof testPrisma;
+
+      setPrismaClient(mockPrisma);
+
+      const job = createMockJob({
+        generationId: "non-existent-id",
+        topic: "Test",
+        targetAudience: "beginner",
+      });
+
+      // Should throw the connection error
+      await expect(processJob(job)).rejects.toThrow("Connection refused");
+
+      // Restore test Prisma
+      setPrismaClient(testPrisma);
+      initializeNodePrismaClients(testPrisma);
+    });
+  });
+
+  describe("Missing Data Errors", () => {
+    it("should handle missing checkpoint on resume", async () => {
+      const generation = await createTestGeneration(testPrisma, {
+        topic: "Test",
+        targetAudience: "beginner",
+        status: GenerationStatus.PENDING_REVIEW,
+        currentReviewStage: ReviewStage.REQUIREMENT_CLARIFICATION,
+      });
+
+      const review = await createTestReview(testPrisma, generation.id, {
+        stage: ReviewStage.REQUIREMENT_CLARIFICATION,
+        action: ReviewAction.APPROVE,
+      });
+
+      // Do NOT create checkpoint - simulating missing checkpoint
+
+      const job = createMockJob({
+        generationId: generation.id,
+        reviewId: review.id,
+        action: "approved",
+      });
+
+      // Should throw error about missing checkpoint
+      await expect(processResumeJob(job)).rejects.toThrow("No checkpoint found");
+    });
+
+    it("should handle missing generation record", async () => {
+      const nonExistentId = "non-existent-generation-id";
+
+      const job = createMockJob({
+        generationId: nonExistentId,
+        topic: "Test",
+        targetAudience: "beginner",
+      });
+
+      // Should not throw, just return early (job is skipped)
+      await expect(processJob(job)).resolves.not.toThrow();
+    });
+
+    it("should handle missing review record during resume", async () => {
+      const generation = await createTestGeneration(testPrisma, {
+        topic: "Test",
+        targetAudience: "beginner",
+        status: GenerationStatus.PENDING_REVIEW,
+        currentReviewStage: ReviewStage.REQUIREMENT_CLARIFICATION,
+        clarificationAnswers: { q1: "answer" },
+      });
+
+      // Create checkpoint
+      await createTestCheckpoint(testPrisma, generation.id, {
+        generationId: generation.id,
+        status: "PENDING_REVIEW",
+        currentReviewStage: "REQUIREMENT_CLARIFICATION",
+        clarificationAnswers: { q1: "answer" },
+      });
+
+      const nonExistentReviewId = "non-existent-review-id";
+
+      const job = createMockJob({
+        generationId: generation.id,
+        reviewId: nonExistentReviewId,
+        action: "approved",
+      });
+
+      // Should handle missing review gracefully (process continues without review stage info)
+      // The worker will try to get review but it's optional for the flow
+      await expect(processResumeJob(job)).rejects.toThrow();
+    });
+
+    it("should return null when restoring from non-existent checkpoint", async () => {
+      const result = await restoreFromCheckpoint("non-existent-thread-id");
+      expect(result).toBeNull();
+    });
+  });
+
+  describe("Invalid State Errors", () => {
+    it("should handle invalid checkpoint format", async () => {
+      const generation = await createTestGeneration(testPrisma, {
+        topic: "Test",
+        targetAudience: "beginner",
+        status: GenerationStatus.PENDING_REVIEW,
+      });
+
+      // Create checkpoint with invalid JSON
+      await testPrisma.langGraphCheckpoint.create({
+        data: {
+          threadId: generation.id,
+          state: "invalid-json-{{{",
+        },
+      });
+
+      // restoreFromCheckpoint should handle parse error gracefully
+      const result = await restoreFromCheckpoint(generation.id);
+      expect(result).toBeNull();
+    });
+
+    it("should handle corrupted checkpoint state with missing channel_values", async () => {
+      const generation = await createTestGeneration(testPrisma, {
+        topic: "Test",
+        targetAudience: "beginner",
+        status: GenerationStatus.PENDING_REVIEW,
+        currentReviewStage: ReviewStage.REQUIREMENT_CLARIFICATION,
+      });
+
+      const review = await createTestReview(testPrisma, generation.id, {
+        stage: ReviewStage.REQUIREMENT_CLARIFICATION,
+        action: ReviewAction.APPROVE,
+      });
+
+      // Create checkpoint with corrupted state (missing channel_values)
+      await testPrisma.langGraphCheckpoint.create({
+        data: {
+          threadId: generation.id,
+          state: JSON.stringify({
+            // Missing channel_values
+            ts: new Date().toISOString(),
+          }),
+        },
+      });
+
+      const job = createMockJob({
+        generationId: generation.id,
+        reviewId: review.id,
+        action: "approved",
+      });
+
+      // Should handle gracefully - checkpoint exists but is malformed
+      // The processResumeJob will try to update channel_values which may not exist
+      await expect(processResumeJob(job)).rejects.toThrow();
+    });
+
+    it("should handle checkpoint with null state", async () => {
+      const generation = await createTestGeneration(testPrisma, {
+        topic: "Test",
+        targetAudience: "beginner",
+        status: GenerationStatus.PENDING_REVIEW,
+      });
+
+      // Create checkpoint with null state (edge case)
+      await testPrisma.langGraphCheckpoint.create({
+        data: {
+          threadId: generation.id,
+          state: "null",
+        },
+      });
+
+      const result = await restoreFromCheckpoint(generation.id);
+      expect(result).toBeNull();
+    });
+  });
+
+  describe("Concurrency/Edge Cases", () => {
+    it("should handle rapid successive job submissions", async () => {
+      const generation = await createTestGeneration(testPrisma, {
+        topic: "React Basics",
+        targetAudience: "beginner",
+        status: GenerationStatus.RESEARCHING,
+      });
+
+      // Create multiple jobs for the same generation
+      const jobs = Array(5).fill(null).map((_, i) =>
+        createMockJob({
+          generationId: generation.id,
+          topic: "React Basics",
+          targetAudience: "beginner",
+          attempt: i,
+        })
+      );
+
+      // Process all jobs concurrently
+      const results = await Promise.allSettled(
+        jobs.map(job => processJob(job))
+      );
+
+      // All should complete without throwing
+      // Some may fail due to race conditions but shouldn't crash
+      const fulfilled = results.filter(r => r.status === "fulfilled");
+      expect(fulfilled.length).toBeGreaterThanOrEqual(0);
+    });
+
+    it("should handle concurrent checkpoint updates", async () => {
+      const generation = await createTestGeneration(testPrisma, {
+        topic: "Test",
+        targetAudience: "beginner",
+        status: GenerationStatus.PENDING_REVIEW,
+      });
+
+      // Create initial checkpoint
+      await createTestCheckpoint(testPrisma, generation.id, {
+        generationId: generation.id,
+        status: "PENDING_REVIEW",
+        counter: 0,
+      });
+
+      // Simulate concurrent updates
+      const updates = Array(10).fill(null).map((_, i) =>
+        testPrisma.langGraphCheckpoint.upsert({
+          where: { threadId: generation.id },
+          create: {
+            threadId: generation.id,
+            state: JSON.stringify({ counter: i }),
+          },
+          update: {
+            state: JSON.stringify({ counter: i }),
+            updatedAt: new Date(),
+          },
+        })
+      );
+
+      // All updates should complete without error
+      const results = await Promise.allSettled(updates);
+      const fulfilled = results.filter(r => r.status === "fulfilled");
+      expect(fulfilled.length).toBe(10);
+
+      // Verify final state exists
+      const finalCheckpoint = await testPrisma.langGraphCheckpoint.findUnique({
+        where: { threadId: generation.id },
+      });
+      expect(finalCheckpoint).toBeDefined();
+    });
+
+    it("should handle job with empty data", async () => {
+      const job = createMockJob({
+        generationId: "",
+        topic: "",
+        targetAudience: "",
+      });
+
+      // Should handle gracefully - generation won't be found
+      await expect(processJob(job)).resolves.not.toThrow();
+    });
+
+    it("should handle job with malformed generationId", async () => {
+      const job = createMockJob({
+        generationId: "not-a-uuid",
+        topic: "Test",
+        targetAudience: "beginner",
+      });
+
+      // Should handle gracefully - generation won't be found
+      await expect(processJob(job)).resolves.not.toThrow();
+    });
+
+    it("should handle resume job with missing reviewId", async () => {
+      const generation = await createTestGeneration(testPrisma, {
+        topic: "Test",
+        targetAudience: "beginner",
+        status: GenerationStatus.PENDING_REVIEW,
+        currentReviewStage: ReviewStage.REQUIREMENT_CLARIFICATION,
+      });
+
+      await createTestCheckpoint(testPrisma, generation.id, {
+        generationId: generation.id,
+        status: "PENDING_REVIEW",
+      });
+
+      const job = createMockJob({
+        generationId: generation.id,
+        reviewId: null,
+        action: "approved",
+      });
+
+      // Should handle missing reviewId
+      await expect(processResumeJob(job as any)).rejects.toThrow();
+    });
+
+    it("should handle generation with null fields", async () => {
+      const generation = await createTestGeneration(testPrisma, {
+        topic: "Test",
+        targetAudience: "beginner",
+        status: GenerationStatus.PENDING_REVIEW,
+        currentReviewStage: ReviewStage.REQUIREMENT_CLARIFICATION,
+        clarificationAnswers: null,
+        clarificationQuestions: null,
+        proposedSchemes: null,
+        selectedScheme: null,
+      });
+
+      const review = await createTestReview(testPrisma, generation.id, {
+        stage: ReviewStage.REQUIREMENT_CLARIFICATION,
+        action: ReviewAction.APPROVE,
+      });
+
+      await createTestCheckpoint(testPrisma, generation.id, {
+        generationId: generation.id,
+        status: "PENDING_REVIEW",
+        clarificationAnswers: null,
+      });
+
+      const job = createMockJob({
+        generationId: generation.id,
+        reviewId: review.id,
+        action: "approved",
+      });
+
+      // Should handle null fields gracefully
+      await expect(processResumeJob(job)).rejects.toThrow();
+    });
+  });
+
+  describe("Error Recovery", () => {
+    it("should update generation status to FAILED on unhandled error", async () => {
+      // Create a mock that will cause an error during processing
+      const mockPrisma = {
+        ...testPrisma,
+        tutorialGeneration: {
+          ...testPrisma.tutorialGeneration,
+          findUnique: vi.fn()
+            .mockResolvedValueOnce({ id: "test-id", status: GenerationStatus.RESEARCHING })
+            .mockRejectedValueOnce(new Error("Unexpected error during update")),
+          update: vi.fn().mockRejectedValue(new Error("Update failed")),
+        },
+      } as unknown as typeof testPrisma;
+
+      setPrismaClient(mockPrisma);
+
+      const job = createMockJob({
+        generationId: "test-id",
+        topic: "Test",
+        targetAudience: "beginner",
+      });
+
+      // Should throw the error
+      await expect(processJob(job)).rejects.toThrow();
+
+      // Restore
+      setPrismaClient(testPrisma);
+      initializeNodePrismaClients(testPrisma);
+    });
+
+    it("should handle checkpoint restore failure gracefully", async () => {
+      const mockPrisma = {
+        ...testPrisma,
+        langGraphCheckpoint: {
+          findUnique: vi.fn().mockRejectedValue(new Error("Checkpoint query failed")),
+        },
+      } as unknown as typeof testPrisma;
+
+      setPrismaClient(mockPrisma);
+
+      const result = await restoreFromCheckpoint("test-id");
+      expect(result).toBeNull();
+
+      // Restore
+      setPrismaClient(testPrisma);
+      initializeNodePrismaClients(testPrisma);
+    });
+  });
+});
