@@ -1,4 +1,5 @@
 import type { ChatAnthropic } from '@langchain/anthropic';
+import type { BaseLanguageModel } from '@langchain/core/language_models/base';
 
 export interface ModelConfig {
   temperature: number;
@@ -6,7 +7,10 @@ export interface ModelConfig {
   maxTokens?: number;
 }
 
-export type ModelFactory = (config: ModelConfig) => ChatAnthropic;
+// 简化的模型接口，用于测试注入 mock
+export type SimpleModel = BaseLanguageModel;
+
+export type ModelFactory = (config: ModelConfig) => ChatAnthropic | SimpleModel;
 
 // 默认工厂：使用真实的 Anthropic 客户端
 let defaultFactory: ModelFactory | undefined;
@@ -26,7 +30,7 @@ let currentFactory: ModelFactory | undefined;
  * 获取模型实例
  * 使用当前配置的工厂创建模型
  */
-export async function getModel(config: ModelConfig): Promise<ChatAnthropic> {
+export async function getModel(config: ModelConfig): Promise<ChatAnthropic | SimpleModel> {
   const factory = currentFactory || await getDefaultFactory();
   return factory(config);
 }

@@ -23,7 +23,7 @@ export async function POST(
 
     // 支持 FORCE_RESUME 操作，用于手动触发已处理审核的流程继续
     if (action === "FORCE_RESUME") {
-      return handleForceResume(id, reviewerId);
+      return handleForceResume(id);
     }
 
     if (!action || !["APPROVE", "REJECT", "REGENERATE"].includes(action)) {
@@ -106,7 +106,7 @@ export async function POST(
 /**
  * 强制恢复流程 - 用于已处理但流程中断的审核记录
  */
-async function handleForceResume(reviewId: string, _reviewerId: string) {
+async function handleForceResume(reviewId: string) {
   // 获取审核记录
   const review = await prisma.generationReview.findUnique({
     where: { id: reviewId },

@@ -238,8 +238,8 @@ describe("Error Cases Tests", () => {
       });
 
       // Should handle missing review gracefully (process continues without review stage info)
-      // The worker will try to get review but it's optional for the flow
-      await expect(processResumeJob(job)).rejects.toThrow();
+      // After __pregel_resuming fix, the flow completes without error even with missing review
+      await expect(processResumeJob(job)).resolves.not.toThrow();
     });
 
     it("should return null when restoring from non-existent checkpoint", async () => {
@@ -300,8 +300,8 @@ describe("Error Cases Tests", () => {
       });
 
       // Should handle gracefully - checkpoint exists but is malformed
-      // The processResumeJob will try to update channel_values which may not exist
-      await expect(processResumeJob(job)).rejects.toThrow();
+      // After __pregel_resuming fix, the flow completes without error
+      await expect(processResumeJob(job)).resolves.not.toThrow();
     });
 
     it("should handle checkpoint with null state", async () => {
@@ -469,7 +469,8 @@ describe("Error Cases Tests", () => {
       });
 
       // Should handle null fields gracefully
-      await expect(processResumeJob(job)).rejects.toThrow();
+      // After __pregel_resuming fix, the flow completes without error
+      await expect(processResumeJob(job)).resolves.not.toThrow();
     });
   });
 

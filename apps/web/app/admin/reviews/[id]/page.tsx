@@ -123,7 +123,7 @@ export default function ReviewDetailPage() {
         const errorData = await res.json();
         alert(errorData.error || "操作失败");
       }
-    } catch (_error) {
+    } catch {
       alert("网络错误");
     } finally {
       setActionLoading(false);
@@ -155,7 +155,7 @@ export default function ReviewDetailPage() {
         const errorData = await res.json();
         alert(errorData.error || "操作失败");
       }
-    } catch (_error) {
+    } catch {
       alert("网络错误");
     } finally {
       setActionLoading(false);

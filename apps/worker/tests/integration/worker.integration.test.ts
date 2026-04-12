@@ -53,54 +53,62 @@ vi.mock("@agent/shared", async () => {
     ]),
     // Mock core LLM tools
     createAnthropicClient: vi.fn(() => {
-      console.log('[MOCK] createAnthropicClient called at', new Date().toISOString());
+      console.log(
+        "[MOCK] createAnthropicClient called at",
+        new Date().toISOString(),
+      );
       return {
         invoke: vi.fn().mockImplementation((prompt: string) => {
-          console.log('[MOCK] invoke called, prompt length:', prompt?.length, 'includes 澄清问题:', prompt?.includes('澄清问题'));
+          console.log(
+            "[MOCK] invoke called, prompt length:",
+            prompt?.length,
+            "includes 澄清问题:",
+            prompt?.includes("澄清问题"),
+          );
           // Clarification questions prompt - return array format
-          if (prompt?.includes('澄清问题')) {
+          if (prompt?.includes("澄清问题")) {
             return Promise.resolve({
               content: JSON.stringify([
                 {
-                  id: 'experience',
-                  text: 'What is your experience level?',
-                  type: 'single_choice',
+                  id: "experience",
+                  text: "What is your experience level?",
+                  type: "single_choice",
                   options: [
-                    { value: 'beginner', label: 'Beginner' },
-                    { value: 'advanced', label: 'Advanced' },
+                    { value: "beginner", label: "Beginner" },
+                    { value: "advanced", label: "Advanced" },
                   ],
                 },
                 {
-                  id: 'interests',
-                  text: 'Which topics interest you most?',
-                  type: 'text',
+                  id: "interests",
+                  text: "Which topics interest you most?",
+                  type: "text",
                 },
               ]),
             });
           }
           // Scheme generation prompt - return array format
-          if (prompt?.includes('教程方案')) {
+          if (prompt?.includes("教程方案")) {
             return Promise.resolve({
               content: JSON.stringify([
                 {
-                  id: 'scheme-1',
-                  title: 'Beginner TypeScript Guide',
-                  description: 'A comprehensive guide for beginners',
-                  targetAudience: 'beginner',
-                  learningObjectives: ['Learn basics', 'Build projects'],
-                  estimatedDuration: '8 hours',
-                  prerequisites: ['JavaScript basics'],
-                  searchKeywords: ['typescript', 'beginner'],
+                  id: "scheme-1",
+                  title: "Beginner TypeScript Guide",
+                  description: "A comprehensive guide for beginners",
+                  targetAudience: "beginner",
+                  learningObjectives: ["Learn basics", "Build projects"],
+                  estimatedDuration: "8 hours",
+                  prerequisites: ["JavaScript basics"],
+                  searchKeywords: ["typescript", "beginner"],
                 },
                 {
-                  id: 'scheme-2',
-                  title: 'Advanced TypeScript Patterns',
-                  description: 'Deep dive into advanced patterns',
-                  targetAudience: 'advanced',
-                  learningObjectives: ['Master generics', 'Understand mixins'],
-                  estimatedDuration: '12 hours',
-                  prerequisites: ['TypeScript basics'],
-                  searchKeywords: ['typescript', 'advanced', 'generics'],
+                  id: "scheme-2",
+                  title: "Advanced TypeScript Patterns",
+                  description: "Deep dive into advanced patterns",
+                  targetAudience: "advanced",
+                  learningObjectives: ["Master generics", "Understand mixins"],
+                  estimatedDuration: "12 hours",
+                  prerequisites: ["TypeScript basics"],
+                  searchKeywords: ["typescript", "advanced", "generics"],
                 },
               ]),
             });
@@ -209,9 +217,12 @@ describe("Worker Integration Tests", () => {
     initializeNodePrismaClients(testPrisma);
     // Inject mock model factory
     const { setModelFactory } = await import("@agent/shared");
-    setModelFactory(() => ({
-      invoke: mockInvoke,
-    }));
+    setModelFactory(
+      () =>
+        ({
+          invoke: mockInvoke,
+        }) as any,
+    );
   }, 30000);
 
   afterAll(async () => {
@@ -225,18 +236,18 @@ describe("Worker Integration Tests", () => {
     mockInvoke.mockResolvedValue({
       content: JSON.stringify([
         {
-          id: 'experience',
-          text: 'What is your experience level?',
-          type: 'single_choice',
+          id: "experience",
+          text: "What is your experience level?",
+          type: "single_choice",
           options: [
-            { value: 'beginner', label: 'Beginner' },
-            { value: 'advanced', label: 'Advanced' },
+            { value: "beginner", label: "Beginner" },
+            { value: "advanced", label: "Advanced" },
           ],
         },
         {
-          id: 'interests',
-          text: 'Which topics interest you most?',
-          type: 'text',
+          id: "interests",
+          text: "Which topics interest you most?",
+          type: "text",
         },
       ]),
     });
@@ -1313,7 +1324,8 @@ describe("Worker Integration Tests", () => {
           topic: "Advanced TypeScript Patterns",
           targetAudience: "advanced",
           status: GenerationStatus.RESEARCHING,
-          skillDescription: "Advanced TypeScript Patterns including generics, mixins, and type guards",
+          skillDescription:
+            "Advanced TypeScript Patterns including generics, mixins, and type guards",
         },
       });
 

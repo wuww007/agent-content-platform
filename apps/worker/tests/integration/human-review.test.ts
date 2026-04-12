@@ -84,17 +84,10 @@ describe("Human Review Tests", () => {
         action: "approved",
       });
 
-      let error: Error | null = null;
-      try {
-        await processResumeJob(job);
-      } catch (e) {
-        error = e as Error;
-      }
+      // Execute resume job - should complete without error after __pregel_resuming fix
+      await processResumeJob(job);
 
-      // Due to EmptyInputError bug, we verify checkpoint was updated before error
-      expect(error?.message).toContain("__start__");
-
-      // Verify checkpoint was updated with review data before error
+      // Verify checkpoint was updated with review data
       await expectCheckpointState(testPrisma, generation.id, {
         pendingReviewId: review.id,
         currentReviewStage: ReviewStage.RESEARCH_REVIEW,
@@ -130,18 +123,10 @@ describe("Human Review Tests", () => {
         action: "rejected",
       });
 
-      let error: Error | null = null;
-      try {
-        await processResumeJob(job);
-      } catch (e) {
-        error = e as Error;
-      }
+      // Execute resume job - should complete without error after __pregel_resuming fix
+      await processResumeJob(job);
 
-      // Verify error is the expected EmptyInputError
-      expect(error?.message).toContain("__start__");
-
-      // Due to bug, status becomes FAILED instead of REJECTED
-      // But we can verify checkpoint was updated correctly
+      // Verify checkpoint was updated correctly
       await expectCheckpointState(testPrisma, generation.id, {
         pendingReviewId: review.id,
       });
@@ -176,14 +161,8 @@ describe("Human Review Tests", () => {
         action: "regenerate",
       });
 
-      let error: Error | null = null;
-      try {
-        await processResumeJob(job);
-      } catch (e) {
-        error = e as Error;
-      }
-
-      expect(error?.message).toContain("__start__");
+      // Execute resume job - should complete without error after __pregel_resuming fix
+      await processResumeJob(job);
 
       // Verify checkpoint was updated
       await expectCheckpointState(testPrisma, generation.id, {
@@ -223,14 +202,8 @@ describe("Human Review Tests", () => {
         action: "approved",
       });
 
-      let error: Error | null = null;
-      try {
-        await processResumeJob(job);
-      } catch (e) {
-        error = e as Error;
-      }
-
-      expect(error?.message).toContain("__start__");
+      // Execute resume job - should complete without error after __pregel_resuming fix
+      await processResumeJob(job);
 
       // Verify checkpoint was updated
       await expectCheckpointState(testPrisma, generation.id, {
@@ -264,14 +237,8 @@ describe("Human Review Tests", () => {
         action: "rejected",
       });
 
-      let error: Error | null = null;
-      try {
-        await processResumeJob(job);
-      } catch (e) {
-        error = e as Error;
-      }
-
-      expect(error?.message).toContain("__start__");
+      // Execute resume job - should complete without error after __pregel_resuming fix
+      await processResumeJob(job);
 
       // Verify checkpoint was updated
       await expectCheckpointState(testPrisma, generation.id, {
@@ -306,14 +273,8 @@ describe("Human Review Tests", () => {
         action: "regenerate",
       });
 
-      let error: Error | null = null;
-      try {
-        await processResumeJob(job);
-      } catch (e) {
-        error = e as Error;
-      }
-
-      expect(error?.message).toContain("__start__");
+      // Execute resume job - should complete without error after __pregel_resuming fix
+      await processResumeJob(job);
 
       // Verify checkpoint was updated
       await expectCheckpointState(testPrisma, generation.id, {
@@ -393,14 +354,8 @@ describe("Human Review Tests", () => {
         action: "approved",
       });
 
-      let error: Error | null = null;
-      try {
-        await processResumeJob(job);
-      } catch (e) {
-        error = e as Error;
-      }
-
-      expect(error?.message).toContain("__start__");
+      // Execute resume job - should complete without error after __pregel_resuming fix
+      await processResumeJob(job);
 
       // Verify checkpoint was updated
       await expectCheckpointState(testPrisma, generation.id, {
@@ -436,14 +391,8 @@ describe("Human Review Tests", () => {
         action: "rejected",
       });
 
-      let error: Error | null = null;
-      try {
-        await processResumeJob(job);
-      } catch (e) {
-        error = e as Error;
-      }
-
-      expect(error?.message).toContain("__start__");
+      // Execute resume job - should complete without error after __pregel_resuming fix
+      await processResumeJob(job);
 
       // Verify checkpoint was updated
       await expectCheckpointState(testPrisma, generation.id, {
@@ -507,14 +456,8 @@ describe("Human Review Tests", () => {
         action: "regenerate",
       });
 
-      let error: Error | null = null;
-      try {
-        await processResumeJob(job);
-      } catch (e) {
-        error = e as Error;
-      }
-
-      expect(error?.message).toContain("__start__");
+      // Execute resume job - should complete without error after __pregel_resuming fix
+      await processResumeJob(job);
 
       // Verify checkpoint was updated
       await expectCheckpointState(testPrisma, generation.id, {
@@ -597,14 +540,8 @@ describe("Human Review Tests", () => {
         action: "approved",
       });
 
-      let error: Error | null = null;
-      try {
-        await processResumeJob(job);
-      } catch (e) {
-        error = e as Error;
-      }
-
-      expect(error?.message).toContain("__start__");
+      // Execute resume job - should complete without error after __pregel_resuming fix
+      await processResumeJob(job);
 
       // Verify checkpoint was updated
       await expectCheckpointState(testPrisma, generation.id, {
@@ -640,14 +577,8 @@ describe("Human Review Tests", () => {
         action: "approved",
       });
 
-      let error: Error | null = null;
-      try {
-        await processResumeJob(job);
-      } catch (e) {
-        error = e as Error;
-      }
-
-      expect(error?.message).toContain("__start__");
+      // Execute resume job - should complete without error after __pregel_resuming fix
+      await processResumeJob(job);
 
       // Verify checkpoint was updated
       await expectCheckpointState(testPrisma, generation.id, {
@@ -681,14 +612,8 @@ describe("Human Review Tests", () => {
         action: "rejected",
       });
 
-      let error: Error | null = null;
-      try {
-        await processResumeJob(job);
-      } catch (e) {
-        error = e as Error;
-      }
-
-      expect(error?.message).toContain("__start__");
+      // Execute resume job - should complete without error after __pregel_resuming fix
+      await processResumeJob(job);
 
       // Verify checkpoint was updated
       await expectCheckpointState(testPrisma, generation.id, {
@@ -782,14 +707,8 @@ describe("Human Review Tests", () => {
         action: "approved",
       });
 
-      let error: Error | null = null;
-      try {
-        await processResumeJob(job);
-      } catch (e) {
-        error = e as Error;
-      }
-
-      expect(error?.message).toContain("__start__");
+      // Execute resume job - should complete without error after __pregel_resuming fix
+      await processResumeJob(job);
 
       // Verify checkpoint was updated with selectedScheme from generation record
       const checkpoint = await testPrisma.langGraphCheckpoint.findUnique({
@@ -826,14 +745,8 @@ describe("Human Review Tests", () => {
         action: "approved",
       });
 
-      let error: Error | null = null;
-      try {
-        await processResumeJob(job);
-      } catch (e) {
-        error = e as Error;
-      }
-
-      expect(error?.message).toContain("__start__");
+      // Execute resume job - should complete without error after __pregel_resuming fix
+      await processResumeJob(job);
 
       // Verify checkpoint was updated
       await expectCheckpointState(testPrisma, generation.id, {
@@ -871,14 +784,8 @@ describe("Human Review Tests", () => {
         action: "approved",
       });
 
-      let error: Error | null = null;
-      try {
-        await processResumeJob(job);
-      } catch (e) {
-        error = e as Error;
-      }
-
-      expect(error?.message).toContain("__start__");
+      // Execute resume job - should complete without error after __pregel_resuming fix
+      await processResumeJob(job);
 
       // Verify checkpoint was updated - proposedSchemes should be cleared in checkpoint
       const checkpoint = await testPrisma.langGraphCheckpoint.findUnique({
@@ -918,15 +825,8 @@ describe("Human Review Tests", () => {
         action: "approved",
       });
 
-      let error: Error | null = null;
-      try {
-        await processResumeJob(job);
-      } catch (e) {
-        error = e as Error;
-      }
-
-      // Verify error is expected
-      expect(error?.message).toContain("__start__");
+      // Execute resume job - should complete without error after __pregel_resuming fix
+      await processResumeJob(job);
 
       // Verify checkpoint was updated with pendingReviewId
       const state = await expectCheckpointState(testPrisma, generation.id, {

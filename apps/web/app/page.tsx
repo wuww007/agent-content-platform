@@ -131,7 +131,7 @@ export default function Home() {
       const res = await fetch("/api/generations");
       const data = await res.json();
       setGenerations(data.generations || []);
-    } catch (_err) {
+    } catch {
       showToast("加载失败", "error");
     } finally {
       setLoading(false);
@@ -147,7 +147,7 @@ export default function Home() {
         workers: data.workers || 0,
         loading: false,
       });
-    } catch (_err) {
+    } catch {
       setWorkerStatus({ healthy: false, workers: 0, loading: false });
     }
   }, []);
@@ -188,7 +188,7 @@ export default function Home() {
       } else {
         showToast(data.error || "创建失败", "error");
       }
-    } catch (_err) {
+    } catch {
       showToast("网络错误", "error");
     } finally {
       setSubmitting(false);
@@ -201,7 +201,7 @@ export default function Home() {
       const res = await fetch(`/api/status/${id}`);
       const data = await res.json();
       setSelectedGeneration(data);
-    } catch (_err) {
+    } catch {
       showToast("加载详情失败", "error");
     } finally {
       setDetailLoading(false);
@@ -256,7 +256,7 @@ export default function Home() {
         const data = await res.json();
         showToast(data.error || "操作失败", "error");
       }
-    } catch (_err) {
+    } catch {
       showToast("网络错误", "error");
     }
   };
@@ -277,7 +277,7 @@ export default function Home() {
         const data = await res.json();
         showToast(data.error || "删除失败", "error");
       }
-    } catch (_err) {
+    } catch {
       showToast("网络错误", "error");
     }
   };
@@ -308,7 +308,7 @@ export default function Home() {
       } else {
         showToast(data.error || "重试失败", "error");
       }
-    } catch (_err) {
+    } catch {
       showToast("网络错误", "error");
     }
   };
@@ -344,7 +344,7 @@ export default function Home() {
       } else {
         showToast(data.error || "提交失败", "error");
       }
-    } catch (_err) {
+    } catch {
       showToast("网络错误", "error");
     } finally {
       setSubmittingClarification(false);
@@ -374,7 +374,7 @@ export default function Home() {
       } else {
         showToast(data.error || "操作失败", "error");
       }
-    } catch (_err) {
+    } catch {
       showToast("网络错误", "error");
     } finally {
       setSubmittingClarification(false);
@@ -404,7 +404,7 @@ export default function Home() {
       } else {
         showToast(data.error || "选择失败", "error");
       }
-    } catch (_err) {
+    } catch {
       showToast("网络错误", "error");
     } finally {
       setSubmittingClarification(false);
@@ -433,7 +433,7 @@ export default function Home() {
       } else {
         showToast(data.error || "重新生成失败", "error");
       }
-    } catch (_err) {
+    } catch {
       showToast("网络错误", "error");
     } finally {
       setSubmittingClarification(false);
@@ -458,7 +458,7 @@ export default function Home() {
       } else {
         showToast(data.error || "操作失败", "error");
       }
-    } catch (_err) {
+    } catch {
       showToast("网络错误", "error");
     }
   };
