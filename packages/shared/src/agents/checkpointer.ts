@@ -153,15 +153,16 @@ export class PrismaCheckpointer extends BaseCheckpointSaver {
   }
 
   private createLightweightCheckpoint(checkpoint: Checkpoint): Checkpoint {
-    // 创建轻量级 checkpoint，只包含必要字段
+    // 保存完整的 checkpoint 结构，确保 LangGraph 能正确恢复
+    // 只过滤掉大型数据字段，保留所有必要的元数据字段
     const values = checkpoint.channel_values as Record<string, unknown> | undefined;
 
     if (!values) {
       return checkpoint;
     }
 
-    // 只保留轻量级字段（添加 clarification 相关字段以支持需求澄清流程）
-    const lightweightValues = {
+    // 保留轻量级字段（添加 clarification 相关字段以支持需求澄清流程）
+    const lightweightValues: Record<string, unknown> = {
       generationId: values.generationId,
       topic: values.topic,
       targetAudience: values.targetAudience,
@@ -181,6 +182,7 @@ export class PrismaCheckpointer extends BaseCheckpointSaver {
       pendingReviewId: values.pendingReviewId,
     };
 
+    // 返回完整的 checkpoint 结构，包含 LangGraph 所需的所有字段
     return {
       ...checkpoint,
       channel_values: lightweightValues,

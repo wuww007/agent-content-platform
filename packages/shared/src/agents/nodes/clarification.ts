@@ -20,7 +20,13 @@ export async function requirementClarificationNode(
   state: TutorialGenState,
 ): Promise<Partial<TutorialGenState>> {
   logger.info(
-    { generationId: state.generationId },
+    {
+      generationId: state.generationId,
+      hasQuestions: !!state.clarificationQuestions?.length,
+      hasAnswers: !!state.clarificationAnswers && Object.keys(state.clarificationAnswers).length > 0,
+      hasSchemes: !!state.proposedSchemes?.length,
+      hasSelected: !!state.selectedScheme,
+    },
     "Starting requirement clarification node",
   );
 
@@ -229,7 +235,7 @@ async function generateSchemes(
   answers: Record<string, string>,
 ): Promise<Partial<TutorialGenState>> {
   logger.info(
-    { generationId: state.generationId },
+    { generationId: state.generationId, answersKeys: Object.keys(answers) },
     "Generating tutorial schemes",
   );
 

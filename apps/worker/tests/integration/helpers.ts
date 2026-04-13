@@ -86,6 +86,7 @@ export function createMockJob<T>(data: T): Job<T> {
 
 /**
  * 创建测试用的 checkpoint
+ * 包含 LangGraph 所需的所有字段
  */
 export async function createTestCheckpoint(
   prisma: PrismaClient,
@@ -95,6 +96,9 @@ export async function createTestCheckpoint(
   const checkpointState = {
     ts: new Date().toISOString(),
     channel_values: channelValues,
+    channel_versions: {},
+    versions_seen: {},
+    pending_sends: [],
   };
 
   return prisma.langGraphCheckpoint.create({

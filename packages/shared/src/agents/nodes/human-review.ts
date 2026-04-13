@@ -2,6 +2,7 @@ import { TutorialGenState } from '../state.js';
 import { logger } from '../../core/logger.js';
 import { ReviewStage, ReviewAction, GenerationStatus } from '@prisma/client';
 import { getPrismaContext, hasPrismaContext } from '../../core/prisma-context.js';
+import { interrupt } from '@langchain/langgraph';
 
 // Clarification action types
 export type ClarificationAction =
@@ -13,6 +14,7 @@ export type ClarificationAction =
 /**
  * 人工审核检查节点
  * 检查当前是否有待审核项，根据审核结果决定下一步
+ * 使用 LangGraph 1.2.x 的 interrupt() 函数触发中断
  */
 export async function humanReviewNode(
   state: TutorialGenState
@@ -45,8 +47,7 @@ export async function humanReviewNode(
       throw new Error(`Review record not found: ${state.pendingReviewId}`);
     }
 
-    // 如果还未审核，保持等待状态
-    // 但如果是需求澄清阶段且有 clarificationAction，则继续处理
+    // 如果还未审核，触发中断等待人工审核
     const reviewData = review.reviewData as Record<string, any> | undefined;
     const clarificationAction = reviewData?.clarificationAction as ClarificationAction | undefined;
 
@@ -55,9 +56,20 @@ export async function humanReviewNode(
         reviewId: review.id,
         stage: review.stage,
         generationId: state.generationId,
-      }, 'Waiting for human review');
+      }, 'Waiting for human review - calling interrupt()');
 
-      // 保持PENDING_REVIEW状态，等待人工审核
+      // 使用 interrupt() 触发中断，等待人工审核
+      // 第二个参数是中断的上下文信息
+      interrupt({
+        type: 'human_review',
+        reviewId: review.id,
+        stage: review.stage,
+        reviewData: review.reviewData,
+        message: 'Waiting for human review',
+      });
+
+      // interrupt() 会抛出特殊错误中断执行，不会执行到这里
+      // 但为了类型安全，返回一个状态
       return {
         status: GenerationStatus.PENDING_REVIEW,
       };
@@ -90,6 +102,11 @@ export async function humanReviewNode(
 
     // 处理 clarification 特殊 action（用户提交回答或选择方案）
     if (clarificationAction) {
+      logger.info({
+        clarificationAction,
+        stage: review.stage,
+        generationId: state.generationId,
+      }, "Handling clarification action");
       return handleClarificationAction(state, review.stage, clarificationAction);
     }
 
@@ -182,6 +199,17 @@ async function handleApprove(
     },
   });
 
+  // 对于 REQUIREMENT_CLARIFICATION 阶段，保留 clarificationAnswers 以便 routing 函数判断下一步
+  if (stage === ReviewStage.REQUIREMENT_CLARIFICATION) {
+    return {
+      status: nextStatus,
+      currentReviewStage: undefined,
+      pendingReviewId: undefined,
+      reviewFeedback: undefined,
+      clarificationAnswers: state.clarificationAnswers,
+    };
+  }
+
   return {
     status: nextStatus,
     currentReviewStage: undefined,
@@ -246,6 +274,8 @@ async function handleClarificationAction(
         status: GenerationStatus.PENDING_REVIEW,
         currentReviewStage: undefined,
         pendingReviewId: undefined,
+        // 保留 clarificationAnswers，否则 routeAfterHumanReview 无法判断是否需要生成方案
+        clarificationAnswers: state.clarificationAnswers,
       };
     }
 

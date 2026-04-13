@@ -13,6 +13,7 @@ import {
   cleanDatabase,
   setupIntegrationTests,
   teardownIntegrationTests,
+  mockInvoke,
 } from "./setup.js";
 import {
   setPrismaClient,
@@ -29,11 +30,55 @@ import {
 
 const testPrisma = getTestPrisma();
 
+// Mock @agent/shared
+vi.mock("@agent/shared", async () => {
+  const actual = await vi.importActual("@agent/shared");
+  return {
+    ...actual,
+    webSearch: vi
+      .fn()
+      .mockResolvedValue([
+        { title: "Test", url: "https://test.com", snippet: "Test" },
+      ]),
+    getSearchResultsForPlanner: vi.fn().mockResolvedValue([
+      { title: "React Docs", url: "https://react.dev", snippet: "React documentation", sourceType: "official", relevanceScore: 0.9 },
+      { title: "React Tutorial", url: "https://react-tutorial.com", snippet: "Learn React", sourceType: "community", relevanceScore: 0.8 },
+    ]),
+    createOutlineLLM: vi.fn().mockReturnValue({
+      invoke: vi.fn().mockResolvedValue({
+        chapters: [
+          {
+            order: 1,
+            title: "Ch1",
+            description: "Desc",
+            keyPoints: ["P1"],
+            estimatedReadTime: 10,
+          },
+        ],
+      }),
+    }),
+    createChapterLLM: vi.fn().mockReturnValue({
+      invoke: vi.fn().mockResolvedValue({
+        content: "# Ch1\n\nContent",
+        codeBlocks: [],
+      }),
+    }),
+  };
+});
+
 describe("Human Review Tests", () => {
   beforeAll(async () => {
     await setupIntegrationTests();
     setPrismaClient(testPrisma);
     initializeNodePrismaClients(testPrisma);
+    // 设置 mock model factory
+    const { setModelFactory } = await import("@agent/shared");
+    setModelFactory(
+      () =>
+        ({
+          invoke: mockInvoke,
+        }) as any,
+    );
   }, 30000);
 
   afterAll(async () => {
@@ -43,6 +88,20 @@ describe("Human Review Tests", () => {
   beforeEach(async () => {
     await cleanDatabase();
     vi.clearAllMocks();
+    // 重新设置 mock model factory（因为导入 worker.ts 时会重置）
+    const { setModelFactory } = await import("@agent/shared");
+    setModelFactory(
+      () =>
+        ({
+          invoke: mockInvoke,
+        }) as any,
+    );
+    // 重新设置 getSearchResultsForPlanner mock（因为 clearAllMocks 会重置它）
+    const { getSearchResultsForPlanner } = await import("@agent/shared");
+    vi.mocked(getSearchResultsForPlanner).mockResolvedValue([
+      { title: "React Docs", url: "https://react.dev", snippet: "React documentation", sourceType: "official", relevanceScore: 0.9 },
+      { title: "React Tutorial", url: "https://react-tutorial.com", snippet: "Learn React", sourceType: "community", relevanceScore: 0.8 },
+    ]);
   });
 
   describe("RESEARCH_REVIEW tests", () => {
@@ -624,21 +683,53 @@ describe("Human Review Tests", () => {
 
   describe("REQUIREMENT_CLARIFICATION tests", () => {
     it("should continue to generate schemes after CLARIFICATION_ANSWERED", async () => {
+      // Setup mock for generateSchemes - return mock schemes
+      mockInvoke.mockResolvedValueOnce({
+        content: JSON.stringify([
+          {
+            id: "scheme-1",
+            title: "Beginner React Guide",
+            description: "A comprehensive guide for React beginners",
+            targetAudience: "beginner",
+            learningObjectives: ["Understand React basics", "Build simple apps"],
+            estimatedDuration: "4 hours",
+            prerequisites: [],
+            searchKeywords: ["React", "beginner"],
+          },
+          {
+            id: "scheme-2",
+            title: "Advanced React Patterns",
+            description: "Deep dive into advanced React patterns",
+            targetAudience: "advanced",
+            learningObjectives: ["Master hooks", "Understand patterns"],
+            estimatedDuration: "8 hours",
+            prerequisites: ["Basic React knowledge"],
+            searchKeywords: ["React", "advanced"],
+          },
+        ]),
+      });
+
       const generation = await createTestGeneration(testPrisma, {
         topic: "React Basics",
         targetAudience: "beginner",
+        skillDescription: "Learn React fundamentals",
         status: GenerationStatus.PENDING_REVIEW,
         currentReviewStage: ReviewStage.REQUIREMENT_CLARIFICATION,
         clarificationAnswers: { q1: "answer1" },
         clarificationQuestions: [{ id: "q1", text: "Q1", type: "text" }],
+        proposedSchemes: null, // No schemes yet
       });
 
       await createTestCheckpoint(testPrisma, generation.id, {
         generationId: generation.id,
+        topic: "React Basics",
+        targetAudience: "beginner",
+        skillDescription: "Learn React fundamentals",
         status: "PENDING_REVIEW",
         currentReviewStage: "REQUIREMENT_CLARIFICATION",
         clarificationAnswers: { q1: "answer1" },
         clarificationQuestions: [{ id: "q1", text: "Q1", type: "text" }],
+        proposedSchemes: null,
       });
 
       const review = await createTestReview(testPrisma, generation.id, {
@@ -653,21 +744,42 @@ describe("Human Review Tests", () => {
         action: "approved",
       });
 
-      let error: Error | null = null;
-      try {
-        await processResumeJob(job);
-      } catch (e) {
-        error = e as Error;
-      }
+      // Execute resume job
+      await processResumeJob(job);
 
-      // Verify checkpoint was updated
+      // Verify: Check that schemes were generated in database
+      const updatedGeneration = await testPrisma.tutorialGeneration.findUnique({
+        where: { id: generation.id },
+      });
+
+      expect(updatedGeneration?.proposedSchemes).toBeDefined();
+      expect(Array.isArray(updatedGeneration?.proposedSchemes)).toBe(true);
+      expect((updatedGeneration?.proposedSchemes as any[]).length).toBe(2);
+      expect((updatedGeneration?.proposedSchemes as any[])[0].id).toBe("scheme-1");
+
+      // Verify: Check that we're back at REQUIREMENT_CLARIFICATION stage waiting for scheme selection
+      expect(updatedGeneration?.currentReviewStage).toBe(ReviewStage.REQUIREMENT_CLARIFICATION);
+      expect(updatedGeneration?.status).toBe(GenerationStatus.PENDING_REVIEW);
+
+      // Verify checkpoint was updated with schemes
       const checkpoint = await testPrisma.langGraphCheckpoint.findUnique({
         where: { threadId: generation.id },
       });
 
       expect(checkpoint).toBeDefined();
       const state = JSON.parse(checkpoint?.state || "{}");
-      expect(state.channel_values.pendingReviewId).toBe(review.id);
+      expect(state.channel_values.proposedSchemes).toBeDefined();
+      expect(state.channel_values.proposedSchemes.length).toBe(2);
+      // pendingReviewId 应该是新生成的 scheme 选择 review 的 ID（不是原来的 CLARIFICATION_ANSWERED review）
+      expect(state.channel_values.pendingReviewId).toBeDefined();
+      expect(state.channel_values.pendingReviewId).not.toBe(review.id);
+
+      // 验证新的 review 记录存在且是 scheme 选择类型
+      const newReview = await testPrisma.generationReview.findUnique({
+        where: { id: state.channel_values.pendingReviewId },
+      });
+      expect(newReview).toBeDefined();
+      expect(newReview?.stage).toBe(ReviewStage.REQUIREMENT_CLARIFICATION);
     });
 
     it("should proceed to research after SCHEME_SELECTED", async () => {

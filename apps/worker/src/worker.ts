@@ -1,5 +1,6 @@
 import { Worker, Job, Queue } from "bullmq";
-import { GenerationStatus, PrismaClient } from "@prisma/client";
+import { GenerationStatus, PrismaClient, ReviewStage } from "@prisma/client";
+import { Command } from "@langchain/langgraph";
 import {
   createTutorialGraph,
   createInitialState,
@@ -264,49 +265,61 @@ export async function processResumeJob(job: Job<{ generationId: string; reviewId
     }
 
     // 关键：将更新后的 checkpoint 保存回数据库
-    // 这样 graph.invoke(null, ...) 时会自动加载更新后的状态
+    // 确保包含 LangGraph 所需的所有字段
+    const checkpointState = {
+      ...savedState,
+      channel_versions: savedState.channel_versions || {},
+      versions_seen: savedState.versions_seen || {},
+      pending_sends: savedState.pending_sends || [],
+    };
+
     await prisma.langGraphCheckpoint.upsert({
       where: { threadId: generationId },
       create: {
         threadId: generationId,
-        state: JSON.stringify(savedState),
+        state: JSON.stringify(checkpointState),
       },
       update: {
-        state: JSON.stringify(savedState),
+        state: JSON.stringify(checkpointState),
         updatedAt: new Date(),
       },
     });
 
-    // 执行图：传入 null 让 checkpointer 自动从数据库加载 checkpoint
-    // 这样可以正确恢复状态并从断点继续，而不是从 START 重新开始
-    const result = await graph.invoke(null, {
-      configurable: {
-        thread_id: generationId,
-        __pregel_resuming: true, // 标记为从 checkpoint 恢复，避免 EmptyInputError
-      },
-      recursionLimit: 120, // 支持复杂教程：8章×10sections + 前置后置节点
-    });
+    // 执行图：使用 Command 让 LangGraph 从 entry 节点开始执行
+    // entry 节点会根据 checkpoint 中的状态决定路由
+    logger.info(
+      { generationId, checkpointKeys: Object.keys(savedState) },
+      "Resuming graph with Command goto entry"
+    );
 
-    // 处理中断或正常完成
-    // 如果在中断点（humanReview）停止，result 会是 { [INTERRUPT]: [...] }
+    // 使用 Command(goto="humanReview") 显式指定从 humanReview 节点开始
+    // 这样跳过 __start__ 节点的输入要求，直接从处理审核的节点开始
+    const result = await graph.invoke(
+      new Command({ goto: "humanReview" }),
+      {
+        configurable: {
+          thread_id: generationId,
+        },
+        recursionLimit: 120,
+      }
+    );
+
+    // 更新最终状态
+    // 注意：如果执行被 interrupt() 中断，result 可能只包含 __interrupt__ 而没有 status
     const finalStatus = result?.status || GenerationStatus.PENDING_REVIEW;
-    const currentChapterIndex = result?.currentChapterIndex || 0;
-    const revisionAttempts = result?.revisionAttempts || {};
 
     await prisma.tutorialGeneration.update({
       where: { id: generationId },
       data: {
         status: finalStatus,
-        currentChapterIndex,
-        revisionAttempts,
+        currentChapterIndex: result?.currentChapterIndex || 0,
+        revisionAttempts: result?.revisionAttempts || {},
       },
     });
 
     logger.info(
       { generationId, finalStatus, jobId: job.id },
-      result?.status 
-        ? "Generation resumed and completed" 
-        : "Generation resumed and paused at interrupt point"
+      "Generation resumed and completed"
     );
   } catch (error) {
     logger.error(

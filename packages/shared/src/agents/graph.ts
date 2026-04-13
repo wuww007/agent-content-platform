@@ -22,6 +22,7 @@ import { PrismaCheckpointer } from "./checkpointer.js";
 import { PrismaClient, ReviewStage } from "@prisma/client";
 import { GenerationStatus } from "@prisma/client";
 import { OutlineReviewResult } from "./schemas/reviewer.js";
+import { logger } from "../core/logger.js";
 
 // Reducer function for revision attempts
 function mergeRevisionAttempts(
@@ -81,21 +82,36 @@ function routeAfterClarification(state: TutorialGenState): string {
 
 // 人工审核后的路由函数
 function routeAfterHumanReview(state: TutorialGenState): string {
+  logger.info({
+    currentReviewStage: state.currentReviewStage,
+    status: state.status,
+    hasAnswers: !!state.clarificationAnswers && Object.keys(state.clarificationAnswers).length > 0,
+    hasSchemes: !!state.proposedSchemes,
+    hasSelectedScheme: !!state.selectedScheme,
+  }, "routeAfterHumanReview called");
+
   // 根据当前审核阶段决定下一步
   switch (state.currentReviewStage) {
     case ReviewStage.RESEARCH_REVIEW:
+      logger.info("Routing to planner (RESEARCH_REVIEW)");
       return "planner";
     case ReviewStage.OUTLINE_REVIEW:
+      logger.info("Routing to writer (OUTLINE_REVIEW)");
       return "writer";
     case ReviewStage.CHAPTER_REVIEW:
+      logger.info("Routing to writer (CHAPTER_REVIEW)");
       return "writer";
     case ReviewStage.EXERCISE_REVIEW:
+      logger.info("Routing to END (EXERCISE_REVIEW)");
       return END;
     case ReviewStage.REQUIREMENT_CLARIFICATION:
+      logger.info("Routing to requirementClarification (REQUIREMENT_CLARIFICATION)");
       return "requirementClarification";
     default:
       // 如果没有明确的阶段，根据状态决定
+      logger.info("No explicit stage, using default routing logic");
       if (state.status === GenerationStatus.PLANNING) {
+        logger.info("Routing to planner (status=PLANNING)");
         return "planner";
       }
       // 需求澄清阶段：有回答但没有方案，继续到 clarification 节点生成方案
@@ -104,12 +120,15 @@ function routeAfterHumanReview(state: TutorialGenState): string {
         Object.keys(state.clarificationAnswers).length > 0 &&
         !state.proposedSchemes
       ) {
+        logger.info("Routing to requirementClarification (has answers, no schemes)");
         return "requirementClarification";
       }
       // 需求澄清阶段：已选择方案，进入 research
       if (state.selectedScheme) {
+        logger.info("Routing to research (has selectedScheme)");
         return "research";
       }
+      logger.info("Routing to END (default)");
       return END;
   }
 }
@@ -218,7 +237,7 @@ export function createTutorialGraph(prisma: PrismaClient) {
       finish: "humanReview",
     });
 
-  return workflow.compile({ checkpointer, interruptBefore: ["humanReview"] });
+  return workflow.compile({ checkpointer });
 }
 
 export { createInitialState };
