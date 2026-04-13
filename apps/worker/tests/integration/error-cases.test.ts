@@ -18,6 +18,7 @@ import {
   cleanDatabase,
   setupIntegrationTests,
   teardownIntegrationTests,
+  mockInvoke,
 } from "./setup.js";
 import {
   setPrismaClient,
@@ -35,6 +36,13 @@ import {
 
 const testPrisma = getTestPrisma();
 
+// Mock @agent/shared/tools (research.ts uses this import path)
+vi.mock("@agent/shared/tools", () => ({
+  webSearch: vi.fn().mockResolvedValue([
+    { title: "Test", url: "https://test.com", snippet: "Test" },
+  ]),
+}));
+
 vi.mock("@agent/shared", async () => {
   const actual = await vi.importActual("@agent/shared");
   return {
@@ -50,9 +58,6 @@ vi.mock("@agent/shared", async () => {
         ]),
       }),
     })),
-    webSearch: vi.fn().mockResolvedValue([
-      { title: "Test", url: "https://test.com", snippet: "Test" },
-    ]),
     getSearchResultsForPlanner: vi.fn().mockResolvedValue([]),
     createOutlineLLM: vi.fn().mockReturnValue({
       invoke: vi.fn().mockResolvedValue({
@@ -75,6 +80,14 @@ describe("Error Cases Tests", () => {
     await setupIntegrationTests();
     setPrismaClient(testPrisma);
     initializeNodePrismaClients(testPrisma);
+    // 重新设置 mock（因为 initializeNodePrismaClients 会重置 factory）
+    const { setModelFactory } = await import("@agent/shared");
+    setModelFactory(
+      () =>
+        ({
+          invoke: mockInvoke,
+        }) as any,
+    );
   }, 30000);
 
   afterAll(async () => {
@@ -84,6 +97,17 @@ describe("Error Cases Tests", () => {
   beforeEach(async () => {
     await cleanDatabase();
     vi.clearAllMocks();
+    // Re-configure mocks after clearAllMocks
+    const { getSearchResultsForPlanner } = await import("@agent/shared");
+    vi.mocked(getSearchResultsForPlanner).mockResolvedValue([
+      { title: "React Docs", url: "https://react.dev", snippet: "React documentation", sourceType: "official", relevanceScore: 0.9 },
+    ]);
+    // Configure mockInvoke for LLM calls
+    mockInvoke.mockResolvedValue({
+      content: JSON.stringify([
+        { id: "q1", text: "What is your experience?", type: "text" },
+      ]),
+    });
   });
 
   describe("Database Errors", () => {

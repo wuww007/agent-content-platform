@@ -13,6 +13,7 @@ import {
   cleanDatabase,
   setupIntegrationTests,
   teardownIntegrationTests,
+  mockInvoke,
 } from "./setup.js";
 import {
   setPrismaClient,
@@ -28,7 +29,14 @@ import {
 
 const testPrisma = getTestPrisma();
 
-// Mock @agent/shared similar to clarification.test.ts
+// Mock @agent/shared/tools (research.ts uses this import path)
+vi.mock("@agent/shared/tools", () => ({
+  webSearch: vi.fn().mockResolvedValue([
+    { title: "Test", url: "https://test.com", snippet: "Test" },
+  ]),
+}));
+
+// Mock @agent/shared
 vi.mock("@agent/shared", async () => {
   const actual = await vi.importActual("@agent/shared");
   return {
@@ -40,9 +48,6 @@ vi.mock("@agent/shared", async () => {
         ]),
       }),
     })),
-    webSearch: vi.fn().mockResolvedValue([
-      { title: "Test", url: "https://test.com", snippet: "Test" },
-    ]),
     getSearchResultsForPlanner: vi.fn().mockResolvedValue([
       {
         title: "Test Source",
@@ -75,6 +80,14 @@ describe("Node Flow Tests", () => {
     await setupIntegrationTests();
     setPrismaClient(testPrisma);
     initializeNodePrismaClients(testPrisma);
+    // 重新设置 mock（因为 initializeNodePrismaClients 会重置 factory）
+    const { setModelFactory } = await import("@agent/shared");
+    setModelFactory(
+      () =>
+        ({
+          invoke: mockInvoke,
+        }) as any,
+    );
   }, 30000);
 
   afterAll(async () => {
@@ -84,6 +97,24 @@ describe("Node Flow Tests", () => {
   beforeEach(async () => {
     await cleanDatabase();
     vi.clearAllMocks();
+    // Re-configure mocks after clearAllMocks
+    const { getSearchResultsForPlanner } = await import("@agent/shared");
+    vi.mocked(getSearchResultsForPlanner).mockResolvedValue([
+      {
+        title: "Test Source",
+        url: "https://test.com",
+        snippet: "Test snippet",
+        isOfficial: true,
+        sourceType: "OFFICIAL",
+        domainScore: 90,
+      },
+    ]);
+    // Configure mockInvoke for LLM calls
+    mockInvoke.mockResolvedValue({
+      content: JSON.stringify([
+        { id: "q1", text: "What is your experience?", type: "text" },
+      ]),
+    });
   });
 
   describe("Full Workflow - Initial Stages", () => {

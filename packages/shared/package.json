@@ -8,9 +8,11 @@
     ".": "./dist/index.js",
     "./agents": "./dist/agents/index.js",
     "./agents/nodes/*": "./dist/agents/nodes/*.js",
+    "./config": "./dist/config/index.js",
     "./core": "./dist/core/index.js",
     "./db": "./dist/db/index.js",
-    "./prompts": "./dist/prompts/index.js"
+    "./prompts": "./dist/prompts/index.js",
+    "./tools": "./dist/tools/index.js"
   },
   "scripts": {
     "build": "tsc",

@@ -13,6 +13,7 @@ import {
   cleanDatabase,
   setupIntegrationTests,
   teardownIntegrationTests,
+  mockInvoke,
 } from "./setup.js";
 import {
   setPrismaClient,
@@ -29,11 +30,64 @@ import {
 
 const testPrisma = getTestPrisma();
 
+// Mock @agent/shared/tools (research.ts uses this import path)
+vi.mock("@agent/shared/tools", () => ({
+  webSearch: vi.fn().mockResolvedValue([
+    { title: "Test", url: "https://test.com", snippet: "Test" },
+  ]),
+}));
+
+// Mock @agent/shared
+vi.mock("@agent/shared", async () => {
+  const actual = await vi.importActual("@agent/shared");
+  return {
+    ...actual,
+    createAnthropicClient: vi.fn().mockImplementation(() => ({
+      invoke: vi.fn().mockResolvedValue({
+        content: JSON.stringify([
+          { id: "q1", text: "What is your experience?", type: "text" },
+        ]),
+      }),
+    })),
+    getSearchResultsForPlanner: vi.fn().mockResolvedValue([
+      {
+        title: "Test Source",
+        url: "https://test.com",
+        snippet: "Test snippet",
+        isOfficial: true,
+        sourceType: "OFFICIAL",
+        domainScore: 90,
+      },
+    ]),
+    createOutlineLLM: vi.fn().mockReturnValue({
+      invoke: vi.fn().mockResolvedValue({
+        chapters: [
+          { order: 1, title: "Ch1", description: "Desc", keyPoints: ["P1"], estimatedReadTime: 10 },
+        ],
+      }),
+    }),
+    createChapterLLM: vi.fn().mockReturnValue({
+      invoke: vi.fn().mockResolvedValue({
+        content: "# Ch1\n\nContent",
+        codeBlocks: [],
+      }),
+    }),
+  };
+});
+
 describe("Resume Job Tests", () => {
   beforeAll(async () => {
     await setupIntegrationTests();
     setPrismaClient(testPrisma);
     initializeNodePrismaClients(testPrisma);
+    // 重新设置 mock（因为 initializeNodePrismaClients 会重置 factory）
+    const { setModelFactory } = await import("@agent/shared");
+    setModelFactory(
+      () =>
+        ({
+          invoke: mockInvoke,
+        }) as any,
+    );
   }, 30000);
 
   afterAll(async () => {
@@ -43,6 +97,24 @@ describe("Resume Job Tests", () => {
   beforeEach(async () => {
     await cleanDatabase();
     vi.clearAllMocks();
+    // Re-configure mocks after clearAllMocks
+    const { getSearchResultsForPlanner } = await import("@agent/shared");
+    vi.mocked(getSearchResultsForPlanner).mockResolvedValue([
+      {
+        title: "Test Source",
+        url: "https://test.com",
+        snippet: "Test snippet",
+        isOfficial: true,
+        sourceType: "OFFICIAL",
+        domainScore: 90,
+      },
+    ]);
+    // Configure mockInvoke for LLM calls
+    mockInvoke.mockResolvedValue({
+      content: JSON.stringify([
+        { id: "q1", text: "What is your experience?", type: "text" },
+      ]),
+    });
   });
 
   describe("Checkpoint Data Sync", () => {

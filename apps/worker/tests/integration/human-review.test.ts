@@ -30,16 +30,38 @@ import {
 
 const testPrisma = getTestPrisma();
 
+// Mock @agent/shared/tools (research.ts uses this import path)
+vi.mock("@agent/shared/tools", () => ({
+  webSearch: vi.fn().mockResolvedValue([
+    { title: "Test", url: "https://test.com", snippet: "Test" },
+  ]),
+}));
+
+// Mock @agent/shared/config (planner.ts uses this import path)
+vi.mock("@agent/shared/config", () => ({
+  getSearchResultsForPlanner: vi.fn().mockResolvedValue([
+    { title: "React Docs", url: "https://react.dev", snippet: "React documentation", isOfficial: true, sourceType: "official", domainScore: 90 },
+  ]),
+  RESEARCH_CONFIG: {
+    maxResultsForPlanner: 10,
+    maxResultsToStore: 20,
+    quota: {
+      official: 5,
+      educational: 3,
+      community: 2,
+      other: 2,
+    },
+  },
+  scoreSearchResults: vi.fn((results) => results.map((r: any) => ({ ...r, domainScore: 80, sourceType: "official", isOfficial: true }))),
+  selectDiverseResults: vi.fn((results) => results.slice(0, 10)),
+  calculateRelevance: vi.fn((results) => results.map((r: any) => ({ ...r, relevanceScore: 0.9 }))),
+}));
+
 // Mock @agent/shared
 vi.mock("@agent/shared", async () => {
   const actual = await vi.importActual("@agent/shared");
   return {
     ...actual,
-    webSearch: vi
-      .fn()
-      .mockResolvedValue([
-        { title: "Test", url: "https://test.com", snippet: "Test" },
-      ]),
     getSearchResultsForPlanner: vi.fn().mockResolvedValue([
       { title: "React Docs", url: "https://react.dev", snippet: "React documentation", sourceType: "official", relevanceScore: 0.9 },
       { title: "React Tutorial", url: "https://react-tutorial.com", snippet: "Learn React", sourceType: "community", relevanceScore: 0.8 },
@@ -96,6 +118,12 @@ describe("Human Review Tests", () => {
           invoke: mockInvoke,
         }) as any,
     );
+    // 配置 mockInvoke 默认返回值
+    mockInvoke.mockResolvedValue({
+      content: JSON.stringify([
+        { id: "q1", text: "What is your experience?", type: "text" },
+      ]),
+    });
     // 重新设置 getSearchResultsForPlanner mock（因为 clearAllMocks 会重置它）
     const { getSearchResultsForPlanner } = await import("@agent/shared");
     vi.mocked(getSearchResultsForPlanner).mockResolvedValue([

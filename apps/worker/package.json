@@ -9,7 +9,10 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:integration": "vitest run --config vitest.integration.config.ts",
-    "test:integration:watch": "vitest --config vitest.integration.config.ts"
+    "test:integration:watch": "vitest --config vitest.integration.config.ts",
+    "lint": "eslint src tests --ext .ts",
+    "typecheck": "tsc -p tsconfig.check.json",
+    "check": "npm run typecheck && npm run lint"
   },
   "dependencies": {
     "@agent/shared": "*",

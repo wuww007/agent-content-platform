@@ -1,5 +1,5 @@
 import { getModel } from '../../core/model-factory.js';
-import { webSearch, SearchQuery } from '../../tools/web-search.js';
+import { webSearch, SearchQuery } from '@agent/shared/tools';
 import { generateSearchQueriesPrompt } from '../prompts/research.js';
 import { TutorialGenState } from '../state.js';
 import { logger } from '../../core/logger.js';
@@ -8,7 +8,7 @@ import {
   scoreSearchResults,
   selectDiverseResults,
   RESEARCH_CONFIG,
-} from '../../config/official-sources.js';
+} from '@agent/shared/config';
 import { getPrismaContext, hasPrismaContext } from '../../core/prisma-context.js';
 
 export async function researchNode(

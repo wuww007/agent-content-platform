@@ -13,7 +13,7 @@ import {
   OutlineOutput,
   OutlineChapter,
 } from "../schemas/index.js";
-import { getSearchResultsForPlanner, RESEARCH_CONFIG } from "../../config/official-sources.js";
+import { getSearchResultsForPlanner, RESEARCH_CONFIG } from "@agent/shared/config";
 import { getPrismaContext, hasPrismaContext } from "../../core/prisma-context.js";
 
 const llm = createOutlineLLM();

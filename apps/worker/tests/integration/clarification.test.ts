@@ -29,15 +29,16 @@ import {
 const testPrisma = getTestPrisma();
 
 // Mock webSearch and other tools
+vi.mock("@agent/shared/tools", () => ({
+  webSearch: vi.fn().mockResolvedValue([
+    { title: "Test", url: "https://test.com", snippet: "Test" },
+  ]),
+}));
+
 vi.mock("@agent/shared", async () => {
   const actual = await vi.importActual("@agent/shared");
   return {
     ...actual,
-    webSearch: vi
-      .fn()
-      .mockResolvedValue([
-        { title: "Test", url: "https://test.com", snippet: "Test" },
-      ]),
     getSearchResultsForPlanner: vi.fn().mockResolvedValue([]),
     createOutlineLLM: vi.fn().mockReturnValue({
       invoke: vi.fn().mockResolvedValue({
@@ -83,6 +84,14 @@ describe("Clarification Tests", () => {
   beforeEach(async () => {
     await cleanDatabase();
     vi.clearAllMocks();
+    // Re-configure mocks after clearAllMocks
+    const { getSearchResultsForPlanner, webSearch } = await import("@agent/shared");
+    vi.mocked(getSearchResultsForPlanner).mockResolvedValue([
+      { title: "React Docs", url: "https://react.dev", snippet: "React documentation", sourceType: "official", relevanceScore: 0.9 },
+    ]);
+    vi.mocked(webSearch).mockResolvedValue([
+      { title: "Test", url: "https://test.com", snippet: "Test" },
+    ]);
     // Configure mockInvoke for clarification questions
     mockInvoke.mockResolvedValue({
       content: JSON.stringify([
