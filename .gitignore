@@ -40,3 +40,8 @@ dist/
 
 # Worktrees
 .worktrees/
+
+**/*.log
+
+# Claude
+.claude/
