@@ -33,7 +33,7 @@ description: Use when code files have been modified and post-edit validation is 
 - **测试失败必须修复**
 
 ### 4. 代码 Review
-- 部署一个独立的 code-reviewer agent（subagent_type: code-reviewer）review 本次修改
+- 部署一个独立的 Code Reviewer agent（subagent_type: Code Reviewer）review 本次修改
 - Review 要点：代码正确性、边界处理、性能影响、是否符合项目规范
 - 如果 reviewer 没有发现问题，**直接创建 commit**（用户已授权时）
 - 如果有问题，修复后再 review
