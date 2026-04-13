@@ -888,6 +888,57 @@ describe("Human Review Tests", () => {
       expect(state.channel_values.selectedScheme).toEqual({ id: "s1", title: "Scheme 1" });
     });
 
+    it("should not loop infinitely when research already approved and scheme selected", async () => {
+      // Regression test for GraphRecursionError caused by research->humanReview fixed edge
+      // When researchApproved=true + selectedScheme present + no pendingReviewId,
+      // the old fixed edge would route PLANNING back to humanReview, which returned FAILED,
+      // then routeAfterHumanReview routed back to research, causing infinite loop.
+      const generation = await createTestGeneration(testPrisma, {
+        topic: "React Basics",
+        targetAudience: "beginner",
+        status: GenerationStatus.PENDING_REVIEW,
+        currentReviewStage: ReviewStage.REQUIREMENT_CLARIFICATION,
+        researchApproved: true,
+        clarificationAnswers: { q1: "answer1" },
+        proposedSchemes: [{ id: "s1", title: "Scheme 1" }],
+        selectedScheme: { id: "s1", title: "Scheme 1" },
+      });
+
+      await createTestCheckpoint(testPrisma, generation.id, {
+        generationId: generation.id,
+        topic: "React Basics",
+        targetAudience: "beginner",
+        status: "PENDING_REVIEW",
+        currentReviewStage: "REQUIREMENT_CLARIFICATION",
+        researchApproved: true,
+        clarificationAnswers: { q1: "answer1" },
+        proposedSchemes: [{ id: "s1", title: "Scheme 1" }],
+        selectedScheme: null, // Old checkpoint
+      });
+
+      const review = await createTestReview(testPrisma, generation.id, {
+        stage: ReviewStage.REQUIREMENT_CLARIFICATION,
+        action: ReviewAction.APPROVE,
+        reviewData: {
+          clarificationAction: "SCHEME_SELECTED",
+          selectedScheme: { id: "s1", title: "Scheme 1" },
+        },
+      });
+
+      const job = createMockJob({
+        generationId: generation.id,
+        reviewId: review.id,
+        action: "approved",
+      });
+
+      // Should complete without GraphRecursionError and not end in FAILED
+      await processResumeJob(job);
+
+      const state = await expectCheckpointState(testPrisma, generation.id, {});
+      expect(state.channel_values.status).not.toBe(GenerationStatus.FAILED);
+      expect(state.channel_values.selectedScheme).toEqual({ id: "s1", title: "Scheme 1" });
+    });
+
     it("should skip clarification with SKIP_CLARIFICATION", async () => {
       const generation = await createTestGeneration(testPrisma, {
         topic: "React Basics",

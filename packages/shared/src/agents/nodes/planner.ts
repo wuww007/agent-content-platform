@@ -41,7 +41,14 @@ export async function plannerNode(
 
   try {
     // 幂等性检查：如果大纲已审核通过，直接跳到下一步
-    if (state.outlineApproved) {
+    // 同时检查 state 和数据库，确保 resume 后也能正确跳过
+    const generationRecord =
+      await getPrismaContext().tutorialGeneration.findUnique({
+        where: { id: state.generationId },
+        select: { outlineApproved: true },
+      });
+
+    if (state.outlineApproved || generationRecord?.outlineApproved) {
       logger.info(
         { generationId: state.generationId },
         "Outline already approved, skipping",

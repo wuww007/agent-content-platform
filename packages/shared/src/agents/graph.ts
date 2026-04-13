@@ -67,7 +67,7 @@ function replaceSectionIndex(
 }
 
 // Requirement clarification 后的路由函数
-function routeAfterClarification(state: TutorialGenState): string {
+export function routeAfterClarification(state: TutorialGenState): string {
   // 如果 scheme 已选，直接到 research
   if (state.selectedScheme) {
     return "research";
@@ -80,8 +80,20 @@ function routeAfterClarification(state: TutorialGenState): string {
   return "research";
 }
 
+// research 节点后的路由函数
+export function routeAfterResearch(state: TutorialGenState): string {
+  // 如果 research 已经 approved（幂等性跳过），直接到 planner
+  if (state.status === GenerationStatus.PLANNING) {
+    logger.info({ status: state.status }, "Routing to planner (research approved)");
+    return "planner";
+  }
+  // 正常的 research 完成会生成 review，进入 humanReview
+  logger.info("Routing to humanReview");
+  return "humanReview";
+}
+
 // 人工审核后的路由函数
-function routeAfterHumanReview(state: TutorialGenState): string {
+export function routeAfterHumanReview(state: TutorialGenState): string {
   logger.info({
     currentReviewStage: state.currentReviewStage,
     status: state.status,
@@ -217,7 +229,7 @@ export function createTutorialGraph(prisma: PrismaClient) {
     .addEdge(START, "generateTopic")
     .addEdge("generateTopic", "requirementClarification")
     .addConditionalEdges("requirementClarification", routeAfterClarification)
-    .addEdge("research", "humanReview")
+    .addConditionalEdges("research", routeAfterResearch)
     .addConditionalEdges("humanReview", routeAfterHumanReview)
     .addEdge("planner", "plannerReviewer")
     .addConditionalEdges("plannerReviewer", shouldContinueReview, {

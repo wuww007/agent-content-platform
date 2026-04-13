@@ -210,11 +210,19 @@ async function handleApprove(
     };
   }
 
+  // 根据 stage 返回对应的 approved 标志，确保 state 正确更新
+  const approvedFlags: Partial<TutorialGenState> = {};
+  if (stage === ReviewStage.RESEARCH_REVIEW) approvedFlags.researchApproved = true;
+  if (stage === ReviewStage.OUTLINE_REVIEW) approvedFlags.outlineApproved = true;
+  if (stage === ReviewStage.CHAPTER_REVIEW) approvedFlags.chaptersApproved = true;
+  if (stage === ReviewStage.EXERCISE_REVIEW) approvedFlags.exercisesApproved = true;
+
   return {
     status: nextStatus,
     currentReviewStage: undefined,
     pendingReviewId: undefined,
     reviewFeedback: undefined,
+    ...approvedFlags,
   };
 }
 
