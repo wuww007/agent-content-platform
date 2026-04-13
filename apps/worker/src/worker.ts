@@ -10,6 +10,35 @@ import {
 } from "@agent/shared";
 import { prisma as defaultPrisma } from "@agent/shared/db";
 import { GenerationJobData } from "./queue.js";
+import { Redis } from "ioredis";
+
+const redis = new Redis({
+  host: process.env.REDIS_HOST || "localhost",
+  port: parseInt(process.env.REDIS_PORT || "6379"),
+  maxRetriesPerRequest: null,
+});
+
+const LOCK_TTL_MS = 30000;
+
+async function acquireLock(lockKey: string): Promise<string | null> {
+  const token = `${Date.now()}-${Math.random()}`;
+  const result = await redis.set(lockKey, token, "PX", LOCK_TTL_MS, "NX");
+  if (result === "OK") {
+    return token;
+  }
+  return null;
+}
+
+async function releaseLock(lockKey: string, token: string): Promise<void> {
+  const script = `
+    if redis.call("get", KEYS[1]) == ARGV[1] then
+      return redis.call("del", KEYS[1])
+    else
+      return 0
+    end
+  `;
+  await redis.eval(script, 1, lockKey, token);
+}
 
 // Prisma client 引用，可以被测试覆盖
 let prisma: PrismaClient = defaultPrisma;
@@ -135,6 +164,8 @@ export async function processJob(job: Job<GenerationJobData>) {
         status: finalStatus,
         currentChapterIndex: result.currentChapterIndex || 0,
         revisionAttempts: result.revisionAttempts || {},
+        currentReviewStage: result.currentReviewStage || null,
+        currentReviewId: result.pendingReviewId || null,
       },
     });
 
@@ -316,6 +347,8 @@ export async function processResumeJob(
         status: finalStatus,
         currentChapterIndex: result?.currentChapterIndex || 0,
         revisionAttempts: result?.revisionAttempts || {},
+        currentReviewStage: result?.currentReviewStage || null,
+        currentReviewId: result?.pendingReviewId || null,
       },
     });
 
@@ -382,41 +415,68 @@ const worker = new Worker<JobData>(
     try {
       // 根据任务类型选择处理方法
       if (jobName === "resume-generation") {
-        return await processResumeJob(
-          job as Job<{
-            generationId: string;
-            reviewId: string;
-            action: string;
-          }>,
-        );
+        const lockKey = `tutorial-generation:lock:${generationId}`;
+        const token = await acquireLock(lockKey);
+        if (!token) {
+          logger.warn(
+            { generationId, jobId: job.id, jobName },
+            "Could not acquire lock for resume, skipping job",
+          );
+          return;
+        }
+        try {
+          return await processResumeJob(
+            job as Job<{
+              generationId: string;
+              reviewId: string;
+              action: string;
+            }>,
+          );
+        } finally {
+          await releaseLock(lockKey, token);
+        }
       }
 
       // 默认处理generate-tutorial任务
       let attempts = 0;
       let lastError: Error | undefined;
 
-      while (attempts < MAX_RETRIES) {
-        try {
-          return await processJob(job as Job<GenerationJobData>);
-        } catch (error) {
-          attempts++;
-          lastError = error as Error;
-
-          if (attempts < MAX_RETRIES) {
-            logger.warn(
-              {
-                generationId: (job.data as GenerationJobData).generationId,
-                attempt: attempts,
-                jobId: job.id,
-              },
-              `Job failed, retrying in ${RETRY_DELAY_MS}ms...`,
-            );
-            await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
-          }
-        }
+      const lockKey = `tutorial-generation:lock:${generationId}`;
+      const token = await acquireLock(lockKey);
+      if (!token) {
+        logger.warn(
+          { generationId, jobId: job.id, jobName },
+          "Could not acquire lock, skipping job",
+        );
+        return;
       }
 
-      throw lastError;
+      try {
+        while (attempts < MAX_RETRIES) {
+          try {
+            return await processJob(job as Job<GenerationJobData>);
+          } catch (error) {
+            attempts++;
+            lastError = error as Error;
+
+            if (attempts < MAX_RETRIES) {
+              logger.warn(
+                {
+                  generationId: (job.data as GenerationJobData).generationId,
+                  attempt: attempts,
+                  jobId: job.id,
+                },
+                `Job failed, retrying in ${RETRY_DELAY_MS}ms...`,
+              );
+              await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+            }
+          }
+        }
+
+        throw lastError;
+      } finally {
+        await releaseLock(lockKey, token);
+      }
     } finally {
       processingJobs.delete(generationId);
     }
