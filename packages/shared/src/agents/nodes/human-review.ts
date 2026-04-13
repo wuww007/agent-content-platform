@@ -2,7 +2,7 @@ import { TutorialGenState } from '../state.js';
 import { logger } from '../../core/logger.js';
 import { ReviewStage, ReviewAction, GenerationStatus } from '@prisma/client';
 import { getPrismaContext, hasPrismaContext } from '../../core/prisma-context.js';
-import { interrupt } from '@langchain/langgraph';
+import { interrupt, GraphInterrupt } from '@langchain/langgraph';
 
 // Clarification action types
 export type ClarificationAction =
@@ -112,6 +112,9 @@ export async function humanReviewNode(
 
     throw new Error('Unexpected state: no action or clarificationAction found');
   } catch (error) {
+    if (error instanceof GraphInterrupt) {
+      throw error;
+    }
     logger.error({ err: error, generationId: state.generationId }, 'Human review node failed');
     throw error;
   }
