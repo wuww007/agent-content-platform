@@ -1,5 +1,8 @@
 import { createOutlineLLM } from "../../core/llm-tools.js";
-import { createOutlinePrompt, createOutlineRevisionPrompt } from "../prompts/planner.js";
+import {
+  createOutlinePrompt,
+  createOutlineRevisionPrompt,
+} from "../prompts/planner.js";
 import { TutorialGenState } from "../state.js";
 import { logger } from "../../core/logger.js";
 import {
@@ -13,10 +16,14 @@ import {
   OutlineOutput,
   OutlineChapter,
 } from "../schemas/index.js";
-import { getSearchResultsForPlanner, RESEARCH_CONFIG } from "@agent/shared/config";
-import { getPrismaContext, hasPrismaContext } from "../../core/prisma-context.js";
-
-const llm = createOutlineLLM();
+import {
+  getSearchResultsForPlanner,
+  RESEARCH_CONFIG,
+} from "@agent/shared/config";
+import {
+  getPrismaContext,
+  hasPrismaContext,
+} from "../../core/prisma-context.js";
 
 export async function plannerNode(
   state: TutorialGenState,
@@ -35,20 +42,30 @@ export async function plannerNode(
   try {
     // 幂等性检查：如果大纲已审核通过，直接跳到下一步
     if (state.outlineApproved) {
-      logger.info({ generationId: state.generationId }, "Outline already approved, skipping");
+      logger.info(
+        { generationId: state.generationId },
+        "Outline already approved, skipping",
+      );
       return { status: GenerationStatus.WRITING };
     }
 
     // 检查是否已有章节且需要审核
-    const existingGeneration = await getPrismaContext().tutorialGeneration.findUnique({
-      where: { id: state.generationId },
-      include: { course: { include: { chapters: true } } },
-    });
+    const existingGeneration =
+      await getPrismaContext().tutorialGeneration.findUnique({
+        where: { id: state.generationId },
+        include: { course: { include: { chapters: true } } },
+      });
 
     // 检查是否来自人工审核的重新生成请求
-    const isRedesign = !!state.reviewFeedback && state.currentReviewStage === ReviewStage.OUTLINE_REVIEW;
+    const isRedesign =
+      !!state.reviewFeedback &&
+      state.currentReviewStage === ReviewStage.OUTLINE_REVIEW;
 
-    if (existingGeneration?.course?.chapters && existingGeneration.course.chapters.length > 0 && !isRedesign) {
+    if (
+      existingGeneration?.course?.chapters &&
+      existingGeneration.course.chapters.length > 0 &&
+      !isRedesign
+    ) {
       logger.info(
         {
           courseId: existingGeneration.course.id,
@@ -58,13 +75,16 @@ export async function plannerNode(
         "Course and chapters already exist, waiting for review",
       );
       // 创建审核记录等待人工审核
-      const review = await createOutlineReview(state.generationId, existingGeneration.course.chapters.map(c => ({
-        order: c.order,
-        title: c.title,
-        description: c.description || '',
-        keyPoints: c.keyPoints as string[],
-        estimatedReadTime: c.estimatedTime,
-      })));
+      const review = await createOutlineReview(
+        state.generationId,
+        existingGeneration.course.chapters.map((c) => ({
+          order: c.order,
+          title: c.title,
+          description: c.description || "",
+          keyPoints: c.keyPoints as string[],
+          estimatedReadTime: c.estimatedTime,
+        })),
+      );
       return {
         status: GenerationStatus.PENDING_REVIEW,
         currentReviewStage: ReviewStage.OUTLINE_REVIEW,
@@ -75,7 +95,7 @@ export async function plannerNode(
     // 获取搜索结果（带可信度信息）
     const searchResults = await getSearchResultsForPlanner(
       state.generationId,
-      RESEARCH_CONFIG.maxResultsForPlanner
+      RESEARCH_CONFIG.maxResultsForPlanner,
     );
 
     if (searchResults.length === 0) {
@@ -91,27 +111,38 @@ export async function plannerNode(
         [],
         {
           isValid: false,
-          issues: [{
-            type: 'feedback',
-            severity: 'warning',
-            description: state.reviewFeedback!,
-            suggestion: state.reviewFeedback!
-          }]
+          issues: [
+            {
+              type: "feedback",
+              severity: "warning",
+              description: state.reviewFeedback!,
+              suggestion: state.reviewFeedback!,
+            },
+          ],
         },
-        searchResults.map((r: { title: string; snippet: string; isOfficial: boolean; sourceType: SourceType }) => ({
-          title: r.title,
-          snippet: r.snippet,
-          isOfficial: r.isOfficial,
-          sourceType: r.sourceType,
-        })),
-        state.selectedScheme ? {
-          title: state.selectedScheme.title,
-          description: state.selectedScheme.description,
-          targetAudience: state.selectedScheme.targetAudience,
-          learningObjectives: state.selectedScheme.learningObjectives,
-          estimatedDuration: state.selectedScheme.estimatedDuration,
-          prerequisites: state.selectedScheme.prerequisites,
-        } : undefined
+        searchResults.map(
+          (r: {
+            title: string;
+            snippet: string;
+            isOfficial: boolean;
+            sourceType: SourceType;
+          }) => ({
+            title: r.title,
+            snippet: r.snippet,
+            isOfficial: r.isOfficial,
+            sourceType: r.sourceType,
+          }),
+        ),
+        state.selectedScheme
+          ? {
+              title: state.selectedScheme.title,
+              description: state.selectedScheme.description,
+              targetAudience: state.selectedScheme.targetAudience,
+              learningObjectives: state.selectedScheme.learningObjectives,
+              estimatedDuration: state.selectedScheme.estimatedDuration,
+              prerequisites: state.selectedScheme.prerequisites,
+            }
+          : undefined,
       );
 
       // 如果是重新生成，删除旧章节
@@ -127,25 +158,38 @@ export async function plannerNode(
       // 正常生成模式，使用 selectedScheme 信息
       prompt = createOutlinePrompt(
         state.selectedScheme?.title || state.topic,
-        searchResults.map((r: { title: string; url: string; snippet: string; isOfficial: boolean; sourceType: SourceType; domainScore: number }) => ({
-          title: r.title,
-          url: r.url,
-          snippet: r.snippet,
-          isOfficial: r.isOfficial,
-          sourceType: r.sourceType,
-          domainScore: r.domainScore,
-          matchedSource: null,
-        })),
-        state.selectedScheme ? {
-          title: state.selectedScheme.title,
-          description: state.selectedScheme.description,
-          targetAudience: state.selectedScheme.targetAudience,
-          learningObjectives: state.selectedScheme.learningObjectives,
-          estimatedDuration: state.selectedScheme.estimatedDuration,
-          prerequisites: state.selectedScheme.prerequisites,
-        } : undefined
+        searchResults.map(
+          (r: {
+            title: string;
+            url: string;
+            snippet: string;
+            isOfficial: boolean;
+            sourceType: SourceType;
+            domainScore: number;
+          }) => ({
+            title: r.title,
+            url: r.url,
+            snippet: r.snippet,
+            isOfficial: r.isOfficial,
+            sourceType: r.sourceType,
+            domainScore: r.domainScore,
+            matchedSource: null,
+          }),
+        ),
+        state.selectedScheme
+          ? {
+              title: state.selectedScheme.title,
+              description: state.selectedScheme.description,
+              targetAudience: state.selectedScheme.targetAudience,
+              learningObjectives: state.selectedScheme.learningObjectives,
+              estimatedDuration: state.selectedScheme.estimatedDuration,
+              prerequisites: state.selectedScheme.prerequisites,
+            }
+          : undefined,
       );
     }
+
+    const llm = createOutlineLLM();
 
     // 调用LLM生成大纲
     const outline = (await llm.invoke(prompt)) as OutlineOutput;
@@ -174,7 +218,7 @@ export async function plannerNode(
         splitChapterCount: validatedOutline.chapters.length,
         generationId: state.generationId,
       },
-      "Chapter splitting completed"
+      "Chapter splitting completed",
     );
 
     // 创建课程和章节
@@ -261,7 +305,7 @@ export async function plannerNode(
     // 创建人工审核记录
     const review = await createOutlineReview(
       state.generationId,
-      validatedOutline.chapters
+      validatedOutline.chapters,
     );
 
     logger.info(
@@ -294,7 +338,13 @@ export async function plannerNode(
  */
 async function createOutlineReview(
   generationId: string,
-  chapters: Array<{ order: number; title: string; description: string; keyPoints: string[]; estimatedReadTime?: number }>
+  chapters: Array<{
+    order: number;
+    title: string;
+    description: string;
+    keyPoints: string[];
+    estimatedReadTime?: number;
+  }>,
 ) {
   return getPrismaContext().generationReview.create({
     data: {
@@ -350,13 +400,13 @@ function splitLongChapters(outline: OutlineOutput): OutlineOutput {
         partDescription = chapter.description;
       } else if (i === 0) {
         partTitle = `${chapter.title} (上)`;
-        partDescription = `${chapter.description} - 第一部分：${partKeyPoints[0] || '基础概念'}`;
+        partDescription = `${chapter.description} - 第一部分：${partKeyPoints[0] || "基础概念"}`;
       } else if (i === numParts - 1) {
         partTitle = `${chapter.title} (下)`;
-        partDescription = `${chapter.description} - 最后部分：${partKeyPoints[0] || '进阶应用'}`;
+        partDescription = `${chapter.description} - 最后部分：${partKeyPoints[0] || "进阶应用"}`;
       } else {
         partTitle = `${chapter.title} (${i + 1}/${numParts})`;
-        partDescription = `${chapter.description} - 第${i + 1}部分：${partKeyPoints[0] || '深入讲解'}`;
+        partDescription = `${chapter.description} - 第${i + 1}部分：${partKeyPoints[0] || "深入讲解"}`;
       }
 
       splitChapters.push({
@@ -364,13 +414,20 @@ function splitLongChapters(outline: OutlineOutput): OutlineOutput {
         title: partTitle,
         description: partDescription,
         keyPoints: partKeyPoints,
-        estimatedReadTime: Math.max(MIN_READ_TIME, Math.min(timePerPart, MAX_READ_TIME)),
+        estimatedReadTime: Math.max(
+          MIN_READ_TIME,
+          Math.min(timePerPart, MAX_READ_TIME),
+        ),
       });
     }
 
     logger.info(
-      { originalTitle: chapter.title, originalTime: readTime, splitCount: numParts },
-      "Split long chapter into parts"
+      {
+        originalTitle: chapter.title,
+        originalTime: readTime,
+        splitCount: numParts,
+      },
+      "Split long chapter into parts",
     );
   }
 
