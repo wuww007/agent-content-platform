@@ -98,7 +98,7 @@ describe("Node Flow Tests", () => {
     await cleanDatabase();
     vi.clearAllMocks();
     // Re-configure mocks after clearAllMocks
-    const { getSearchResultsForPlanner } = await import("@agent/shared");
+    const { getSearchResultsForPlanner } = await import("@agent/shared/config");
     vi.mocked(getSearchResultsForPlanner).mockResolvedValue([
       {
         title: "Test Source",

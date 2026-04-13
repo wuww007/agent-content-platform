@@ -85,9 +85,10 @@ describe("Clarification Tests", () => {
     await cleanDatabase();
     vi.clearAllMocks();
     // Re-configure mocks after clearAllMocks
-    const { getSearchResultsForPlanner, webSearch } = await import("@agent/shared");
+    const { getSearchResultsForPlanner } = await import("@agent/shared/config");
+    const { webSearch } = await import("@agent/shared/tools");
     vi.mocked(getSearchResultsForPlanner).mockResolvedValue([
-      { title: "React Docs", url: "https://react.dev", snippet: "React documentation", sourceType: "official", relevanceScore: 0.9 },
+      { title: "React Docs", url: "https://react.dev", snippet: "React documentation", isOfficial: true, sourceType: "OFFICIAL", domainScore: 90 },
     ]);
     vi.mocked(webSearch).mockResolvedValue([
       { title: "Test", url: "https://test.com", snippet: "Test" },

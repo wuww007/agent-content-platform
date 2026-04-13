@@ -125,10 +125,10 @@ describe("Human Review Tests", () => {
       ]),
     });
     // 重新设置 getSearchResultsForPlanner mock（因为 clearAllMocks 会重置它）
-    const { getSearchResultsForPlanner } = await import("@agent/shared");
+    const { getSearchResultsForPlanner } = await import("@agent/shared/config");
     vi.mocked(getSearchResultsForPlanner).mockResolvedValue([
-      { title: "React Docs", url: "https://react.dev", snippet: "React documentation", sourceType: "official", relevanceScore: 0.9 },
-      { title: "React Tutorial", url: "https://react-tutorial.com", snippet: "Learn React", sourceType: "community", relevanceScore: 0.8 },
+      { title: "React Docs", url: "https://react.dev", snippet: "React documentation", isOfficial: true, sourceType: "OFFICIAL", domainScore: 90 },
+      { title: "React Tutorial", url: "https://react-tutorial.com", snippet: "Learn React", isOfficial: false, sourceType: "COMMUNITY", domainScore: 70 },
     ]);
   });
 
