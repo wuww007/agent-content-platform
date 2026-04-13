@@ -20,21 +20,25 @@ vi.mock('../../../src/core/llm-tools.js', () => ({
   }),
 }));
 
-vi.mock('../../../src/config/official-sources.js', () => ({
-  getSearchResultsForPlanner: vi.fn().mockResolvedValue([
-    { title: 'React Docs', url: 'http://react.dev', snippet: 'Official docs', isOfficial: true, sourceType: 'OFFICIAL', domainScore: 90 },
-  ]),
-  RESEARCH_CONFIG: {
-    maxResultsForPlanner: 10,
-    maxResultsToStore: 15,
-    maxResultsForValidator: 10,
-    quota: {
-      official: 5,
-      educational: 4,
-      community: 3,
+vi.mock('@agent/shared/config', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@agent/shared/config')>();
+  return {
+    ...actual,
+    getSearchResultsForPlanner: vi.fn().mockResolvedValue([
+      { title: 'React Docs', url: 'http://react.dev', snippet: 'Official docs', isOfficial: true, sourceType: 'OFFICIAL', domainScore: 90 },
+    ]),
+    RESEARCH_CONFIG: {
+      maxResultsForPlanner: 10,
+      maxResultsToStore: 15,
+      maxResultsForValidator: 10,
+      quota: {
+        official: 5,
+        educational: 4,
+        community: 3,
+      },
     },
-  },
-}));
+  };
+});
 
 describe('plannerNode', () => {
   const mockGenerationId = 'gen-123';
@@ -255,7 +259,7 @@ describe('plannerNode', () => {
 
   describe('错误处理', () => {
     it('没有搜索结果时应抛出错误', async () => {
-      const { getSearchResultsForPlanner } = await import('../../../src/config/official-sources.js');
+      const { getSearchResultsForPlanner } = await import('@agent/shared/config');
       vi.mocked(getSearchResultsForPlanner).mockResolvedValue([]);
 
       await expect(plannerNode(baseState)).rejects.toThrow('No search results found for planning');
@@ -263,7 +267,7 @@ describe('plannerNode', () => {
 
     it('大纲验证失败时应抛出错误', async () => {
       // Mock getSearchResultsForPlanner to return some results so we get past that check
-      const { getSearchResultsForPlanner } = await import('../../../src/config/official-sources.js');
+      const { getSearchResultsForPlanner } = await import('@agent/shared/config');
       vi.mocked(getSearchResultsForPlanner).mockResolvedValue([
         { title: 'React Docs', url: 'http://react.dev', snippet: 'Official docs', isOfficial: true, sourceType: 'OFFICIAL', domainScore: 90 },
       ]);

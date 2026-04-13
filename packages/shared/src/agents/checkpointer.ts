@@ -141,9 +141,16 @@ export class PrismaCheckpointer extends BaseCheckpointSaver {
       }
 
       if (Object.keys(updateData).length > 0) {
-        await this.prisma.tutorialGeneration.update({
+        await this.prisma.tutorialGeneration.upsert({
           where: { id: generationId },
-          data: updateData,
+          update: updateData,
+          create: {
+            id: generationId,
+            topic: (values.topic as string) || 'Unknown',
+            targetAudience: (values.targetAudience as string) || 'beginner',
+            status: (values.status as GenerationStatus) || 'RESEARCHING',
+            ...updateData,
+          },
         });
       }
     } catch (error) {

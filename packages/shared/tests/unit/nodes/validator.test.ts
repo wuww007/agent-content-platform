@@ -86,7 +86,7 @@ describe('validatorNode', () => {
       prismaMock.chapter.findMany.mockResolvedValue(mockChapters as any);
       prismaMock.searchResult.findMany.mockResolvedValue([
         { title: 'React Docs', url: 'http://react.dev', snippet: 'Official docs' },
-      ]);
+      ] as any);
 
       await validatorNode(baseState);
 

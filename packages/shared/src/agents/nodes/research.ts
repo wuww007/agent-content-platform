@@ -78,9 +78,10 @@ export async function researchNode(
         const codeBlockMatch = content.match(/```(?:json)?\s*([\s\S]*?)```/);
         const jsonContent = codeBlockMatch ? codeBlockMatch[1].trim() : content;
         const jsonMatch = jsonContent.match(/\[[\s\S]*\]/);
-        if (jsonMatch) {
-          queries = JSON.parse(jsonMatch[0]);
+        if (!jsonMatch) {
+          throw new Error('No JSON array found in response');
         }
+        queries = JSON.parse(jsonMatch[0]);
       } catch (e) {
         logger.warn({ err: e, content }, 'Failed to parse search queries, using fallback');
         queries = [

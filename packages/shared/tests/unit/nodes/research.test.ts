@@ -6,7 +6,7 @@ import { GenerationStatus, ReviewStage } from '@prisma/client';
 import { TutorialGenState } from '../../../src/agents/state.js';
 
 // Mock web-search
-vi.mock('../../../src/tools/web-search.js', () => ({
+vi.mock('@agent/shared/tools', () => ({
   webSearch: vi.fn().mockResolvedValue([
     { title: 'Test Result', url: 'http://test.com', snippet: 'Test snippet' },
   ]),
@@ -26,8 +26,8 @@ vi.mock('../../../src/core/anthropic-client.js', () => ({
 }));
 
 // Mock official-sources
-vi.mock('../../../src/config/official-sources.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../../src/config/official-sources.js')>();
+vi.mock('@agent/shared/config', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@agent/shared/config')>();
   return {
     ...actual,
     scoreSearchResults: vi.fn().mockImplementation((results) =>
@@ -88,7 +88,7 @@ describe('researchNode', () => {
     });
 
     it('有审核反馈时应该重新搜索', async () => {
-      const { webSearch } = await import('../../../src/tools/web-search.js');
+      const { webSearch } = await import('@agent/shared/tools');
       prismaMock.tutorialGeneration.findUnique.mockResolvedValue({
         researchApproved: false,
       } as any);
@@ -126,7 +126,7 @@ describe('researchNode', () => {
     });
 
     it('应该正确解析 LLM 返回的 JSON 查询列表', async () => {
-      const { webSearch } = await import('../../../src/tools/web-search.js');
+      const { webSearch } = await import('@agent/shared/tools');
 
       await researchNode(baseState);
 
@@ -140,20 +140,25 @@ describe('researchNode', () => {
     });
 
     it('解析失败时应使用 fallback 查询', async () => {
-      const { createAnthropicClient } = await import('../../../src/core/anthropic-client.js');
+      const { setModelFactory, resetModelFactory } = await import('../../../src/core/model-factory.js');
 
-      // Temporarily override to return invalid JSON
-      vi.mocked(createAnthropicClient).mockReturnValueOnce({
-        invoke: vi.fn().mockResolvedValue({
-          content: 'invalid json response',
-        }),
-      } as any);
+      // Inject a mock model that returns invalid JSON
+      setModelFactory(() =>
+        ({
+          invoke: vi.fn().mockResolvedValue({
+            content: 'invalid json response',
+          }),
+        } as any)
+      );
 
-      const { webSearch } = await import('../../../src/tools/web-search.js');
+      const { webSearch } = await import('@agent/shared/tools');
       // Reset call count
       vi.mocked(webSearch).mockClear();
 
       await researchNode(baseState);
+
+      // Restore factory for other tests
+      resetModelFactory();
 
       // After parse failure, fallback queries should be used (fallback uses topic as prefix)
       expect(webSearch).toHaveBeenCalled();
@@ -218,7 +223,7 @@ describe('researchNode', () => {
       prismaMock.searchResult.deleteMany.mockResolvedValue({ count: 0 } as any);
       prismaMock.searchResult.create.mockResolvedValue({} as any);
 
-      const { webSearch } = await import('../../../src/tools/web-search.js');
+      const { webSearch } = await import('@agent/shared/tools');
       vi.mocked(webSearch).mockClear();
 
       const state = {
@@ -246,7 +251,7 @@ describe('researchNode', () => {
       prismaMock.searchResult.deleteMany.mockResolvedValue({ count: 0 } as any);
       prismaMock.searchResult.create.mockResolvedValue({} as any);
 
-      const { webSearch } = await import('../../../src/tools/web-search.js');
+      const { webSearch } = await import('@agent/shared/tools');
       vi.mocked(webSearch).mockClear();
 
       const state = {
@@ -274,7 +279,7 @@ describe('researchNode', () => {
       prismaMock.searchResult.deleteMany.mockResolvedValue({ count: 0 } as any);
       prismaMock.searchResult.create.mockResolvedValue({} as any);
 
-      const { webSearch } = await import('../../../src/tools/web-search.js');
+      const { webSearch } = await import('@agent/shared/tools');
       vi.mocked(webSearch).mockClear();
 
       const state = {

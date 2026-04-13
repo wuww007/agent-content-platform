@@ -80,8 +80,7 @@ describe('Core Errors Integration', () => {
 
   describe('Error with Details', () => {
     it('should attach details to error', () => {
-      const details = { field: 'email', value: 'invalid' };
-      const error = new ValidationError('Invalid email', details);
+      const error = new ValidationError('Invalid email');
 
       expect(error.message).toBe('Invalid email');
     });

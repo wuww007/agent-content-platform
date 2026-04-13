@@ -5,7 +5,7 @@ import { execSync } from 'child_process';
 import { logger } from '../../src/core/logger.js';
 
 // 测试数据库配置
-const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/agent_content_platform_test';
+const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL || 'postgresql://user:password@localhost:5432/agent_content_platform_test';
 
 // 解析数据库连接信息
 function parseDatabaseUrl(url: string) {

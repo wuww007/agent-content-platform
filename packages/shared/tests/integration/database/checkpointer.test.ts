@@ -29,6 +29,8 @@ describe('PrismaCheckpointer Integration', () => {
         },
         channel_versions: {},
         versions_seen: {},
+        v: 1,
+        id: 'test-checkpoint',
       };
 
       await checkpointer.put(config, checkpoint, { source: 'input', step: -1, parents: {} }, {});
@@ -57,6 +59,8 @@ describe('PrismaCheckpointer Integration', () => {
         },
         channel_versions: {},
         versions_seen: {},
+        v: 1,
+        id: 'test-checkpoint',
       };
 
       await checkpointer.put(config, checkpoint1, { source: 'input', step: -1, parents: {} }, {});
@@ -69,6 +73,8 @@ describe('PrismaCheckpointer Integration', () => {
         },
         channel_versions: {},
         versions_seen: {},
+        v: 1,
+        id: 'test-checkpoint',
       };
 
       await checkpointer.put(config, checkpoint2, { source: 'input', step: -1, parents: {} }, {});
@@ -94,6 +100,8 @@ describe('PrismaCheckpointer Integration', () => {
         },
         channel_versions: {},
         versions_seen: {},
+        v: 1,
+        id: 'test-checkpoint',
       };
 
       await checkpointer.put(config, checkpoint, { source: 'input', step: -1, parents: {} }, {});
@@ -124,6 +132,8 @@ describe('PrismaCheckpointer Integration', () => {
         },
         channel_versions: {},
         versions_seen: {},
+        v: 1,
+        id: 'test-checkpoint',
       };
 
       await checkpointer.put(config, checkpoint, { source: 'input', step: -1, parents: {} }, {});
@@ -158,6 +168,8 @@ describe('PrismaCheckpointer Integration', () => {
         },
         channel_versions: {},
         versions_seen: {},
+        v: 1,
+        id: 'test-checkpoint',
       };
 
       await checkpointer.put(config, checkpoint, { source: 'input', step: -1, parents: {} }, {});
@@ -204,6 +216,8 @@ describe('PrismaCheckpointer Integration', () => {
         },
         channel_versions: {},
         versions_seen: {},
+        v: 1,
+        id: 'test-checkpoint',
       };
 
       await checkpointer.put(config, checkpoint, { source: 'input', step: -1, parents: {} }, {});
@@ -228,6 +242,8 @@ describe('PrismaCheckpointer Integration', () => {
         channel_values: { generationId: 'gen-delete' },
         channel_versions: {},
         versions_seen: {},
+        v: 1,
+        id: 'test-checkpoint',
       };
 
       await checkpointer.put(config, checkpoint, { source: 'input', step: -1, parents: {} }, {});
