@@ -241,6 +241,7 @@ export function createTutorialGraph(prisma: PrismaClient) {
       expanding: "writer",
       merging: "writer",
       write: "writer",
+      validatingChapter: "validator",
       validate: "validator",
       humanReview: "humanReview",
     })

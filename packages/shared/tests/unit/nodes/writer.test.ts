@@ -53,6 +53,10 @@ vi.mock('../../../src/agents/schemas/index.js', () => ({
   },
 }));
 
+vi.mock('../../../src/agents/tools/context7-docs.js', () => ({
+  queryContext7Docs: vi.fn().mockResolvedValue([]),
+}));
+
 vi.mock('../../../src/config/official-sources.js', () => ({
   calculateRelevance: vi.fn().mockReturnValue(0.8),
   selectDiverseResults: vi.fn().mockImplementation((results) => results),
@@ -118,6 +122,11 @@ describe('writerNode', () => {
       const state = { ...baseState, writingPhase: 'merging' as WritingPhase };
       expect(shouldContinueWriting(state)).toBe('merging');
     });
+
+    it('writingPhase=validatingChapter 时应返回 validatingChapter', () => {
+      const state = { ...baseState, writingPhase: 'validatingChapter' as WritingPhase };
+      expect(shouldContinueWriting(state)).toBe('validatingChapter');
+    });
   });
 
   describe('writerNode 路由', () => {
@@ -141,9 +150,9 @@ describe('writerNode', () => {
       expect(result.status).toBe(GenerationStatus.VALIDATING);
     });
 
-    it('章节已有内容时应跳过并进入下一章', async () => {
+    it('章节已就绪时应跳过并进入下一章', async () => {
       prismaMock.chapter.findMany.mockResolvedValue([
-        { ...mockChapters[0], content: 'Already has content' },
+        { ...mockChapters[0], content: 'Already has content', aiGenerationStatus: ChapterAIGenerationStatus.READY },
       ] as any);
 
       const result = await writerNode(baseState);
@@ -330,22 +339,25 @@ describe('writerNode', () => {
       prismaMock.generationReview.create.mockResolvedValue({ id: 'review-123' } as any);
     });
 
-    it('应该合并 sections 为完整章节', async () => {
+    it('应该合并 sections 为完整章节并进入自动校验', async () => {
       const state = {
         ...baseState,
         writingPhase: 'merging' as WritingPhase,
       };
 
-      await mergeSections(state);
+      const result = await mergeSections(state);
 
       expect(prismaMock.chapter.update).toHaveBeenCalledWith({
         where: { id: mockChapterId },
         data: expect.objectContaining({
           content: expect.stringContaining('## Section 1'),
           originalContent: expect.any(String),
-          aiGenerationStatus: ChapterAIGenerationStatus.GENERATING,
+          aiGenerationStatus: ChapterAIGenerationStatus.VALIDATING,
         }),
       });
+
+      expect(result.status).toBe(GenerationStatus.VALIDATING);
+      expect(result.writingPhase).toBe('validatingChapter');
     });
 
     it('无 completed sections 时应抛出错误', async () => {
@@ -372,7 +384,7 @@ describe('writerNode', () => {
       await expect(mergeSections(state)).rejects.toThrow('too short');
     });
 
-    it('应该创建章节审核记录并更新任务状态', async () => {
+    it('合并后应返回自动校验状态', async () => {
       const state = {
         ...baseState,
         writingPhase: 'merging' as WritingPhase,
@@ -380,16 +392,10 @@ describe('writerNode', () => {
 
       const result = await mergeSections(state);
 
-      expect(prismaMock.tutorialGeneration.update).toHaveBeenCalledWith({
-        where: { id: mockGenerationId },
-        data: expect.objectContaining({
-          status: GenerationStatus.PENDING_REVIEW,
-          currentReviewStage: ReviewStage.CHAPTER_REVIEW,
-        }),
-      });
-
-      expect(result.status).toBe(GenerationStatus.PENDING_REVIEW);
-      expect(result.currentReviewStage).toBe(ReviewStage.CHAPTER_REVIEW);
+      // 创建 review 和更新 tutorialGeneration 已移到 validatorNode
+      expect(prismaMock.tutorialGeneration.update).not.toHaveBeenCalled();
+      expect(result.status).toBe(GenerationStatus.VALIDATING);
+      expect(result.writingPhase).toBe('validatingChapter');
     });
   });
 });

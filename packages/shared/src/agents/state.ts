@@ -27,7 +27,7 @@ export interface ClarificationQuestion {
 // 写作阶段类型
 // ============================================
 
-export type WritingPhase = 'outline' | 'expanding' | 'merging';
+export type WritingPhase = 'outline' | 'expanding' | 'merging' | 'validatingChapter';
 
 // ============================================
 // 精简版状态定义 - 大数据存储在数据库表中

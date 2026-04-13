@@ -28,6 +28,7 @@ import {
   CodeBlock,
 } from '../schemas/index.js';
 import { getPrismaContext, hasPrismaContext } from '../../core/prisma-context.js';
+import { queryContext7Docs } from '../tools/context7-docs.js';
 
 const chapterLLM = createChapterLLM();
 const sectionsOutlineLLM = createSectionsOutlineLLM();
@@ -131,12 +132,7 @@ function isContentTruncated(
  */
 export function shouldContinueWriting(
   state: TutorialGenState
-): 'outline' | 'expanding' | 'merging' | 'write' | 'validate' | 'humanReview' {
-  // 如果已进入验证阶段
-  if (state.status === GenerationStatus.VALIDATING) {
-    return 'validate';
-  }
-
+): 'outline' | 'expanding' | 'merging' | 'write' | 'validatingChapter' | 'validate' | 'humanReview' {
   // 如果正在等待人工审核，直接去 humanReview
   if (state.status === GenerationStatus.PENDING_REVIEW) {
     return 'humanReview';
@@ -151,6 +147,14 @@ export function shouldContinueWriting(
   }
   if (state.writingPhase === 'merging') {
     return 'merging';
+  }
+  if (state.writingPhase === 'validatingChapter') {
+    return 'validatingChapter';
+  }
+
+  // 如果已进入验证阶段（所有章节完成后的全量校验）
+  if (state.status === GenerationStatus.VALIDATING) {
+    return 'validate';
   }
 
   // 没有 phase 时，继续标准写作流程
@@ -201,15 +205,19 @@ export async function writerNode(
     'Writer node routing'
   );
 
-  // 幂等性检查：如果本章已有内容，跳过
-  if (currentChapter.content && currentChapter.content.length > 0) {
+  // 幂等性检查：如果本章已就绪（READY），跳过；否则需要重新生成
+  if (
+    currentChapter.content &&
+    currentChapter.content.length > 0 &&
+    currentChapter.aiGenerationStatus === ChapterAIGenerationStatus.READY
+  ) {
     logger.info(
       {
         chapter: currentChapter.title,
         index: state.currentChapterIndex,
         generationId: state.generationId,
       },
-      'Chapter already has content, skipping write'
+      'Chapter already ready, skipping write'
     );
     const nextIndex = state.currentChapterIndex + 1;
     return {
@@ -458,12 +466,33 @@ export async function expandSection(
     5 // 最多5条相关资料
   );
 
+  // 如果是技术性内容，通过 Context7 补充官方文档参考
+  let context7Results: Awaited<ReturnType<typeof queryContext7Docs>> = [];
+  try {
+    context7Results = await queryContext7Docs(
+      currentSection.title,
+      currentSection.keyPoints as string[]
+    );
+  } catch (err) {
+    logger.warn(
+      { err, section: currentSection.title },
+      'Failed to query Context7 docs, continuing without them'
+    );
+  }
+
+  // 合并资料：Context7 官方文档优先，然后是基于搜索的相关资料
+  const combinedResults = [
+    ...context7Results,
+    ...relevantResults.map((r) => ({ ...r, fromContext7: false })),
+  ].slice(0, 6); // 控制总数，避免 prompt 过长
+
   logger.info(
     {
       section: currentSection.title,
       totalSources: allSearchResults.length,
       selectedSources: relevantResults.length,
       officialCount: relevantResults.filter(r => r.isOfficial).length,
+      context7Count: context7Results.length,
     },
     'Selected relevant sources for section'
   );
@@ -494,7 +523,7 @@ export async function expandSection(
         targetLength: currentSection.targetLength,
       },
       contextSections,
-      relevantResults.map((r) => ({
+      combinedResults.map((r) => ({
         title: r.title,
         url: r.url,
         snippet: r.snippet,
@@ -502,6 +531,7 @@ export async function expandSection(
         sourceType: r.sourceType,
         domainScore: r.domainScore,
         relevanceScore: r.relevanceScore,
+        fromContext7: r.fromContext7,
       }))
     );
 
@@ -540,10 +570,10 @@ export async function expandSection(
           targetLength: currentSection.targetLength,
         },
         content,
-        codeBlocks,
+        codeBlocks as { language: string; code: string; description: string }[] | undefined,
         truncationCheck.reason || '输出被截断',
         contextSections,
-        relevantResults.map((r) => ({
+        combinedResults.map((r) => ({
           title: r.title,
           url: r.url,
           snippet: r.snippet,
@@ -551,6 +581,7 @@ export async function expandSection(
           sourceType: r.sourceType,
           domainScore: r.domainScore,
           relevanceScore: r.relevanceScore,
+          fromContext7: r.fromContext7,
         }))
       );
 
@@ -717,7 +748,7 @@ export async function mergeSections(
         content: mergedContent,
         originalContent: mergedContent,
         codeBlocks: allCodeBlocks as any,
-        aiGenerationStatus: ChapterAIGenerationStatus.GENERATING,
+        aiGenerationStatus: ChapterAIGenerationStatus.VALIDATING,
       },
     });
 
@@ -733,43 +764,13 @@ export async function mergeSections(
         isLastChapter,
         generationId: state.generationId,
       },
-      'Chapter merged and saved'
+      'Chapter merged and saved, moving to auto-validation'
     );
 
-    // 创建章节审核记录
-    const review = await createChapterReview(
-      state.generationId,
-      state.currentChapterIndex,
-      currentChapter.title,
-      mergedContent,
-      currentChapter.id
-    );
-
-    // 更新任务状态为待审核
-    await getPrismaContext().tutorialGeneration.update({
-      where: { id: state.generationId },
-      data: {
-        status: GenerationStatus.PENDING_REVIEW,
-        currentReviewStage: ReviewStage.CHAPTER_REVIEW,
-        currentReviewId: review.id,
-      },
-    });
-
-    logger.info(
-      {
-        chapter: currentChapter.title,
-        reviewId: review.id,
-        generationId: state.generationId,
-      },
-      'Chapter merged and pending review'
-    );
-
-    // 返回待审核状态
+    // 返回自动校验阶段，由 validatorNode 进行单章校验后再进入人工审核
     return {
-      status: GenerationStatus.PENDING_REVIEW,
-      currentReviewStage: ReviewStage.CHAPTER_REVIEW,
-      pendingReviewId: review.id,
-      writingPhase: undefined,
+      status: GenerationStatus.VALIDATING,
+      writingPhase: 'validatingChapter' as WritingPhase,
       currentSectionIndex: undefined,
     };
   } catch (error) {

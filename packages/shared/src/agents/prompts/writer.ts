@@ -15,6 +15,7 @@ interface SearchResultInput {
   sourceType?: SourceType;
   domainScore?: number;
   relevanceScore?: number;
+  fromContext7?: boolean;
 }
 
 interface SectionInput {
@@ -123,7 +124,10 @@ export function expandSectionPrompt(
 
   // 按可信度和相关性排序并添加标记
   const sortedResults = [...searchResults].sort((a, b) => {
-    // 优先官方来源
+    // 最优先 Context7 来源
+    if (a.fromContext7 && !b.fromContext7) return -1;
+    if (!a.fromContext7 && b.fromContext7) return 1;
+    // 其次优先官方来源
     if (a.isOfficial && !b.isOfficial) return -1;
     if (!a.isOfficial && b.isOfficial) return 1;
     // 然后按相关性
@@ -132,7 +136,8 @@ export function expandSectionPrompt(
 
   const sourcesText = sortedResults
     .map((r) => {
-      const badge = r.isOfficial ? '🏆 官方' :
+      const badge = r.fromContext7 ? '🔍 Context7' :
+                    r.isOfficial ? '🏆 官方' :
                     r.sourceType === 'EDUCATIONAL' ? '📚 权威' :
                     r.relevanceScore && r.relevanceScore > 0.5 ? '✓ 高度相关' : '';
       return `- ${badge} ${r.title}\n  ${r.snippet.slice(0, 150)}\n  参考: ${r.url}`;
@@ -152,7 +157,7 @@ export function expandSectionPrompt(
 
 ${contextText}
 
-## 参考资料（已按相关性和可信度排序）
+## 参考资料（已按权威性和相关性排序）
 
 ${sourcesText || '无'}
 
@@ -162,9 +167,10 @@ ${sourcesText || '无'}
 2. **代码示例**: 如适用，包含清晰、可运行的代码示例，使用 \`\`\`language 格式
 3. **连贯性**: 与前置小节保持逻辑连贯，自然过渡
 4. **参考资料使用**:
-   - **优先参考带 🏆 标记的官方文档**，确保技术准确性
+   - **🔍 Context7 来源是通过 MCP 工具从官方文档查询到的参考，最优先使用**
+   - **🏆 [官方]** 来源是最权威的，确保内容准确
    - **✓ 高度相关** 的资料提供了当前小节的具体实现细节
-   - 如果参考资料与你要表达的内容冲突，**以官方文档为准**
+   - 如果参考资料与你要表达的内容冲突，**以 Context7 / 官方文档为准**
    - 涉及代码示例时，**务必验证语法正确性**
 5. **格式规范**: 使用 Markdown 格式，包括：
    - 适当的标题层级
@@ -204,6 +210,10 @@ export function continueSectionPrompt(
     : '无前置小节';
 
   const sortedResults = [...searchResults].sort((a, b) => {
+    // 最优先 Context7 来源
+    if (a.fromContext7 && !b.fromContext7) return -1;
+    if (!a.fromContext7 && b.fromContext7) return 1;
+    // 其次优先官方来源
     if (a.isOfficial && !b.isOfficial) return -1;
     if (!a.isOfficial && b.isOfficial) return 1;
     return (b.relevanceScore || 0) - (a.relevanceScore || 0);
@@ -211,7 +221,8 @@ export function continueSectionPrompt(
 
   const sourcesText = sortedResults
     .map((r) => {
-      const badge = r.isOfficial ? '🏆 官方' :
+      const badge = r.fromContext7 ? '🔍 Context7' :
+                    r.isOfficial ? '🏆 官方' :
                     r.sourceType === 'EDUCATIONAL' ? '📚 权威' :
                     r.relevanceScore && r.relevanceScore > 0.5 ? '✓ 高度相关' : '';
       return `- ${badge} ${r.title}\n  ${r.snippet.slice(0, 150)}\n  参考: ${r.url}`;
@@ -249,7 +260,7 @@ ${codeBlocksText}
 2. **内容完整**：确保所有关键要点都已覆盖，结尾自然收束
 3. **代码块处理**：如果中断发生在代码块中间，请在返回的 JSON 中补全该 codeBlock；如果代码块已完整，可新增或保持已有
 4. **格式一致**：继续使用 Markdown 格式，代码块使用 \`\`\`language 格式
-5. **参考资料使用**：优先参考带 🏆 标记的官方文档，确保技术准确性
+5. **参考资料使用**：🔍 Context7 来源最优先使用，其次是 🏆 官方文档，确保技术准确性
 6. **字数控制**：续写后总长度应接近目标字数（±20%）
 7. **输出格式**：返回一个 JSON 对象，包含**续写部分**的 content 和完整的 codeBlocks 数组
 

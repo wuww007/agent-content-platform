@@ -3,10 +3,36 @@ import { validateChapterPrompt } from '../prompts/validator.js';
 import { TutorialGenState, ValidationIssueData } from '../state.js';
 import { lintTypeScript, lintPython } from '../../tools/code-linter.js';
 import { logger } from '../../core/logger.js';
-import { GenerationStatus } from '@prisma/client';
+import { GenerationStatus, ReviewStage, ChapterAIGenerationStatus, SectionStatus } from '@prisma/client';
 import { getPrismaContext, hasPrismaContext } from '../../core/prisma-context.js';
+import { createChapterReview } from './human-review.js';
 
 const MAX_REVISION_ATTEMPTS = 3;
+
+/**
+ * 重置章节状态以便重写
+ */
+async function resetChapterForRewrite(chapterId: string): Promise<void> {
+  await getPrismaContext().chapter.update({
+    where: { id: chapterId },
+    data: {
+      content: '',
+      originalContent: null,
+      codeBlocks: [],
+      validationIssues: [],
+      aiGenerationStatus: ChapterAIGenerationStatus.GENERATING,
+    },
+  });
+
+  await getPrismaContext().section.updateMany({
+    where: { chapterId },
+    data: {
+      content: null,
+      codeBlocks: [],
+      status: SectionStatus.OUTLINED,
+    },
+  });
+}
 
 /**
  * 检查章节内容完整性（长度、截断迹象、代码块闭合）
@@ -72,6 +98,110 @@ export function shouldContinueValidating(state: TutorialGenState): 'revise' | 'f
   return 'finish';
 }
 
+/**
+ * 校验单个章节，返回校验结果和是否通过
+ */
+async function validateSingleChapter(
+  chapter: any,
+  searchResults: { title: string; url: string; snippet: string }[],
+  revisionAttempts: Record<string, number>
+): Promise<{ issues: ValidationIssueData[]; isPass: boolean; shouldRevise: boolean }> {
+  const existingIssues = ((chapter.validationIssues as unknown) as ValidationIssueData[]) || [];
+  let issues: ValidationIssueData[] = [...existingIssues];
+  let isPass = issues.length === 0;
+
+  if (existingIssues.length === 0) {
+    const prompt = validateChapterPrompt(
+      {
+        order: chapter.order,
+        title: chapter.title,
+        content: chapter.content || '',
+        codeBlocks: (chapter.codeBlocks as any) || [],
+      },
+      searchResults.map((r) => ({ title: r.title, url: r.url, snippet: r.snippet }))
+    );
+
+    const response = await (await getModel({ temperature: 0.2 })).invoke(prompt);
+    const content = response.content as string;
+
+    try {
+      const codeBlockMatch = content.match(/```(?:json)?\s*([\s\S]*?)```/);
+      const jsonContent = codeBlockMatch ? codeBlockMatch[1].trim() : content;
+      const jsonMatch = jsonContent.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        const parsed = JSON.parse(jsonMatch[0]);
+        issues = parsed.issues || [];
+        isPass = parsed.isPass ?? true;
+      }
+    } catch (e) {
+      logger.warn({ err: e, content }, 'Failed to parse validation report');
+    }
+  } else {
+    logger.info(
+      { chapter: chapter.title, issueCount: existingIssues.length },
+      'Using existing validation results for chapter'
+    );
+  }
+
+  // 内容完整性检查
+  const completenessIssues = await checkContentCompleteness(chapter.id, chapter.content || '');
+  if (completenessIssues.length > 0) {
+    issues.push(...completenessIssues);
+    isPass = false;
+    logger.warn(
+      { chapter: chapter.title, issueCount: completenessIssues.length },
+      'Content completeness check failed'
+    );
+  }
+
+  // 代码语法检查
+  const codeBlocks = (chapter.codeBlocks as any) || [];
+  for (const codeBlock of codeBlocks) {
+    const linter = codeBlock.language === 'typescript' ? lintTypeScript : lintPython;
+    const lintResult = linter(codeBlock.code);
+
+    if (!lintResult.isValid) {
+      for (const error of lintResult.errors) {
+        const issue: ValidationIssueData = {
+          type: 'code_quality',
+          severity: 'error',
+          description: error,
+          suggestion: 'Fix the syntax error in the code block',
+        };
+        issues.push(issue);
+      }
+      isPass = false;
+    }
+  }
+
+  // 更新章节验证状态
+  if (existingIssues.length === 0 || issues.length !== existingIssues.length) {
+    await getPrismaContext().chapter.update({
+      where: { id: chapter.id },
+      data: {
+        validationIssues: issues as any,
+      },
+    });
+  }
+
+  const currentAttempts = revisionAttempts[chapter.id] || 0;
+  const shouldRevise = !isPass && issues.some((i) => i.severity === 'error') && currentAttempts < MAX_REVISION_ATTEMPTS;
+  if (shouldRevise) {
+    revisionAttempts[chapter.id] = currentAttempts + 1;
+  }
+
+  logger.info(
+    {
+      chapter: chapter.title,
+      issueCount: issues.length,
+      isPass,
+    },
+    'Validation completed for chapter'
+  );
+
+  return { issues, isPass, shouldRevise };
+}
+
 export async function validatorNode(
   state: TutorialGenState
 ): Promise<Partial<TutorialGenState>> {
@@ -79,7 +209,8 @@ export async function validatorNode(
     throw new Error('Prisma client not set. Call setPrismaContext() before running the graph.');
   }
 
-  // 获取所有章节
+  const isChapterMode = state.writingPhase === 'validatingChapter';
+
   const chapters = await getPrismaContext().chapter.findMany({
     where: { generationId: state.generationId },
     orderBy: { order: 'asc' },
@@ -89,15 +220,94 @@ export async function validatorNode(
     throw new Error('No chapters found for validation');
   }
 
-  // 获取搜索结果用于验证上下文
   const searchResults = await getPrismaContext().searchResult.findMany({
     where: { generationId: state.generationId },
     select: { title: true, url: true, snippet: true },
   });
 
+  const revisionAttempts = { ...state.revisionAttempts };
+
+  // 单章校验模式
+  if (isChapterMode) {
+    const currentChapter = chapters[state.currentChapterIndex];
+    if (!currentChapter || !currentChapter.content) {
+      throw new Error(`No content found for chapter at index ${state.currentChapterIndex}`);
+    }
+
+    logger.info(
+      { chapter: currentChapter.title, generationId: state.generationId },
+      'Starting chapter auto-validation'
+    );
+
+    const { isPass, shouldRevise } = await validateSingleChapter(
+      currentChapter,
+      searchResults,
+      revisionAttempts
+    );
+
+    if (!isPass) {
+      if (shouldRevise) {
+        logger.warn(
+          { chapter: currentChapter.title, generationId: state.generationId },
+          'Chapter auto-validation failed, resetting for rewrite'
+        );
+        await resetChapterForRewrite(currentChapter.id);
+        return {
+          status: GenerationStatus.WRITING,
+          writingPhase: undefined,
+          revisionAttempts,
+        };
+      }
+      // 超过最大修订次数，仍然放行到人工审核
+      logger.warn(
+        { chapter: currentChapter.title, generationId: state.generationId },
+        'Chapter auto-validation failed but max revisions reached, proceeding to human review'
+      );
+    }
+
+    // 校验通过或超次数，创建审核记录并进入人工审核
+    const review = await createChapterReview(
+      state.generationId,
+      state.currentChapterIndex,
+      currentChapter.title,
+      currentChapter.content,
+      currentChapter.id
+    );
+
+    await getPrismaContext().chapter.update({
+      where: { id: currentChapter.id },
+      data: { aiGenerationStatus: ChapterAIGenerationStatus.READY },
+    });
+
+    await getPrismaContext().tutorialGeneration.update({
+      where: { id: state.generationId },
+      data: {
+        status: GenerationStatus.PENDING_REVIEW,
+        currentReviewStage: ReviewStage.CHAPTER_REVIEW,
+        currentReviewId: review.id,
+      },
+    });
+
+    logger.info(
+      {
+        chapter: currentChapter.title,
+        reviewId: review.id,
+        generationId: state.generationId,
+      },
+      'Chapter auto-validation passed, pending human review'
+    );
+
+    return {
+      status: GenerationStatus.PENDING_REVIEW,
+      currentReviewStage: ReviewStage.CHAPTER_REVIEW,
+      pendingReviewId: review.id,
+      writingPhase: undefined,
+    };
+  }
+
+  // 全量校验模式（所有章节完成后的最终校验）
   let allPassed = true;
   let hasErrorsToRevise = false;
-  const revisionAttempts = { ...state.revisionAttempts };
 
   for (const chapter of chapters) {
     if (!chapter.content) {
@@ -107,109 +317,22 @@ export async function validatorNode(
 
     logger.info(
       { chapter: chapter.title, generationId: state.generationId },
-      'Starting validator node for chapter'
+      'Starting final validator node for chapter'
     );
 
     try {
-      // 幂等性检查：如果章节已有验证结果，跳过 AI 验证但保留代码检查
-      const existingIssues = ((chapter.validationIssues as unknown) as ValidationIssueData[]) || [];
-      let issues: ValidationIssueData[] = [...existingIssues];
-      let isPass = issues.length === 0;
-
-      if (existingIssues.length === 0) {
-        // 没有现有验证结果，执行 AI 验证
-        const prompt = validateChapterPrompt(
-          {
-            order: chapter.order,
-            title: chapter.title,
-            content: chapter.content || '',
-            codeBlocks: (chapter.codeBlocks as any) || [],
-          },
-          searchResults.map((r) => ({ title: r.title, url: r.url, snippet: r.snippet }))
-        );
-
-        const response = await (await getModel({ temperature: 0.2 })).invoke(prompt);
-        const content = response.content as string;
-
-        try {
-          // Try to extract JSON from markdown code block first
-          const codeBlockMatch = content.match(/```(?:json)?\s*([\s\S]*?)```/);
-          const jsonContent = codeBlockMatch ? codeBlockMatch[1].trim() : content;
-          const jsonMatch = jsonContent.match(/\{[\s\S]*\}/);
-          if (jsonMatch) {
-            const parsed = JSON.parse(jsonMatch[0]);
-            issues = parsed.issues || [];
-            isPass = parsed.isPass ?? true;
-          }
-        } catch (e) {
-          logger.warn({ err: e, content }, 'Failed to parse validation report');
-        }
-      } else {
-        logger.info(
-          { chapter: chapter.title, issueCount: existingIssues.length, generationId: state.generationId },
-          'Using existing validation results for chapter'
-        );
-      }
-
-      // 内容完整性检查（长度、截断、代码块闭合）
-      const completenessIssues = await checkContentCompleteness(chapter.id, chapter.content || '');
-      if (completenessIssues.length > 0) {
-        issues.push(...completenessIssues);
-        isPass = false;
-        logger.warn(
-          { chapter: chapter.title, issueCount: completenessIssues.length, generationId: state.generationId },
-          'Content completeness check failed'
-        );
-      }
-
-      // 代码语法检查（始终执行，确保代码质量）
-      const codeBlocks = (chapter.codeBlocks as any) || [];
-      for (const codeBlock of codeBlocks) {
-        const linter = codeBlock.language === 'typescript' ? lintTypeScript : lintPython;
-        const lintResult = linter(codeBlock.code);
-
-        if (!lintResult.isValid) {
-          for (const error of lintResult.errors) {
-            const issue: ValidationIssueData = {
-              type: 'code_quality',
-              severity: 'error',
-              description: error,
-              suggestion: 'Fix the syntax error in the code block',
-            };
-            issues.push(issue);
-          }
-          isPass = false;
-        }
-      }
-
-      // 更新章节验证状态（只有在新验证或发现新代码问题时）
-      if (existingIssues.length === 0 || issues.length !== existingIssues.length) {
-        await getPrismaContext().chapter.update({
-          where: { id: chapter.id },
-          data: {
-            validationIssues: issues as any,
-          },
-        });
-      }
+      const { isPass, shouldRevise } = await validateSingleChapter(
+        chapter,
+        searchResults,
+        revisionAttempts
+      );
 
       if (!isPass) {
         allPassed = false;
-        const currentAttempts = revisionAttempts[chapter.id] || 0;
-        if (issues.some((i) => i.severity === 'error') && currentAttempts < MAX_REVISION_ATTEMPTS) {
+        if (shouldRevise) {
           hasErrorsToRevise = true;
-          revisionAttempts[chapter.id] = currentAttempts + 1;
         }
       }
-
-      logger.info(
-        {
-          chapter: chapter.title,
-          issueCount: issues.length,
-          isPass,
-          generationId: state.generationId,
-        },
-        'Validation completed for chapter'
-      );
     } catch (error) {
       logger.error(
         { err: error, chapterId: chapter.id, generationId: state.generationId },
@@ -224,7 +347,6 @@ export async function validatorNode(
     'All chapters validated'
   );
 
-  // 如果有错误需要修订且未超过最大尝试次数，返回修订状态
   if (hasErrorsToRevise) {
     return {
       status: GenerationStatus.WRITING,
