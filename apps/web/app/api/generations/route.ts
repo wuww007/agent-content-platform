@@ -20,8 +20,8 @@ export async function GET() {
       include: {
         course: {
           include: {
-            _count: {
-              select: { chapters: true },
+            chapters: {
+              select: { aiGenerationStatus: true },
             },
           },
         },
@@ -29,18 +29,27 @@ export async function GET() {
     });
 
     return NextResponse.json({
-      generations: generations.map((g) => ({
-        id: g.id,
-        topic: g.topic,
-        targetAudience: g.targetAudience,
-        status: g.status,
-        createdAt: g.createdAt,
-        updatedAt: g.updatedAt,
-        courseId: g.courseId,
-        chapterCount: g.course?._count.chapters || 0,
-        skillDescription: g.skillDescription,
-        currentReviewStage: g.currentReviewStage,
-      })),
+      generations: generations.map((g) => {
+        const totalChapterCount = g.course?.chapters.length || 0;
+        const readyChapterCount =
+          g.course?.chapters.filter((c) => c.aiGenerationStatus === 'READY')
+            .length || 0;
+        return {
+          id: g.id,
+          topic: g.topic,
+          targetAudience: g.targetAudience,
+          status: g.status,
+          createdAt: g.createdAt,
+          updatedAt: g.updatedAt,
+          courseId: g.courseId,
+          chapterCount: totalChapterCount,
+          readyChapterCount,
+          totalChapterCount,
+          courseStatus: g.course?.aiGenerationStatus,
+          skillDescription: g.skillDescription,
+          currentReviewStage: g.currentReviewStage,
+        };
+      }),
     });
   } catch (error) {
     console.error('Failed to list generations:', error);

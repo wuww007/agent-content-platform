@@ -231,6 +231,25 @@ export async function writerNode(
     };
   }
 
+  // 标记当前章节和课程为生成中
+  if (currentChapter.aiGenerationStatus !== ChapterAIGenerationStatus.GENERATING) {
+    await getPrismaContext().$transaction([
+      getPrismaContext().chapter.update({
+        where: { id: currentChapter.id },
+        data: { aiGenerationStatus: ChapterAIGenerationStatus.GENERATING },
+      }),
+      getPrismaContext().course.update({
+        where: { id: currentChapter.courseId },
+        data: { aiGenerationStatus: ChapterAIGenerationStatus.GENERATING },
+      }),
+    ]);
+  } else {
+    await getPrismaContext().course.update({
+      where: { id: currentChapter.courseId },
+      data: { aiGenerationStatus: ChapterAIGenerationStatus.GENERATING },
+    });
+  }
+
   // 根据 phase 路由
   if (!state.writingPhase) {
     // 开始新的章节写作流程 - 先生成 sections 大纲

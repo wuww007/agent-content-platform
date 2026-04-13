@@ -279,6 +279,14 @@ export async function validatorNode(
       data: { aiGenerationStatus: ChapterAIGenerationStatus.READY },
     });
 
+    const isLastChapter = state.currentChapterIndex + 1 >= chapters.length;
+    if (isLastChapter) {
+      await getPrismaContext().course.update({
+        where: { id: currentChapter.courseId },
+        data: { aiGenerationStatus: ChapterAIGenerationStatus.READY },
+      });
+    }
+
     await getPrismaContext().tutorialGeneration.update({
       where: { id: state.generationId },
       data: {

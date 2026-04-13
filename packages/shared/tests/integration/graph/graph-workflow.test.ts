@@ -1,9 +1,22 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { getTestPrisma, cleanDatabase } from '../setup.js';
 import { createTutorialGraph, createInitialState } from '../../../src/agents/graph.js';
+import { expandSection } from '../../../src/agents/nodes/writer.js';
+import { setPrismaContext } from '../../../src/core/prisma-context.js';
 import { GenerationStatus, ReviewStage } from '@prisma/client';
 
 const testPrisma = getTestPrisma();
+
+const { mockSectionContentInvoke, mockSectionContinuationInvoke } = vi.hoisted(() => ({
+  mockSectionContentInvoke: vi.fn().mockResolvedValue({
+    content: 'Generated section content here.',
+    codeBlocks: [],
+  }),
+  mockSectionContinuationInvoke: vi.fn().mockResolvedValue({
+    content: 'Continuation content.',
+    codeBlocks: [],
+  }),
+}));
 
 // Mock external dependencies
 vi.mock('../../../src/tools/web-search.js', () => ({
@@ -74,10 +87,10 @@ vi.mock('../../../src/core/llm-tools.js', () => ({
     }),
   }),
   createSectionContentLLM: vi.fn().mockReturnValue({
-    invoke: vi.fn().mockResolvedValue({
-      content: 'Generated section content here.',
-      codeBlocks: [],
-    }),
+    invoke: mockSectionContentInvoke,
+  }),
+  createSectionContinuationLLM: vi.fn().mockReturnValue({
+    invoke: mockSectionContinuationInvoke,
   }),
 }));
 
@@ -317,6 +330,87 @@ describe('Tutorial Graph Workflow Integration', () => {
 
       const researchReview = generation.reviews.find(r => r.stage === ReviewStage.RESEARCH_REVIEW);
       expect(researchReview?.action).toBe('APPROVE');
+    });
+
+    it('should handle section content truncation and continuation', async () => {
+      const generation = await testPrisma.tutorialGeneration.create({
+        data: {
+          topic: 'React Hooks',
+          targetAudience: 'beginner',
+          status: GenerationStatus.WRITING,
+        },
+      });
+
+      const course = await testPrisma.course.create({
+        data: {
+          title: 'React Hooks',
+          slug: `react-hooks-${generation.id}`,
+          description: 'AI generated course: React Hooks',
+          generation: { connect: { id: generation.id } },
+          chapters: {
+            create: {
+              title: 'Introduction to Hooks',
+              slug: 'intro-to-hooks',
+              content: '',
+              difficulty: 'beginner',
+              estimatedTime: 15,
+              order: 1,
+              generationId: generation.id,
+              aiGenerationStatus: 'OUTLINE',
+            },
+          },
+        },
+        include: { chapters: true },
+      });
+
+      const chapter = course.chapters[0];
+
+      await testPrisma.section.create({
+        data: {
+          chapterId: chapter.id,
+          order: 0,
+          title: 'What are Hooks',
+          keyPoints: ['Functions that let you use state', 'Only call at top level'],
+          targetLength: 1000,
+          status: 'OUTLINED',
+        },
+      });
+
+      mockSectionContentInvoke.mockResolvedValueOnce({
+        content: 'Hooks are functions that let you use React state and lifecycle features. They allow you to reuse stateful logic without changing your component hierarchy. The most commonly used hooks are useState and useEffect, which enable functional components to manage local state and side effects respectively...',
+        codeBlocks: [],
+      });
+
+      mockSectionContinuationInvoke.mockResolvedValueOnce({
+        content: 'They were introduced in React 16.8 and have become essential for modern React development. Hooks solve many problems that previously required class components, such as sharing stateful logic between components, managing side effects, and accessing React context. Understanding hooks is fundamental for any React developer.',
+        codeBlocks: [{ language: 'javascript', code: 'const [count, setCount] = useState(0);', description: 'Example' }],
+      });
+
+      setPrismaContext(testPrisma);
+
+      const state = {
+        generationId: generation.id,
+        topic: 'React Hooks',
+        targetAudience: 'beginner',
+        status: GenerationStatus.WRITING,
+        currentChapterIndex: 0,
+        currentSectionIndex: 0,
+        writingPhase: 'expanding' as const,
+        revisionAttempts: {},
+      };
+
+      const result = await expandSection(state);
+
+      const updatedSection = await testPrisma.section.findFirst({
+        where: { chapterId: chapter.id },
+      });
+
+      expect(updatedSection).toBeDefined();
+      expect(updatedSection?.content).toContain('Hooks are functions that let you use React state and lifecycle features');
+      expect(updatedSection?.content).toContain('They were introduced in React 16.8');
+      expect(updatedSection?.status).toBe('COMPLETED');
+      expect(mockSectionContinuationInvoke).toHaveBeenCalledTimes(1);
+      expect(result.writingPhase).toBe('merging');
     });
   });
 

@@ -11,6 +11,9 @@ interface Generation {
   courseId: string | null;
   chapterCount: number;
   currentReviewStage?: string;
+  courseStatus?: string;
+  readyChapterCount?: number;
+  totalChapterCount?: number;
 }
 
 interface Chapter {
@@ -89,6 +92,10 @@ const statusMap: Record<string, { label: string; className: string }> = {
     label: "待审核",
     className: "bg-yellow-100 text-yellow-800",
   },
+  GENERATING_EXERCISES: {
+    label: "生成练习中",
+    className: "bg-purple-100 text-purple-800",
+  },
   APPROVED: { label: "已通过", className: "bg-green-100 text-green-800" },
   REJECTED: { label: "已拒绝", className: "bg-red-100 text-red-800" },
   FAILED: { label: "失败", className: "bg-gray-100 text-gray-800" },
@@ -100,6 +107,15 @@ const stageLabels: Record<string, string> = {
   OUTLINE_REVIEW: "大纲审核",
   CHAPTER_REVIEW: "章节内容审核",
   EXERCISE_REVIEW: "练习题审核",
+};
+
+const chapterStatusMap: Record<string, { label: string; className: string }> = {
+  MANUAL: { label: "手动", className: "bg-gray-100 text-gray-700" },
+  OUTLINE: { label: "大纲阶段", className: "bg-slate-100 text-slate-700" },
+  GENERATING: { label: "生成中", className: "bg-blue-100 text-blue-700" },
+  VALIDATING: { label: "验证中", className: "bg-amber-100 text-amber-700" },
+  READY: { label: "就绪", className: "bg-green-100 text-green-700" },
+  NEEDS_REVISION: { label: "需修改", className: "bg-red-100 text-red-700" },
 };
 
 export default function Home() {
@@ -589,6 +605,9 @@ export default function Home() {
                 const stageLabel = gen.currentReviewStage
                   ? stageLabels[gen.currentReviewStage]
                   : null;
+                const hasProgress =
+                  (gen.totalChapterCount ?? 0) > 0 &&
+                  (gen.readyChapterCount ?? 0) < (gen.totalChapterCount ?? 0);
                 return (
                   <div
                     key={gen.id}
@@ -602,11 +621,18 @@ export default function Home() {
                       </p>
                     </div>
                     <div className="flex items-center gap-3">
-                      <span
-                        className={`px-2.5 py-1 rounded-full text-xs font-medium ${status.className}`}
-                      >
-                        {stageLabel ? stageLabel : status.label}
-                      </span>
+                      <div className="flex flex-col items-end gap-1">
+                        <span
+                          className={`px-2.5 py-1 rounded-full text-xs font-medium ${status.className}`}
+                        >
+                          {stageLabel ? stageLabel : status.label}
+                        </span>
+                        {hasProgress && (
+                          <span className="text-xs text-gray-500">
+                            生成中 ({gen.readyChapterCount}/{gen.totalChapterCount} 章节)
+                          </span>
+                        )}
+                      </div>
                       <button
                         onClick={() => viewDetail(gen.id)}
                         className="text-sm text-blue-600 hover:text-blue-800 px-3 py-1 border border-blue-200 rounded-lg hover:bg-blue-50"
@@ -650,7 +676,7 @@ export default function Home() {
               ) : (
                 <>
                   <div className="space-y-4 mb-6">
-                    <div className="flex">
+                    <div className="flex items-center gap-2">
                       <span className="w-20 text-gray-500">状态</span>
                       <span
                         className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${
@@ -661,6 +687,18 @@ export default function Home() {
                           ? stageLabels[selectedGeneration.currentReviewStage]
                           : statusMap[selectedGeneration.status]?.label}
                       </span>
+                      {selectedGeneration.courseStatus && (
+                        <span
+                          className={`px-2 py-0.5 rounded text-xs font-medium ${
+                            chapterStatusMap[selectedGeneration.courseStatus]
+                              ?.className || "bg-gray-100 text-gray-700"
+                          }`}
+                        >
+                          课程:
+                          {chapterStatusMap[selectedGeneration.courseStatus]
+                            ?.label || selectedGeneration.courseStatus}
+                        </span>
+                      )}
                     </div>
                     <div className="flex">
                       <span className="w-20 text-gray-500">主题</span>
@@ -706,19 +744,27 @@ export default function Home() {
                         章节列表
                       </h3>
                       <div className="space-y-2">
-                        {selectedGeneration.chapters.map((ch) => (
-                          <div
-                            key={ch.order}
-                            className="bg-gray-50 rounded-lg p-3"
-                          >
-                            <div className="font-medium">
-                              {ch.order}. {ch.title}
+                        {selectedGeneration.chapters.map((ch) => {
+                          const chStatus = chapterStatusMap[ch.aiGenerationStatus] || {
+                            label: ch.aiGenerationStatus,
+                            className: "bg-gray-100 text-gray-700",
+                          };
+                          return (
+                            <div
+                              key={ch.order}
+                              className="bg-gray-50 rounded-lg p-3 flex items-center justify-between"
+                            >
+                              <div className="font-medium">
+                                {ch.order}. {ch.title}
+                              </div>
+                              <span
+                                className={`text-xs px-2 py-0.5 rounded-full font-medium ${chStatus.className}`}
+                              >
+                                {chStatus.label}
+                              </span>
                             </div>
-                            <div className="text-sm text-gray-500 mt-0.5">
-                              {ch.aiGenerationStatus}
-                            </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     </div>
                   )}

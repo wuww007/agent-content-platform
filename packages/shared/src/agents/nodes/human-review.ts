@@ -1,6 +1,6 @@
 import { TutorialGenState } from '../state.js';
 import { logger } from '../../core/logger.js';
-import { ReviewStage, ReviewAction, GenerationStatus } from '@prisma/client';
+import { ReviewStage, ReviewAction, GenerationStatus, ChapterAIGenerationStatus } from '@prisma/client';
 import { getPrismaContext, hasPrismaContext } from '../../core/prisma-context.js';
 import { interrupt, GraphInterrupt } from '@langchain/langgraph';
 
@@ -156,6 +156,12 @@ async function handleApprove(
         // 所有章节完成
         updateData.chaptersApproved = true;
         nextStatus = GenerationStatus.GENERATING_EXERCISES;
+        if (chapters.length > 0) {
+          await getPrismaContext().course.update({
+            where: { id: chapters[0].courseId },
+            data: { aiGenerationStatus: ChapterAIGenerationStatus.READY },
+          });
+        }
       } else {
         // 还有下一章
         updateData.currentChapterIndex = nextChapterIndex;

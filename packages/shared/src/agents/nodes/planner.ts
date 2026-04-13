@@ -251,6 +251,7 @@ export async function plannerNode(
           data: {
             title: state.topic,
             description: `AI生成的课程: ${state.topic}`,
+            aiGenerationStatus: ChapterAIGenerationStatus.OUTLINE,
           },
         });
         courseId = updated.id;
@@ -272,6 +273,7 @@ export async function plannerNode(
             description: `AI生成的课程: ${state.topic}`,
             isPublished: false,
             order: 0,
+            aiGenerationStatus: ChapterAIGenerationStatus.OUTLINE,
           },
         });
         courseId = newCourse.id;

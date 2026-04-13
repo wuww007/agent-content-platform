@@ -72,6 +72,12 @@ export async function GET(
       outlineApproved: generation.outlineApproved,
       chaptersApproved: generation.chaptersApproved,
       exercisesApproved: generation.exercisesApproved,
+      // 课程状态
+      courseStatus: generation.course?.aiGenerationStatus,
+      readyChapterCount:
+        generation.course?.chapters.filter((c) => c.aiGenerationStatus === 'READY')
+          .length || 0,
+      totalChapterCount: generation.course?.chapters.length || 0,
       // 章节列表
       chapters: generation.course?.chapters || [],
       // 当前待审核详情
