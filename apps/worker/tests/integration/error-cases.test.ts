@@ -432,7 +432,7 @@ describe("Error Cases Tests", () => {
       const finalCheckpoint = await testPrisma.langGraphCheckpoint.findUnique({
         where: { threadId: generation.id },
       });
-      expect(finalCheckpoint).toBeDefined();
+      expect(finalCheckpoint).not.toBeNull();
     });
 
     it("should handle job with empty data", async () => {

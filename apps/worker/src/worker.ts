@@ -92,7 +92,8 @@ export async function processJob(job: Job<GenerationJobData>) {
 
   // 如果没有保存的状态，则创建初始状态
   const initialState =
-    savedState || createInitialState(generationId, topic, targetAudience, skillDescription);
+    savedState ||
+    createInitialState(generationId, topic, targetAudience, skillDescription);
 
   try {
     // 只有在没有保存状态时才更新为 RESEARCHING
@@ -157,7 +158,7 @@ export async function processJob(job: Job<GenerationJobData>) {
       });
     } catch (dbError: unknown) {
       // P2025 = 记录未找到，可能是被用户删除了，忽略此错误
-      if ((dbError as { code?: string })?.code === 'P2025') {
+      if ((dbError as { code?: string })?.code === "P2025") {
         logger.info(
           { generationId },
           "Generation record not found for status update (likely deleted)",
@@ -191,11 +192,13 @@ export function determineStatusFromState(
 const processingJobs = new Set<string>();
 
 // 处理审核后继续执行的任务
-export async function processResumeJob(job: Job<{ generationId: string; reviewId: string; action: string }>) {
+export async function processResumeJob(
+  job: Job<{ generationId: string; reviewId: string; action: string }>,
+) {
   const { generationId, reviewId, action } = job.data;
   logger.info(
     { generationId, reviewId, action, jobId: job.id },
-    "Resuming generation after human review"
+    "Resuming generation after human review",
   );
 
   // 首先检查 generation 记录是否存在，并获取 clarification 相关字段
@@ -239,8 +242,10 @@ export async function processResumeJob(job: Job<{ generationId: string; reviewId
     // 关键：从数据库获取最新的 clarification 数据更新到 checkpoint
     // checkpoint 保存的是旧状态（用户提交回答之前）
     if (savedState.channel_values) {
-      savedState.channel_values.clarificationAnswers = generation.clarificationAnswers;
-      savedState.channel_values.clarificationQuestions = generation.clarificationQuestions;
+      savedState.channel_values.clarificationAnswers =
+        generation.clarificationAnswers;
+      savedState.channel_values.clarificationQuestions =
+        generation.clarificationQuestions;
       savedState.channel_values.proposedSchemes = generation.proposedSchemes;
       savedState.channel_values.selectedScheme = generation.selectedScheme;
       // 关键：对于 FORCE_RESUME，需要从审核记录恢复 currentReviewStage
@@ -260,7 +265,7 @@ export async function processResumeJob(job: Job<{ generationId: string; reviewId
           hasPendingReviewId: !!reviewId,
           currentReviewStage: savedState.channel_values.currentReviewStage,
         },
-        "Updated checkpoint state from database"
+        "Updated checkpoint state from database",
       );
     }
 
@@ -289,20 +294,17 @@ export async function processResumeJob(job: Job<{ generationId: string; reviewId
     // entry 节点会根据 checkpoint 中的状态决定路由
     logger.info(
       { generationId, checkpointKeys: Object.keys(savedState) },
-      "Resuming graph with Command goto entry"
+      "Resuming graph with Command goto entry",
     );
 
     // 使用 Command(goto="humanReview") 显式指定从 humanReview 节点开始
     // 这样跳过 __start__ 节点的输入要求，直接从处理审核的节点开始
-    const result = await graph.invoke(
-      new Command({ goto: "humanReview" }),
-      {
-        configurable: {
-          thread_id: generationId,
-        },
-        recursionLimit: 120,
-      }
-    );
+    const result = await graph.invoke(new Command({ goto: "humanReview" }), {
+      configurable: {
+        thread_id: generationId,
+      },
+      recursionLimit: 120,
+    });
 
     // 更新最终状态
     // 注意：如果执行被 interrupt() 中断，result 可能只包含 __interrupt__ 而没有 status
@@ -319,12 +321,12 @@ export async function processResumeJob(job: Job<{ generationId: string; reviewId
 
     logger.info(
       { generationId, finalStatus, jobId: job.id },
-      "Generation resumed and completed"
+      "Generation resumed and completed",
     );
   } catch (error) {
     logger.error(
       { err: error, generationId, jobId: job.id },
-      "Failed to resume generation"
+      "Failed to resume generation",
     );
 
     // 更新失败状态（记录可能被删除，忽略 P2025 错误）
@@ -334,13 +336,16 @@ export async function processResumeJob(job: Job<{ generationId: string; reviewId
         data: { status: GenerationStatus.FAILED },
       });
     } catch (dbError: unknown) {
-      if ((dbError as { code?: string })?.code === 'P2025') {
+      if ((dbError as { code?: string })?.code === "P2025") {
         logger.info(
           { generationId },
           "Generation record not found for status update (likely deleted)",
         );
       } else {
-        logger.error({ err: dbError, generationId }, "Failed to update failed status");
+        logger.error(
+          { err: dbError, generationId },
+          "Failed to update failed status",
+        );
       }
     }
 
@@ -348,7 +353,9 @@ export async function processResumeJob(job: Job<{ generationId: string; reviewId
   }
 }
 
-type JobData = GenerationJobData | { generationId: string; reviewId: string; action: string };
+type JobData =
+  | GenerationJobData
+  | { generationId: string; reviewId: string; action: string };
 
 const worker = new Worker<JobData>(
   "tutorial-generation",
@@ -356,11 +363,16 @@ const worker = new Worker<JobData>(
     const jobName = job.name;
     const generationId = (job.data as { generationId: string }).generationId;
 
+    logger.info(
+      { generationId, jobId: job.id, jobName },
+      "Received job for processing",
+    );
+
     // 幂等性检查：如果任务已经在处理中，跳过
     if (processingJobs.has(generationId)) {
       logger.warn(
         { generationId, jobId: job.id, jobName },
-        "Job already being processed, skipping duplicate"
+        "Job already being processed, skipping duplicate",
       );
       return;
     }
@@ -369,8 +381,14 @@ const worker = new Worker<JobData>(
 
     try {
       // 根据任务类型选择处理方法
-      if (jobName === 'resume-generation') {
-        return await processResumeJob(job as Job<{ generationId: string; reviewId: string; action: string }>);
+      if (jobName === "resume-generation") {
+        return await processResumeJob(
+          job as Job<{
+            generationId: string;
+            reviewId: string;
+            action: string;
+          }>,
+        );
       }
 
       // 默认处理generate-tutorial任务
@@ -532,7 +550,7 @@ export async function restorePendingJobs() {
         },
       },
       orderBy: {
-        createdAt: 'asc',
+        createdAt: "asc",
       },
     });
 
@@ -547,7 +565,10 @@ export async function restorePendingJobs() {
         const existingJob = await generationQueue.getJob(generation.id);
         if (existingJob) {
           logger.info(
-            { generationId: generation.id, status: await existingJob.getState() },
+            {
+              generationId: generation.id,
+              status: await existingJob.getState(),
+            },
             "Job already exists in queue, skipping",
           );
           continue;

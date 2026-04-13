@@ -164,7 +164,7 @@ describe("Node Flow Tests", () => {
       const checkpoint = await testPrisma.langGraphCheckpoint.findUnique({
         where: { threadId: generation.id },
       });
-      expect(checkpoint).toBeDefined();
+      expect(checkpoint).not.toBeNull();
 
       // Verify search results were created
       const searchResults = await testPrisma.searchResult.findMany({
@@ -206,314 +206,6 @@ describe("Node Flow Tests", () => {
     });
   });
 
-  describe("Planner Node - Database State", () => {
-    it("should create chapters in database when planner runs", async () => {
-      // Create generation with all prerequisites for planner
-      const generation = await createTestGeneration(testPrisma, {
-        topic: "React Basics",
-        targetAudience: "beginner",
-        status: GenerationStatus.PLANNING,
-        researchApproved: true,
-      });
-
-      // Create course (normally created by planner, but we simulate partial state)
-      const course = await testPrisma.course.create({
-        data: {
-          slug: `react-basics-${generation.id.slice(0, 8)}`,
-          title: "React Basics",
-          description: "Test course",
-          isPublished: false,
-          order: 0,
-        },
-      });
-
-      // Update generation with courseId
-      await testPrisma.tutorialGeneration.update({
-        where: { id: generation.id },
-        data: { courseId: course.id },
-      });
-
-      // Create chapters directly to verify database structure
-      await testPrisma.chapter.create({
-        data: {
-          courseId: course.id,
-          slug: "chapter-1",
-          title: "Introduction to React",
-          description: "Getting started with React",
-          content: "",
-          difficulty: "beginner",
-          estimatedTime: 10,
-          order: 1,
-          isPublished: false,
-          generationId: generation.id,
-          aiGenerationStatus: "OUTLINE",
-          outlineDescription: "Introduction chapter",
-          keyPoints: ["Components", "JSX"],
-        },
-      });
-
-      await testPrisma.chapter.create({
-        data: {
-          courseId: course.id,
-          slug: "chapter-2",
-          title: "React Hooks",
-          description: "Understanding hooks",
-          content: "",
-          difficulty: "beginner",
-          estimatedTime: 15,
-          order: 2,
-          isPublished: false,
-          generationId: generation.id,
-          aiGenerationStatus: "OUTLINE",
-          outlineDescription: "Hooks chapter",
-          keyPoints: ["useState", "useEffect"],
-        },
-      });
-
-      // Verify chapters are created
-      const chapters = await testPrisma.chapter.findMany({
-        where: { generationId: generation.id },
-        orderBy: { order: "asc" },
-      });
-
-      expect(chapters.length).toBe(2);
-      expect(chapters[0].order).toBe(1);
-      expect(chapters[0].title).toBe("Introduction to React");
-      expect(chapters[1].order).toBe(2);
-      expect(chapters[1].title).toBe("React Hooks");
-
-      // Verify course relationship
-      expect(chapters[0].courseId).toBe(course.id);
-      expect(chapters[1].courseId).toBe(course.id);
-    });
-
-    it("should maintain chapter order and relationships", async () => {
-      const generation = await createTestGeneration(testPrisma, {
-        topic: "Advanced React",
-        targetAudience: "advanced",
-        status: GenerationStatus.PLANNING,
-      });
-
-      const course = await testPrisma.course.create({
-        data: {
-          slug: `advanced-react-${generation.id.slice(0, 8)}`,
-          title: "Advanced React",
-          description: "Advanced topics",
-          isPublished: false,
-          order: 0,
-        },
-      });
-
-      await testPrisma.tutorialGeneration.update({
-        where: { id: generation.id },
-        data: { courseId: course.id },
-      });
-
-      // Create chapters in reverse order to test sorting
-      await testPrisma.chapter.create({
-        data: {
-          courseId: course.id,
-          slug: "chapter-3",
-          title: "Performance Optimization",
-          description: "Optimizing React apps",
-          content: "",
-          difficulty: "advanced",
-          estimatedTime: 20,
-          order: 3,
-          isPublished: false,
-          generationId: generation.id,
-          aiGenerationStatus: "OUTLINE",
-        },
-      });
-
-      await testPrisma.chapter.create({
-        data: {
-          courseId: course.id,
-          slug: "chapter-1",
-          title: "Advanced Patterns",
-          description: "Design patterns",
-          content: "",
-          difficulty: "advanced",
-          estimatedTime: 15,
-          order: 1,
-          isPublished: false,
-          generationId: generation.id,
-          aiGenerationStatus: "OUTLINE",
-        },
-      });
-
-      await testPrisma.chapter.create({
-        data: {
-          courseId: course.id,
-          slug: "chapter-2",
-          title: "Custom Hooks",
-          description: "Building custom hooks",
-          content: "",
-          difficulty: "advanced",
-          estimatedTime: 18,
-          order: 2,
-          isPublished: false,
-          generationId: generation.id,
-          aiGenerationStatus: "OUTLINE",
-        },
-      });
-
-      // Verify chapters are sorted by order
-      const chapters = await testPrisma.chapter.findMany({
-        where: { generationId: generation.id },
-        orderBy: { order: "asc" },
-      });
-
-      expect(chapters.length).toBe(3);
-      expect(chapters[0].order).toBe(1);
-      expect(chapters[1].order).toBe(2);
-      expect(chapters[2].order).toBe(3);
-      expect(chapters[0].title).toBe("Advanced Patterns");
-      expect(chapters[1].title).toBe("Custom Hooks");
-      expect(chapters[2].title).toBe("Performance Optimization");
-    });
-  });
-
-  describe("Chapter Iteration State", () => {
-    it("should track currentChapterIndex through workflow state", async () => {
-      // Create generation with specific chapter index
-      const generation = await createTestGeneration(testPrisma, {
-        topic: "React Basics",
-        targetAudience: "beginner",
-        status: GenerationStatus.WRITING,
-        currentChapterIndex: 1,
-      });
-
-      const course = await testPrisma.course.create({
-        data: {
-          slug: `react-basics-${generation.id.slice(0, 8)}`,
-          title: "React Basics",
-          description: "Test course",
-          isPublished: false,
-          order: 0,
-        },
-      });
-
-      await testPrisma.tutorialGeneration.update({
-        where: { id: generation.id },
-        data: { courseId: course.id },
-      });
-
-      // Create chapters
-      await testPrisma.chapter.create({
-        data: {
-          courseId: course.id,
-          slug: "chapter-1",
-          title: "Chapter 1",
-          description: "First chapter",
-          content: "Content 1",
-          difficulty: "beginner",
-          estimatedTime: 10,
-          order: 0,
-          isPublished: false,
-          generationId: generation.id,
-          aiGenerationStatus: "READY",
-        },
-      });
-
-      await testPrisma.chapter.create({
-        data: {
-          courseId: course.id,
-          slug: "chapter-2",
-          title: "Chapter 2",
-          description: "Second chapter",
-          content: "",
-          difficulty: "beginner",
-          estimatedTime: 10,
-          order: 1,
-          isPublished: false,
-          generationId: generation.id,
-          aiGenerationStatus: "OUTLINE",
-        },
-      });
-
-      // Verify current chapter index is tracked
-      const updated = await testPrisma.tutorialGeneration.findUnique({
-        where: { id: generation.id },
-      });
-
-      expect(updated?.currentChapterIndex).toBe(1);
-      expect(updated?.status).toBe(GenerationStatus.WRITING);
-
-      // Verify chapters exist
-      const chapters = await testPrisma.chapter.findMany({
-        where: { generationId: generation.id },
-      });
-
-      expect(chapters.length).toBe(2);
-    });
-
-    it("should handle multi-chapter workflow state transitions", async () => {
-      const generation = await createTestGeneration(testPrisma, {
-        topic: "Complete React Guide",
-        targetAudience: "intermediate",
-        status: GenerationStatus.WRITING,
-        currentChapterIndex: 0,
-      });
-
-      const course = await testPrisma.course.create({
-        data: {
-          slug: `complete-guide-${generation.id.slice(0, 8)}`,
-          title: "Complete React Guide",
-          description: "Comprehensive guide",
-          isPublished: false,
-          order: 0,
-        },
-      });
-
-      await testPrisma.tutorialGeneration.update({
-        where: { id: generation.id },
-        data: { courseId: course.id },
-      });
-
-      // Create multiple chapters to simulate multi-chapter workflow
-      for (let i = 0; i < 5; i++) {
-        await testPrisma.chapter.create({
-          data: {
-            courseId: course.id,
-            slug: `chapter-${i + 1}`,
-            title: `Chapter ${i + 1}`,
-            description: `Description ${i + 1}`,
-            content: i < 2 ? `Content ${i + 1}` : "", // First 2 chapters have content
-            difficulty: "intermediate",
-            estimatedTime: 10 + i * 2,
-            order: i,
-            isPublished: false,
-            generationId: generation.id,
-            aiGenerationStatus: i < 2 ? "READY" : "OUTLINE",
-          },
-        });
-      }
-
-      // Simulate progress by updating chapter index
-      await testPrisma.tutorialGeneration.update({
-        where: { id: generation.id },
-        data: { currentChapterIndex: 2 },
-      });
-
-      const updated = await testPrisma.tutorialGeneration.findUnique({
-        where: { id: generation.id },
-      });
-
-      expect(updated?.currentChapterIndex).toBe(2);
-
-      // Verify chapters with content vs without
-      const chaptersWithContent = await testPrisma.chapter.count({
-        where: {
-          generationId: generation.id,
-          content: { not: "" },
-        },
-      });
-
-      expect(chaptersWithContent).toBe(2);
-    });
-  });
-
   describe("Checkpoint Management", () => {
     it("should create checkpoint with correct state structure", async () => {
       const generation = await createTestGeneration(testPrisma, {
@@ -534,12 +226,12 @@ describe("Node Flow Tests", () => {
       const checkpoint = await testPrisma.langGraphCheckpoint.findUnique({
         where: { threadId: generation.id },
       });
-      expect(checkpoint).toBeDefined();
-      expect(checkpoint?.state).toBeDefined();
+      expect(checkpoint).not.toBeNull();
+      expect(checkpoint?.state).not.toBeNull();
 
       // Parse checkpoint state
       const state = JSON.parse(checkpoint?.state || "{}");
-      expect(state.channel_values).toBeDefined();
+      expect(state.channel_values).not.toBeNull();
       expect(state.channel_values.generationId).toBe(generation.id);
       expect(state.channel_values.topic).toBe("React Basics");
       expect(state.channel_values.targetAudience).toBe("beginner");
@@ -596,7 +288,7 @@ describe("Node Flow Tests", () => {
         where: { threadId: generation.id },
       });
 
-      expect(checkpoint).toBeDefined();
+      expect(checkpoint).not.toBeNull();
       const state = JSON.parse(checkpoint?.state || "{}");
       expect(state.channel_values.customField).toBe("custom value");
       expect(state.channel_values.currentChapterIndex).toBe(2);

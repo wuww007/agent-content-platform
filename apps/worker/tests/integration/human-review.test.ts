@@ -163,7 +163,7 @@ describe("Human Review Tests", () => {
       const checkpoint = await testPrisma.langGraphCheckpoint.findUnique({
         where: { threadId: generation.id },
       });
-      expect(checkpoint).toBeDefined();
+      expect(checkpoint).not.toBeNull();
       const state = JSON.parse(checkpoint?.state || "{}");
       // After approval, the workflow proceeds to planning (OUTLINE_REVIEW stage)
       expect(state.channel_values.currentReviewStage).toBe(ReviewStage.OUTLINE_REVIEW);
@@ -207,7 +207,7 @@ describe("Human Review Tests", () => {
       const checkpoint = await testPrisma.langGraphCheckpoint.findUnique({
         where: { threadId: generation.id },
       });
-      expect(checkpoint).toBeDefined();
+      expect(checkpoint).not.toBeNull();
       const state = JSON.parse(checkpoint?.state || "{}");
       expect(state.channel_values.finalStatus).toBe("REJECTED");
       expect(state.channel_values.status).toBe("REJECTED");
@@ -250,7 +250,7 @@ describe("Human Review Tests", () => {
       const checkpoint = await testPrisma.langGraphCheckpoint.findUnique({
         where: { threadId: generation.id },
       });
-      expect(checkpoint).toBeDefined();
+      expect(checkpoint).not.toBeNull();
       const state = JSON.parse(checkpoint?.state || "{}");
       expect(state.channel_values.status).toBe("RESEARCHING");
     });
@@ -294,7 +294,7 @@ describe("Human Review Tests", () => {
       const checkpoint = await testPrisma.langGraphCheckpoint.findUnique({
         where: { threadId: generation.id },
       });
-      expect(checkpoint).toBeDefined();
+      expect(checkpoint).not.toBeNull();
       const state = JSON.parse(checkpoint?.state || "{}");
       // After outline approval, the workflow should be in WRITING status
       expect(state.channel_values.status).toBe(GenerationStatus.WRITING);
@@ -335,7 +335,7 @@ describe("Human Review Tests", () => {
       const checkpoint = await testPrisma.langGraphCheckpoint.findUnique({
         where: { threadId: generation.id },
       });
-      expect(checkpoint).toBeDefined();
+      expect(checkpoint).not.toBeNull();
       const state = JSON.parse(checkpoint?.state || "{}");
       expect(state.channel_values.finalStatus).toBe(GenerationStatus.REJECTED);
       expect(state.channel_values.status).toBe(GenerationStatus.REJECTED);
@@ -378,7 +378,7 @@ describe("Human Review Tests", () => {
       const checkpoint = await testPrisma.langGraphCheckpoint.findUnique({
         where: { threadId: generation.id },
       });
-      expect(checkpoint).toBeDefined();
+      expect(checkpoint).not.toBeNull();
       const state = JSON.parse(checkpoint?.state || "{}");
       expect(state.channel_values.status).toBe(GenerationStatus.PENDING_REVIEW);
     });
@@ -823,7 +823,7 @@ describe("Human Review Tests", () => {
         where: { threadId: generation.id },
       });
 
-      expect(checkpoint).toBeDefined();
+      expect(checkpoint).not.toBeNull();
       const state = JSON.parse(checkpoint?.state || "{}");
       expect(state.channel_values.proposedSchemes).toBeDefined();
       expect(state.channel_values.proposedSchemes.length).toBe(2);
@@ -835,7 +835,7 @@ describe("Human Review Tests", () => {
       const newReview = await testPrisma.generationReview.findUnique({
         where: { id: state.channel_values.pendingReviewId },
       });
-      expect(newReview).toBeDefined();
+      expect(newReview).not.toBeNull();
       expect(newReview?.stage).toBe(ReviewStage.REQUIREMENT_CLARIFICATION);
     });
 

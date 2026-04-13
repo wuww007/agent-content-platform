@@ -135,7 +135,7 @@ export async function expectCheckpointState(
   const checkpoint = await prisma.langGraphCheckpoint.findUnique({
     where: { threadId },
   });
-  expect(checkpoint).toBeDefined();
+  expect(checkpoint).not.toBeNull();
 
   const state = JSON.parse(checkpoint?.state || "{}");
   expect(state.channel_values).toMatchObject(expectedValues);

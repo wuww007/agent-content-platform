@@ -105,9 +105,7 @@ import { prisma } from '@agent/shared/db';
 
 describe('initializeNodePrismaClients', () => {
   it('should initialize all node prisma clients', () => {
-    initializeNodePrismaClients();
-    // Just verify it doesn't throw
-    expect(true).toBe(true);
+    expect(() => initializeNodePrismaClients()).not.toThrow();
   });
 });
 
@@ -426,7 +424,7 @@ describe('restorePendingJobs', () => {
 
     await restorePendingJobs();
 
-    // Should complete without throwing
-    expect(true).toBe(true);
+    // Should call findMany before error, then complete without throwing
+    expect(prisma.tutorialGeneration.findMany).toHaveBeenCalled();
   });
 });
