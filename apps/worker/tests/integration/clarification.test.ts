@@ -35,6 +35,22 @@ vi.mock("@agent/shared/tools", () => ({
   ]),
 }));
 
+vi.mock("@agent/shared/config", () => ({
+  getSearchResultsForPlanner: vi.fn().mockResolvedValue([
+    { title: "React Docs", url: "https://react.dev", snippet: "React documentation", isOfficial: true, sourceType: "OFFICIAL", domainScore: 90 },
+  ]),
+  RESEARCH_CONFIG: {
+    maxResultsForPlanner: 10,
+    maxResultsToStore: 20,
+    quota: {
+      official: 5,
+      educational: 3,
+      community: 2,
+      other: 2,
+    },
+  },
+}));
+
 vi.mock("@agent/shared", async () => {
   const actual = await vi.importActual("@agent/shared");
   return {
@@ -87,10 +103,10 @@ describe("Clarification Tests", () => {
     // Re-configure mocks after clearAllMocks
     const { getSearchResultsForPlanner } = await import("@agent/shared/config");
     const { webSearch } = await import("@agent/shared/tools");
-    vi.mocked(getSearchResultsForPlanner).mockResolvedValue([
+    vi.mocked(getSearchResultsForPlanner as any).mockResolvedValue([
       { title: "React Docs", url: "https://react.dev", snippet: "React documentation", isOfficial: true, sourceType: "OFFICIAL", domainScore: 90 },
     ]);
-    vi.mocked(webSearch).mockResolvedValue([
+    vi.mocked(webSearch as any).mockResolvedValue([
       { title: "Test", url: "https://test.com", snippet: "Test" },
     ]);
     // Configure mockInvoke for clarification questions

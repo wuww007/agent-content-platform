@@ -40,7 +40,7 @@ vi.mock("@agent/shared/tools", () => ({
 // Mock @agent/shared/config (planner.ts uses this import path)
 vi.mock("@agent/shared/config", () => ({
   getSearchResultsForPlanner: vi.fn().mockResolvedValue([
-    { title: "React Docs", url: "https://react.dev", snippet: "React documentation", isOfficial: true, sourceType: "official", domainScore: 90 },
+    { title: "React Docs", url: "https://react.dev", snippet: "React documentation", isOfficial: true, sourceType: "OFFICIAL", domainScore: 90 },
   ]),
   RESEARCH_CONFIG: {
     maxResultsForPlanner: 10,
@@ -126,7 +126,7 @@ describe("Human Review Tests", () => {
     });
     // 重新设置 getSearchResultsForPlanner mock（因为 clearAllMocks 会重置它）
     const { getSearchResultsForPlanner } = await import("@agent/shared/config");
-    vi.mocked(getSearchResultsForPlanner).mockResolvedValue([
+    vi.mocked(getSearchResultsForPlanner as any).mockResolvedValue([
       { title: "React Docs", url: "https://react.dev", snippet: "React documentation", isOfficial: true, sourceType: "OFFICIAL", domainScore: 90 },
       { title: "React Tutorial", url: "https://react-tutorial.com", snippet: "Learn React", isOfficial: false, sourceType: "COMMUNITY", domainScore: 70 },
     ]);

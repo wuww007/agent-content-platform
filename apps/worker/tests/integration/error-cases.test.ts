@@ -43,6 +43,22 @@ vi.mock("@agent/shared/tools", () => ({
   ]),
 }));
 
+vi.mock("@agent/shared/config", () => ({
+  getSearchResultsForPlanner: vi.fn().mockResolvedValue([
+    { title: "React Docs", url: "https://react.dev", snippet: "React documentation", isOfficial: true, sourceType: "OFFICIAL", domainScore: 90 },
+  ]),
+  RESEARCH_CONFIG: {
+    maxResultsForPlanner: 10,
+    maxResultsToStore: 20,
+    quota: {
+      official: 5,
+      educational: 3,
+      community: 2,
+      other: 2,
+    },
+  },
+}));
+
 vi.mock("@agent/shared", async () => {
   const actual = await vi.importActual("@agent/shared");
   return {
@@ -99,7 +115,7 @@ describe("Error Cases Tests", () => {
     vi.clearAllMocks();
     // Re-configure mocks after clearAllMocks
     const { getSearchResultsForPlanner } = await import("@agent/shared/config");
-    vi.mocked(getSearchResultsForPlanner).mockResolvedValue([
+    vi.mocked(getSearchResultsForPlanner as any).mockResolvedValue([
       { title: "React Docs", url: "https://react.dev", snippet: "React documentation", isOfficial: true, sourceType: "OFFICIAL", domainScore: 90 },
     ]);
     // Configure mockInvoke for LLM calls
