@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@agent/shared/db';
 import { GenerationStatus, ReviewAction } from '@prisma/client';
 import { Queue } from 'bullmq';
+import { assertNotGenerating } from '@/lib/generation-guard';
 
 const redisConnection = {
   host: process.env.REDIS_HOST || 'localhost',
@@ -84,6 +85,10 @@ async function handleSubmitReview(generationId: string, body: SubmitReviewBody) 
     );
   }
 
+  // 检查课程是否正在生成中
+  const generatingError = await assertNotGenerating({ generationId });
+  if (generatingError) return generatingError;
+
   // 获取审核记录
   const review = await prisma.generationReview.findUnique({
     where: { id: reviewId },
@@ -162,6 +167,9 @@ async function handleFinalApprove(generation: GenerationWithCourse, body: Review
     return NextResponse.json({ error: 'Associated course not found' }, { status: 404 });
   }
 
+  const generatingError = await assertNotGenerating({ courseId: generation.course.id });
+  if (generatingError) return generatingError;
+
   await prisma.$transaction(async (tx) => {
     await tx.chapter.updateMany({
       where: { courseId: generation.course!.id },
@@ -191,6 +199,8 @@ async function handleFinalApprove(generation: GenerationWithCourse, body: Review
  */
 async function handleFinalReject(generation: GenerationWithCourse, body: ReviewBody & { reason?: string }) {
   if (generation.course) {
+    const generatingError = await assertNotGenerating({ courseId: generation.course.id });
+    if (generatingError) return generatingError;
     await prisma.course.delete({
       where: { id: generation.course.id },
     });
@@ -215,6 +225,11 @@ async function handleFinalReject(generation: GenerationWithCourse, body: ReviewB
  */
 async function handleRevise(generation: GenerationWithCourse, body: ReviewBody & { restartFrom?: GenerationStatus; feedback?: string }) {
   const restartFrom = body.restartFrom || GenerationStatus.RESEARCHING;
+
+  if (generation.course) {
+    const generatingError = await assertNotGenerating({ courseId: generation.course.id });
+    if (generatingError) return generatingError;
+  }
 
   // 检查是否有正在处理的任务，防止重复提交
   const existingJob = await generationQueue.getJob(generation.id);

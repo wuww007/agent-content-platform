@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@agent/shared/db';
 import { GenerationStatus, ReviewStage, Prisma } from '@prisma/client';
 import { Queue } from 'bullmq';
+import { assertNotGenerating } from '@/lib/generation-guard';
 
 const redisConnection = {
   host: process.env.REDIS_HOST || 'localhost',
@@ -43,6 +44,9 @@ export async function POST(
         { status: 400 }
       );
     }
+
+    const generatingError = await assertNotGenerating({ courseId: generation.courseId });
+    if (generatingError) return generatingError;
 
     // 查找选中的方案
     interface Scheme {

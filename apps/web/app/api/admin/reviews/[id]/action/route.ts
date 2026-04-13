@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@agent/shared/db";
 import { ReviewAction } from "@prisma/client";
 import { Queue } from "bullmq";
+import { assertNotGenerating } from "@/lib/generation-guard";
 
 const redisConnection = {
   host: process.env.REDIS_HOST || "localhost",
@@ -57,6 +58,10 @@ export async function POST(
         { status: 400 },
       );
     }
+
+    // 检查课程是否正在生成中
+    const generatingError = await assertNotGenerating({ generationId: review.generationId });
+    if (generatingError) return generatingError;
 
     // 更新审核记录
     await prisma.generationReview.update({

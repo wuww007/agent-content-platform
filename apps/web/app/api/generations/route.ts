@@ -34,6 +34,9 @@ export async function GET() {
         const readyChapterCount =
           g.course?.chapters.filter((c) => c.aiGenerationStatus === 'READY')
             .length || 0;
+        const courseStatus = g.course?.aiGenerationStatus;
+        const isCourseGenerating =
+          courseStatus === 'GENERATING' || courseStatus === 'VALIDATING';
         return {
           id: g.id,
           topic: g.topic,
@@ -45,7 +48,8 @@ export async function GET() {
           chapterCount: totalChapterCount,
           readyChapterCount,
           totalChapterCount,
-          courseStatus: g.course?.aiGenerationStatus,
+          courseStatus,
+          isCourseGenerating,
           skillDescription: g.skillDescription,
           currentReviewStage: g.currentReviewStage,
         };

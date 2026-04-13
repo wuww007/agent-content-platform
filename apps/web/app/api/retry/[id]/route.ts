@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@agent/shared/db';
 import { GenerationStatus } from '@prisma/client';
 import { Queue } from 'bullmq';
+import { assertNotGenerating } from '@/lib/generation-guard';
 
 const redisConnection = {
   host: process.env.REDIS_HOST || 'localhost',
@@ -55,6 +56,12 @@ export async function POST(
         { error: '只能重试失败的任务' },
         { status: 400 }
       );
+    }
+
+    // 检查课程是否正在生成中
+    if (generation.courseId) {
+      const generatingError = await assertNotGenerating({ courseId: generation.courseId });
+      if (generatingError) return generatingError;
     }
 
     // 检查是否已有进行中的任务

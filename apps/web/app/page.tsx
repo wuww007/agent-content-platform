@@ -14,6 +14,7 @@ interface Generation {
   courseStatus?: string;
   readyChapterCount?: number;
   totalChapterCount?: number;
+  isCourseGenerating?: boolean;
 }
 
 interface Chapter {
@@ -627,7 +628,12 @@ export default function Home() {
                         >
                           {stageLabel ? stageLabel : status.label}
                         </span>
-                        {hasProgress && (
+                        {gen.isCourseGenerating && (
+                          <span className="text-xs text-amber-600 font-medium">
+                            课程生成中
+                          </span>
+                        )}
+                        {hasProgress && !gen.isCourseGenerating && (
                           <span className="text-xs text-gray-500">
                             生成中 ({gen.readyChapterCount}/{gen.totalChapterCount} 章节)
                           </span>
@@ -642,7 +648,8 @@ export default function Home() {
                       {gen.status === "FAILED" && (
                         <button
                           onClick={() => handleDelete(gen.id)}
-                          className="text-sm text-red-600 hover:text-red-800 px-3 py-1 border border-red-200 rounded-lg hover:bg-red-50"
+                          disabled={gen.isCourseGenerating}
+                          className="text-sm text-red-600 hover:text-red-800 px-3 py-1 border border-red-200 rounded-lg hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           删除
                         </button>
@@ -675,6 +682,14 @@ export default function Home() {
                 <div className="text-center py-8">加载中...</div>
               ) : (
                 <>
+                  {selectedGeneration.isCourseGenerating && (
+                    <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-lg flex items-center gap-2">
+                      <div className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+                      <span className="text-sm text-amber-800">
+                        课程正在生成中，请等待完成后再进行操作
+                      </span>
+                    </div>
+                  )}
                   <div className="space-y-4 mb-6">
                     <div className="flex items-center gap-2">
                       <span className="w-20 text-gray-500">状态</span>
@@ -784,7 +799,8 @@ export default function Home() {
                           </p>
                           <button
                             onClick={() => handleForceResume(selectedGeneration.pendingReview!.id)}
-                            className="bg-orange-600 text-white px-4 py-1.5 rounded text-sm hover:bg-orange-700 transition-colors"
+                            disabled={selectedGeneration.isCourseGenerating}
+                            className="bg-orange-600 text-white px-4 py-1.5 rounded text-sm hover:bg-orange-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors"
                           >
                             强制继续流程
                           </button>
@@ -860,14 +876,14 @@ export default function Home() {
                           <div className="flex gap-3">
                             <button
                               onClick={handleClarificationSkip}
-                              disabled={submittingClarification}
+                              disabled={submittingClarification || selectedGeneration.isCourseGenerating}
                               className="flex-1 bg-gray-200 text-gray-700 py-2 rounded-lg hover:bg-gray-300 disabled:opacity-50"
                             >
                               {submittingClarification ? "处理中..." : "跳过"}
                             </button>
                             <button
                               onClick={handleClarificationSubmit}
-                              disabled={submittingClarification}
+                              disabled={submittingClarification || selectedGeneration.isCourseGenerating}
                               className="flex-1 bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 disabled:opacity-50"
                             >
                               {submittingClarification ? "提交中..." : "提交回答"}
@@ -880,7 +896,7 @@ export default function Home() {
                           <div className="flex gap-3">
                             <button
                               onClick={handleSchemeRegenerate}
-                              disabled={submittingClarification}
+                              disabled={submittingClarification || selectedGeneration.isCourseGenerating}
                               className="flex-1 bg-gray-200 text-gray-700 py-2 rounded-lg hover:bg-gray-300 disabled:opacity-50"
                             >
                               {submittingClarification
@@ -889,7 +905,7 @@ export default function Home() {
                             </button>
                             <button
                               onClick={handleSchemeSelect}
-                              disabled={submittingClarification || !selectedSchemeId}
+                              disabled={submittingClarification || !selectedSchemeId || selectedGeneration.isCourseGenerating}
                               className="flex-1 bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 disabled:opacity-50"
                             >
                               {submittingClarification ? "选择中..." : "确认选择"}
@@ -913,13 +929,15 @@ export default function Home() {
                         <div className="flex gap-3">
                           <button
                             onClick={() => handleReview("approve")}
-                            className="flex-1 bg-green-600 text-white py-2 rounded-lg hover:bg-green-700"
+                            disabled={selectedGeneration.isCourseGenerating}
+                            className="flex-1 bg-green-600 text-white py-2 rounded-lg hover:bg-green-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
                           >
                             通过
                           </button>
                           <button
                             onClick={() => handleReview("reject")}
-                            className="flex-1 bg-red-600 text-white py-2 rounded-lg hover:bg-red-700"
+                            disabled={selectedGeneration.isCourseGenerating}
+                            className="flex-1 bg-red-600 text-white py-2 rounded-lg hover:bg-red-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
                           >
                             拒绝
                           </button>
@@ -928,7 +946,8 @@ export default function Home() {
                           <select
                             value={restartFrom}
                             onChange={(e) => setRestartFrom(e.target.value)}
-                            className="flex-1 px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                            disabled={selectedGeneration.isCourseGenerating}
+                            className="flex-1 px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm disabled:bg-gray-100 disabled:cursor-not-allowed"
                           >
                             {restartOptions.map((opt) => (
                               <option key={opt.value} value={opt.value}>
@@ -938,7 +957,8 @@ export default function Home() {
                           </select>
                           <button
                             onClick={() => handleReview("revise")}
-                            className="flex-1 bg-gray-600 text-white py-2 rounded-lg hover:bg-gray-700"
+                            disabled={selectedGeneration.isCourseGenerating}
+                            className="flex-1 bg-gray-600 text-white py-2 rounded-lg hover:bg-gray-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
                           >
                             重新生成
                           </button>
@@ -955,7 +975,8 @@ export default function Home() {
                         <select
                           value={restartFrom}
                           onChange={(e) => setRestartFrom(e.target.value)}
-                          className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                          disabled={selectedGeneration.isCourseGenerating}
+                          className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm disabled:bg-gray-100 disabled:cursor-not-allowed"
                         >
                           {restartOptions.map((opt) => (
                             <option key={opt.value} value={opt.value}>
@@ -966,13 +987,15 @@ export default function Home() {
                       </div>
                       <button
                         onClick={() => handleRetry(selectedGeneration.id)}
-                        className="w-full bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700"
+                        disabled={selectedGeneration.isCourseGenerating}
+                        className="w-full bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
                       >
                         重试任务
                       </button>
                       <button
                         onClick={() => handleDelete(selectedGeneration.id)}
-                        className="w-full bg-red-600 text-white py-2 rounded-lg hover:bg-red-700"
+                        disabled={selectedGeneration.isCourseGenerating}
+                        className="w-full bg-red-600 text-white py-2 rounded-lg hover:bg-red-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
                       >
                         删除任务
                       </button>

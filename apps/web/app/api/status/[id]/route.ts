@@ -74,6 +74,9 @@ export async function GET(
       exercisesApproved: generation.exercisesApproved,
       // 课程状态
       courseStatus: generation.course?.aiGenerationStatus,
+      isCourseGenerating:
+        generation.course?.aiGenerationStatus === 'GENERATING' ||
+        generation.course?.aiGenerationStatus === 'VALIDATING',
       readyChapterCount:
         generation.course?.chapters.filter((c) => c.aiGenerationStatus === 'READY')
           .length || 0,
