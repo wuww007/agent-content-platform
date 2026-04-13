@@ -68,6 +68,32 @@ export async function plannerNode(
       !!state.reviewFeedback &&
       state.currentReviewStage === ReviewStage.OUTLINE_REVIEW;
 
+    // 幂等性：如果已经存在同阶段的待审核记录，直接返回等待
+    const existingPendingReview = await getPrismaContext().generationReview.findFirst({
+      where: {
+        generationId: state.generationId,
+        stage: ReviewStage.OUTLINE_REVIEW,
+        action: null,
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    if (existingPendingReview) {
+      logger.info(
+        {
+          generationId: state.generationId,
+          reviewId: existingPendingReview.id,
+        },
+        "Pending OUTLINE_REVIEW already exists, skipping duplicate creation",
+      );
+      return {
+        status: GenerationStatus.PENDING_REVIEW,
+        currentReviewStage: ReviewStage.OUTLINE_REVIEW,
+        pendingReviewId: existingPendingReview.id,
+        reviewFeedback: undefined,
+      };
+    }
+
     if (
       existingGeneration?.course?.chapters &&
       existingGeneration.course.chapters.length > 0 &&
