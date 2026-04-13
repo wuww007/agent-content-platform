@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -r '.tool_input.file_path // .tool_response.filePath' | { read -r f; case \"$f\" in *.ts|*.tsx|*.js|*.jsx|*.py|*.go|*.rs|*.java|*.vue|*.svelte) jq -n --arg file \"$f\" '{ hookSpecificOutput: { hookEventName: \"PostToolUse\", additionalContext: \"你刚刚修改了代码文件 \\($file)。请立即按照 post-edit-validation skill 执行完整的修改后验证流程。\" } }' ;; *) true ;; esac; } 2>/dev/null || true",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
