@@ -47,6 +47,8 @@ vi.mock("@agent/shared/config", () => ({
   getSearchResultsForPlanner: vi.fn().mockResolvedValue([
     { title: "React Docs", url: "https://react.dev", snippet: "React documentation", isOfficial: true, sourceType: "OFFICIAL", domainScore: 90 },
   ]),
+  scoreSearchResults: vi.fn((results: any[]) => results.map((r: any) => ({ ...r, domainScore: 80, sourceType: "OFFICIAL", isOfficial: true }))),
+  selectDiverseResults: vi.fn((results: any[]) => results.slice(0, 10)),
   RESEARCH_CONFIG: {
     maxResultsForPlanner: 10,
     maxResultsToStore: 20,
