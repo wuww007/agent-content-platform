@@ -67,3 +67,16 @@ export const createSectionContentLLM = vi.fn().mockReturnValue({
     ],
   }),
 });
+
+export const createSectionContinuationLLM = vi.fn().mockReturnValue({
+  invoke: vi.fn().mockResolvedValue({
+    content: "Continued section content to complete the truncated output.",
+    codeBlocks: [
+      {
+        language: "typescript",
+        code: "const y = 2;",
+        description: "Continuation code block",
+      },
+    ],
+  }),
+});

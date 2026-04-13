@@ -30,7 +30,14 @@ vi.mock('../../../src/core/llm-tools.js', () => ({
   }),
   createSectionContentLLM: vi.fn().mockReturnValue({
     invoke: vi.fn().mockResolvedValue({
-      content: 'This is detailed section content about the topic that is long enough to pass the minimum length validation of 200 characters. It covers all the key points in detail with examples.',
+      content: 'This is detailed section content about the topic. ' +
+        'It covers all the key points in detail with examples and explanations. '.repeat(20),
+      codeBlocks: [],
+    }),
+  }),
+  createSectionContinuationLLM: vi.fn().mockReturnValue({
+    invoke: vi.fn().mockResolvedValue({
+      content: 'This is the continuation content that completes the truncated section. '.repeat(15),
       codeBlocks: [],
     }),
   }),

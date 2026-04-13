@@ -17,6 +17,7 @@ description: Use when code files have been modified and post-edit validation is 
 
 ### 1. 类型检查
 - 如果修改涉及 `apps/worker` 目录下的文件，运行 `cd apps/worker && npm run typecheck`（或项目对应包管理命令）
+- 如果修改涉及 `packages/shared` 目录下的文件，运行 `cd packages/shared && npm run typecheck`
 - 如果涉及其他有 typecheck 命令的子项目，同样运行
 - **类型错误必须修复后才能继续**
 

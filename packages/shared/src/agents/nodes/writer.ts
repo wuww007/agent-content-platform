@@ -2,10 +2,12 @@ import {
   createChapterLLM,
   createSectionsOutlineLLM,
   createSectionContentLLM,
+  createSectionContinuationLLM,
 } from '../../core/llm-tools.js';
 import {
   generateSectionsPrompt,
   expandSectionPrompt,
+  continueSectionPrompt,
 } from '../prompts/writer.js';
 import { TutorialGenState, WritingPhase } from '../state.js';
 import { logger } from '../../core/logger.js';
@@ -30,6 +32,7 @@ import { getPrismaContext, hasPrismaContext } from '../../core/prisma-context.js
 const chapterLLM = createChapterLLM();
 const sectionsOutlineLLM = createSectionsOutlineLLM();
 const sectionContentLLM = createSectionContentLLM();
+const sectionContinuationLLM = createSectionContinuationLLM();
 
 /**
  * 计算搜索结果与section的相关性
@@ -76,6 +79,47 @@ function getRelevantSourcesForSection(
     .sort((a, b) => b.compositeScore - a.compositeScore)
     .slice(0, maxResults)
     .map(({ compositeScore, ...rest }) => rest);
+}
+
+/**
+ * 检测内容是否被截断
+ * 检查结尾是否完整、代码块是否闭合、字数是否达标
+ */
+function isContentTruncated(
+  content: string,
+  codeBlocks: CodeBlock[] | undefined,
+  targetLength: number
+): { truncated: boolean; reason?: string } {
+  // 1. 检查字数是否达到目标长度的 60%
+  const minLength = Math.floor(targetLength * 0.6);
+  if (content.length < minLength) {
+    return { truncated: true, reason: `字数不足（${content.length} / ${targetLength}）` };
+  }
+
+  // 2. 检查是否以明显不完整的标记结尾
+  const trimmed = content.trim();
+  const incompleteEndings = ['...', '```', '——', '—'];
+  for (const ending of incompleteEndings) {
+    if (trimmed.endsWith(ending)) {
+      return { truncated: true, reason: `内容结尾不完整，以 "${ending}" 结束` };
+    }
+  }
+
+  // 3. 检查最后一个代码块是否有空内容
+  if (codeBlocks && codeBlocks.length > 0) {
+    const lastBlock = codeBlocks[codeBlocks.length - 1];
+    if (!lastBlock.code || lastBlock.code.trim().length === 0) {
+      return { truncated: true, reason: '最后一个代码块内容为空' };
+    }
+  }
+
+  // 4. 检查 content 中的 ``` 是否成对
+  const backtickMatches = content.match(/```/g);
+  if (backtickMatches && backtickMatches.length % 2 !== 0) {
+    return { truncated: true, reason: 'Markdown 代码块未闭合' };
+  }
+
+  return { truncated: false };
 }
 
 /**
@@ -473,7 +517,81 @@ export async function expandSection(
       throw new Error(`Invalid section format: ${parsed.error.message}`);
     }
 
-    const { content, codeBlocks } = parsed.data;
+    let { content, codeBlocks } = parsed.data;
+
+    // 检测内容是否被截断，如果被截断则调用续写 LLM
+    const truncationCheck = isContentTruncated(content, codeBlocks, currentSection.targetLength);
+    if (truncationCheck.truncated) {
+      logger.warn(
+        {
+          section: currentSection.title,
+          reason: truncationCheck.reason,
+          contentLength: content.length,
+          targetLength: currentSection.targetLength,
+        },
+        'Section content appears truncated, requesting continuation'
+      );
+
+      const continuationPrompt = continueSectionPrompt(
+        {
+          id: currentSection.id,
+          title: currentSection.title,
+          keyPoints: currentSection.keyPoints as string[],
+          targetLength: currentSection.targetLength,
+        },
+        content,
+        codeBlocks,
+        truncationCheck.reason || '输出被截断',
+        contextSections,
+        relevantResults.map((r) => ({
+          title: r.title,
+          url: r.url,
+          snippet: r.snippet,
+          isOfficial: r.isOfficial,
+          sourceType: r.sourceType,
+          domainScore: r.domainScore,
+          relevanceScore: r.relevanceScore,
+        }))
+      );
+
+      const continuationResult = (await sectionContinuationLLM.invoke(continuationPrompt)) as SectionContent;
+      const continuationParsed = sectionContentSchema.safeParse(continuationResult);
+      if (!continuationParsed.success) {
+        logger.error(
+          { error: continuationParsed.error, result: continuationResult },
+          'Section continuation validation failed'
+        );
+        throw new Error(`Invalid continuation format: ${continuationParsed.error.message}`);
+      }
+
+      // 合并内容：直接追加续写内容
+      content = content.trim() + '\n\n' + continuationParsed.data.content.trim();
+      // 用续写返回的完整 codeBlocks 列表替换旧列表（按 prompt 约定）
+      codeBlocks = continuationParsed.data.codeBlocks || [];
+
+      // 续写后再次检查是否仍然截断
+      const postCheck = isContentTruncated(content, codeBlocks, currentSection.targetLength);
+      if (postCheck.truncated) {
+        logger.error(
+          {
+            section: currentSection.title,
+            reason: postCheck.reason,
+            contentLength: content.length,
+          },
+          'Section still truncated after continuation'
+        );
+        throw new Error(`Section still truncated after continuation: ${postCheck.reason}`);
+      }
+
+      logger.info(
+        {
+          section: currentSection.title,
+          newContentLength: content.length,
+          codeBlockCount: codeBlocks.length,
+        },
+        'Section continuation applied'
+      );
+    }
 
     if (!content || content.length < 100) {
       logger.warn(

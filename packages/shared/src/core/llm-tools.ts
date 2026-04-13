@@ -53,7 +53,13 @@ export function createSectionsOutlineLLM() {
 }
 
 export function createSectionContentLLM() {
-  const model = createBaseLLM(0.4, 4096);
+  const model = createBaseLLM(0.4, 8192);
+
+  return model.withStructuredOutput(sectionContentSchema);
+}
+
+export function createSectionContinuationLLM() {
+  const model = createBaseLLM(0.3, 8192);
 
   return model.withStructuredOutput(sectionContentSchema);
 }

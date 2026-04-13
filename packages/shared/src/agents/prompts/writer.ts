@@ -182,3 +182,83 @@ ${sourcesText || '无'}
 
 注意：content 中不需要包含小节标题（如 "## ${section.title}"），标题会在合并时自动添加。`;
 }
+
+/**
+ * 续写被截断 section 内容的 Prompt
+ * 当模型输出被截断时，传入已有内容，要求继续写完
+ */
+export function continueSectionPrompt(
+  section: SectionInput,
+  existingContent: string,
+  existingCodeBlocks: { language: string; code: string; description: string }[] | undefined,
+  reason: string,
+  contextSections: ContextSectionInput[] = [],
+  searchResults: SearchResultInput[] = []
+): string {
+  const codeBlocksText = existingCodeBlocks && existingCodeBlocks.length > 0
+    ? existingCodeBlocks.map((cb, i) => `${i + 1}. [${cb.language}] ${cb.description}`).join('\n')
+    : '无';
+
+  const contextText = contextSections.length > 0
+    ? contextSections.map((s) => `- ${s.title}: ${s.keyPoints.join(', ')}${s.content ? `\n  已生成内容摘要: ${s.content.slice(0, 200)}...` : ''}`).join('\n')
+    : '无前置小节';
+
+  const sortedResults = [...searchResults].sort((a, b) => {
+    if (a.isOfficial && !b.isOfficial) return -1;
+    if (!a.isOfficial && b.isOfficial) return 1;
+    return (b.relevanceScore || 0) - (a.relevanceScore || 0);
+  });
+
+  const sourcesText = sortedResults
+    .map((r) => {
+      const badge = r.isOfficial ? '🏆 官方' :
+                    r.sourceType === 'EDUCATIONAL' ? '📚 权威' :
+                    r.relevanceScore && r.relevanceScore > 0.5 ? '✓ 高度相关' : '';
+      return `- ${badge} ${r.title}\n  ${r.snippet.slice(0, 150)}\n  参考: ${r.url}`;
+    })
+    .join('\n\n');
+
+  return `你是一个专业的技术教程作者。之前生成的小节内容因 ${reason} 而中断，请你继续写完剩余内容，确保小节完整、连贯。
+
+## 当前小节信息
+
+**ID**: ${section.id}
+**标题**: ${section.title}
+**关键要点**: ${section.keyPoints.join(', ')}
+**目标字数**: ${section.targetLength} 字
+
+## 前置小节上下文
+
+${contextText}
+
+## 参考资料（已按相关性和可信度排序）
+
+${sourcesText || '无'}
+
+## 已生成的内容（需要接着下文继续）
+
+${existingContent}
+
+## 已生成的代码块
+
+${codeBlocksText}
+
+## 续写要求
+
+1. **紧接上文**：从已有内容的末尾继续，不要重复已有段落
+2. **内容完整**：确保所有关键要点都已覆盖，结尾自然收束
+3. **代码块处理**：如果中断发生在代码块中间，请在返回的 JSON 中补全该 codeBlock；如果代码块已完整，可新增或保持已有
+4. **格式一致**：继续使用 Markdown 格式，代码块使用 \`\`\`language 格式
+5. **参考资料使用**：优先参考带 🏆 标记的官方文档，确保技术准确性
+6. **字数控制**：续写后总长度应接近目标字数（±20%）
+7. **输出格式**：返回一个 JSON 对象，包含**续写部分**的 content 和完整的 codeBlocks 数组
+
+## 输出格式
+
+{\n  "content": "续写部分的内容（Markdown格式，不包含小节标题）",\n  "codeBlocks": [\n    {\n      "language": "typescript",\n      "code": "const example = 'code';",\n      "description": "代码说明"\n    }\n  ]\n}
+
+注意：
+- content 字段只需要包含**新增/续写**的文本内容，不需要重复上文
+- codeBlocks 字段应包含**本节所有代码块**（已有的 + 新增的/补全的），系统会用这个完整列表替换旧列表
+- 不要包含小节标题`;
+}

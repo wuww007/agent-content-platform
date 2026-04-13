@@ -8,6 +8,62 @@ import { getPrismaContext, hasPrismaContext } from '../../core/prisma-context.js
 
 const MAX_REVISION_ATTEMPTS = 3;
 
+/**
+ * 检查章节内容完整性（长度、截断迹象、代码块闭合）
+ */
+async function checkContentCompleteness(
+  chapterId: string,
+  content: string
+): Promise<ValidationIssueData[]> {
+  const sections = await getPrismaContext().section.findMany({
+    where: { chapterId },
+    orderBy: { order: 'asc' },
+  });
+
+  const issues: ValidationIssueData[] = [];
+  if (!sections || sections.length === 0) return issues;
+
+  const totalTargetLength = sections.reduce((sum, s) => sum + (s.targetLength || 0), 0);
+  const minExpectedLength = Math.floor(totalTargetLength * 0.7);
+
+  if (content.length < minExpectedLength) {
+    issues.push({
+      type: 'completeness',
+      severity: 'error',
+      description: `章节内容长度不足（${content.length} 字，预期至少 ${minExpectedLength} 字）`,
+      suggestion: '重新生成该章节内容，确保每个小节都充分展开',
+    });
+  }
+
+  // 检查截断迹象
+  const trimmed = content.trim();
+  const incompleteEndings = ['...', '：', '```', '`', '——', '—', '-', '>', ':', '；', ';'];
+  for (const ending of incompleteEndings) {
+    if (trimmed.endsWith(ending)) {
+      issues.push({
+        type: 'completeness',
+        severity: 'error',
+        description: `章节内容结尾不完整，以 "${ending}" 结束，可能存在截断`,
+        suggestion: '重新生成或续写该章节，确保结尾完整',
+      });
+      break;
+    }
+  }
+
+  // 检查代码块是否闭合
+  const backtickMatches = content.match(/```/g);
+  if (backtickMatches && backtickMatches.length % 2 !== 0) {
+    issues.push({
+      type: 'completeness',
+      severity: 'error',
+      description: '章节内容中 Markdown 代码块未闭合',
+      suggestion: '检查并补全代码块的结束标记',
+    });
+  }
+
+  return issues;
+}
+
 export function shouldContinueValidating(state: TutorialGenState): 'revise' | 'finish' {
   // 如果状态是 WRITING，说明需要修订
   if (state.status === GenerationStatus.WRITING) {
@@ -92,6 +148,17 @@ export async function validatorNode(
         logger.info(
           { chapter: chapter.title, issueCount: existingIssues.length, generationId: state.generationId },
           'Using existing validation results for chapter'
+        );
+      }
+
+      // 内容完整性检查（长度、截断、代码块闭合）
+      const completenessIssues = await checkContentCompleteness(chapter.id, chapter.content || '');
+      if (completenessIssues.length > 0) {
+        issues.push(...completenessIssues);
+        isPass = false;
+        logger.warn(
+          { chapter: chapter.title, issueCount: completenessIssues.length, generationId: state.generationId },
+          'Content completeness check failed'
         );
       }
 

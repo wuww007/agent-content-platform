@@ -21,6 +21,7 @@
     "db:migrate": "prisma migrate dev",
     "db:push": "prisma db push",
     "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.check.json",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:integration": "vitest run --config vitest.integration.config.ts",

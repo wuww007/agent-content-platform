@@ -98,10 +98,22 @@ describe('validatorNode', () => {
   });
 
   describe('AI 验证', () => {
-    beforeEach(() => {
+    beforeEach(async () => {
       prismaMock.chapter.findMany.mockResolvedValue(mockChapters as any);
       prismaMock.searchResult.findMany.mockResolvedValue([]);
       prismaMock.chapter.update.mockResolvedValue({} as any);
+      prismaMock.section.findMany.mockResolvedValue([]);
+
+      // Reset anthropic client mock to default behavior to prevent pollution from other tests
+      const { createAnthropicClient } = await import('../../../src/core/anthropic-client.js');
+      vi.mocked(createAnthropicClient).mockReturnValue({
+        invoke: vi.fn().mockResolvedValue({
+          content: JSON.stringify({
+            isPass: true,
+            issues: [],
+          }),
+        }),
+      } as any);
     });
 
     it('已有验证结果时应跳过 AI 验证', async () => {
