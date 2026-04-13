@@ -43,5 +43,5 @@ dist/
 
 **/*.log
 
-# Claude
-.claude/
+# Claude local settings
+.claude/settings.local.json
