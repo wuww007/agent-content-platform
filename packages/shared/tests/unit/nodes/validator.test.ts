@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { validatorNode, shouldContinueValidating } from '../../../src/agents/nodes/validator.js';
+import { validatorNode, shouldContinueValidating, checkContentCompleteness } from '../../../src/agents/nodes/validator.js';
 import { prismaMock, resetPrismaMock } from '../../mocks/prisma.js';
 import { setPrismaContext } from '../../../src/core/prisma-context.js';
 import { GenerationStatus } from '@prisma/client';
@@ -139,6 +139,28 @@ describe('validatorNode', () => {
 
       // Should not call invoke since we have existing issues
       expect(mockInvoke).not.toHaveBeenCalled();
+    });
+
+    it('内容完整性检查失败时应跳过 AI 验证并返回修订状态', async () => {
+      const mockInvoke = vi.fn();
+      const { createAnthropicClient } = await import('../../../src/core/anthropic-client.js');
+
+      vi.mocked(createAnthropicClient).mockReturnValue({
+        invoke: mockInvoke,
+      } as any);
+
+      prismaMock.chapter.findMany.mockResolvedValue([
+        { ...mockChapters[0], validationIssues: [] },
+      ] as any);
+      prismaMock.section.findMany.mockResolvedValue([
+        { id: 's1', order: 0, title: 'Intro', targetLength: 1000, content: 'short', status: 'COMPLETED' },
+      ] as any);
+      prismaMock.chapter.update.mockResolvedValue({} as any);
+
+      const result = await validatorNode(baseState);
+
+      expect(mockInvoke).not.toHaveBeenCalled();
+      expect(result.status).toBe(GenerationStatus.WRITING);
     });
 
     it('应该解析 AI 验证结果中的 issues', async () => {
@@ -427,6 +449,56 @@ describe('validatorNode', () => {
         'ch-1': 2,
         'ch-2': 1,
       });
+    });
+  });
+
+  describe('内容完整性检查 (checkContentCompleteness)', () => {
+    it('应检测未完成的小节状态', async () => {
+      prismaMock.section.findMany.mockResolvedValue([
+        { id: 's1', order: 0, title: 'Intro', targetLength: 500, content: 'A'.repeat(400), status: 'COMPLETED' },
+        { id: 's2', order: 1, title: 'Body', targetLength: 500, content: 'A'.repeat(400), status: 'EXPANDING' },
+      ] as any);
+
+      const issues = await checkContentCompleteness('chapter-1', 'A'.repeat(800));
+      expect(issues).toContainEqual(expect.objectContaining({
+        type: 'completeness',
+        severity: 'error',
+        description: expect.stringContaining('尚未完成生成'),
+      }));
+    });
+
+    it('应检测小节内容长度不足', async () => {
+      prismaMock.section.findMany.mockResolvedValue([
+        { id: 's1', order: 0, title: 'Verbose Intro', targetLength: 500, content: 'A'.repeat(900), status: 'COMPLETED' },
+        { id: 's2', order: 1, title: 'Short Body', targetLength: 1000, content: 'A'.repeat(100), status: 'COMPLETED' },
+      ] as any);
+
+      const issues = await checkContentCompleteness('chapter-1', 'A'.repeat(1000));
+      expect(issues).toContainEqual(expect.objectContaining({
+        type: 'completeness',
+        severity: 'error',
+        description: expect.stringContaining('小节 "Short Body" 内容长度不足'),
+      }));
+    });
+
+    it('应检测未闭合的 Markdown 代码块', async () => {
+      prismaMock.section.findMany.mockResolvedValue([
+        { id: 's1', order: 0, title: 'Intro', targetLength: 500, content: 'A'.repeat(400), status: 'COMPLETED' },
+      ] as any);
+
+      const issues = await checkContentCompleteness('chapter-1', '```typescript\nconst x = 1;');
+      expect(issues).toContainEqual(expect.objectContaining({
+        type: 'completeness',
+        severity: 'error',
+        description: expect.stringContaining('代码块未闭合'),
+      }));
+    });
+
+    it('无 section 时应直接返回空 issues', async () => {
+      prismaMock.section.findMany.mockResolvedValue([]);
+
+      const issues = await checkContentCompleteness('chapter-1', 'any content');
+      expect(issues).toEqual([]);
     });
   });
 });

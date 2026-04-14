@@ -368,12 +368,12 @@ describe('writerNode', () => {
         writingPhase: 'merging' as WritingPhase,
       };
 
-      await expect(mergeSections(state)).rejects.toThrow('No completed sections');
+      await expect(mergeSections(state)).rejects.toThrow('No sections found');
     });
 
     it('合并内容太短时应抛出错误', async () => {
       prismaMock.section.findMany.mockResolvedValue([
-        { id: 'sec-1', chapterId: mockChapterId, order: 0, title: 'Section 1', content: 'Short', codeBlocks: [], status: SectionStatus.COMPLETED },
+        { id: 'sec-1', chapterId: mockChapterId, order: 0, title: 'Section 1', content: 'Short', codeBlocks: [], status: SectionStatus.COMPLETED, targetLength: 500 },
       ] as any);
 
       const state = {
@@ -382,6 +382,34 @@ describe('writerNode', () => {
       };
 
       await expect(mergeSections(state)).rejects.toThrow('too short');
+    });
+
+    it('小节内容低于 targetLength 60% 时应拒绝合并', async () => {
+      prismaMock.section.findMany.mockResolvedValue([
+        { id: 'sec-1', chapterId: mockChapterId, order: 0, title: 'Section 1', content: longContent, codeBlocks: [], status: SectionStatus.COMPLETED, targetLength: 500 },
+        { id: 'sec-2', chapterId: mockChapterId, order: 1, title: 'Section 2', content: 'Too short', codeBlocks: [], status: SectionStatus.COMPLETED, targetLength: 1000 },
+      ] as any);
+
+      const state = {
+        ...baseState,
+        writingPhase: 'merging' as WritingPhase,
+      };
+
+      await expect(mergeSections(state)).rejects.toThrow('Section "Section 2" content too short');
+    });
+
+    it('存在未完成小节时应拒绝合并', async () => {
+      prismaMock.section.findMany.mockResolvedValue([
+        { id: 'sec-1', chapterId: mockChapterId, order: 0, title: 'Section 1', content: longContent, codeBlocks: [], status: SectionStatus.COMPLETED, targetLength: 500 },
+        { id: 'sec-2', chapterId: mockChapterId, order: 1, title: 'Section 2', content: longContent, codeBlocks: [], status: SectionStatus.OUTLINED, targetLength: 500 },
+      ] as any);
+
+      const state = {
+        ...baseState,
+        writingPhase: 'merging' as WritingPhase,
+      };
+
+      await expect(mergeSections(state)).rejects.toThrow('incomplete section');
     });
 
     it('合并后应返回自动校验状态', async () => {

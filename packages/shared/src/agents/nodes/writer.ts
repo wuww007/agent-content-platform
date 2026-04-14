@@ -86,15 +86,19 @@ function getRelevantSourcesForSection(
  * 检测内容是否被截断
  * 检查结尾是否完整、代码块是否闭合、字数是否达标
  */
+function getMinSectionLength(targetLength: number | null | undefined): number {
+  return Math.floor((targetLength || 500) * 0.6);
+}
+
 function isContentTruncated(
   content: string,
   codeBlocks: CodeBlock[] | undefined,
-  targetLength: number
+  targetLength: number | null | undefined
 ): { truncated: boolean; reason?: string } {
   // 1. 检查字数是否达到目标长度的 60%
-  const minLength = Math.floor(targetLength * 0.6);
+  const minLength = getMinSectionLength(targetLength);
   if (content.length < minLength) {
-    return { truncated: true, reason: `字数不足（${content.length} / ${targetLength}）` };
+    return { truncated: true, reason: `字数不足（${content.length} / ${targetLength || 500}）` };
   }
 
   // 2. 检查是否以明显不完整的标记结尾
@@ -723,24 +727,51 @@ export async function mergeSections(
   );
 
   try {
-    // 从数据库读取所有已完成的sections
-    const sections = await getPrismaContext().section.findMany({
-      where: {
-        chapterId: currentChapter.id,
-        status: SectionStatus.COMPLETED,
-      },
+    // 读取该章节的所有 sections
+    const allSections = await getPrismaContext().section.findMany({
+      where: { chapterId: currentChapter.id },
       orderBy: { order: 'asc' },
     });
 
-    if (sections.length === 0) {
-      throw new Error(`No completed sections found for chapter ${currentChapter.id}`);
+    if (allSections.length === 0) {
+      throw new Error(`No sections found for chapter ${currentChapter.id}`);
+    }
+
+    // 检查所有 sections 是否都已完成
+    const incompleteSections = allSections.filter(
+      (s) => s.status !== SectionStatus.COMPLETED
+    );
+    if (incompleteSections.length > 0) {
+      throw new Error(
+        `Found ${incompleteSections.length} incomplete section(s) for chapter ${currentChapter.id}`
+      );
+    }
+
+    // 检查所有 section 内容是否达到最低长度要求
+    for (const section of allSections) {
+      const minLength = getMinSectionLength(section.targetLength);
+      const sectionContentLength = (section.content || '').length;
+      if (sectionContentLength < minLength) {
+        logger.warn(
+          {
+            section: section.title,
+            contentLength: sectionContentLength,
+            minLength,
+            targetLength: section.targetLength,
+          },
+          'Section content is below minimum length before merge'
+        );
+        throw new Error(
+          `Section "${section.title}" content too short (${sectionContentLength} < ${minLength})`
+        );
+      }
     }
 
     // 合并所有 sections 的内容
     const sectionContents: string[] = [];
     const allCodeBlocks: CodeBlock[] = [];
 
-    for (const section of sections) {
+    for (const section of allSections) {
       if (section.content) {
         // 添加 section 标题和内容
         sectionContents.push(`## ${section.title}\n\n${section.content}`);

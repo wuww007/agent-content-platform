@@ -38,7 +38,7 @@ async function resetChapterForRewrite(chapterId: string): Promise<void> {
 /**
  * 检查章节内容完整性（长度、截断迹象、代码块闭合）
  */
-async function checkContentCompleteness(
+export async function checkContentCompleteness(
   chapterId: string,
   content: string
 ): Promise<ValidationIssueData[]> {
@@ -50,21 +50,32 @@ async function checkContentCompleteness(
   const issues: ValidationIssueData[] = [];
   if (!sections || sections.length === 0) return issues;
 
-  const totalTargetLength = sections.reduce((sum, s) => sum + (s.targetLength || 0), 0);
-  const minExpectedLength = Math.floor(totalTargetLength * 0.7);
+  // 检查每个 section 的生成状态和内容长度
+  for (const section of sections) {
+    if (section.status !== SectionStatus.COMPLETED) {
+      issues.push({
+        type: 'completeness',
+        severity: 'error',
+        description: `小节 "${section.title}" 尚未完成生成（状态: ${section.status}）`,
+        suggestion: '确保所有小节都已成功生成后再合并章节',
+      });
+    }
 
-  if (content.length < minExpectedLength) {
-    issues.push({
-      type: 'completeness',
-      severity: 'error',
-      description: `章节内容长度不足（${content.length} 字，预期至少 ${minExpectedLength} 字）`,
-      suggestion: '重新生成该章节内容，确保每个小节都充分展开',
-    });
+    const sectionContent = section.content || '';
+    const minSectionLength = Math.floor((section.targetLength || 500) * 0.6);
+    if (sectionContent.length < minSectionLength) {
+      issues.push({
+        type: 'completeness',
+        severity: 'error',
+        description: `小节 "${section.title}" 内容长度不足（${sectionContent.length} 字，预期至少 ${minSectionLength} 字）`,
+        suggestion: '补充该小节内容，确保达到目标字数的 60% 以上',
+      });
+    }
   }
 
-  // 检查截断迹象
+  // 检查截断迹象（排除分号，避免误报正常代码）
   const trimmed = content.trim();
-  const incompleteEndings = ['...', '：', '```', '`', '——', '—', '-', '>', ':', '；', ';'];
+  const incompleteEndings = ['...', '：', '```', '`', '——', '—', '-', '>', ':'];
   for (const ending of incompleteEndings) {
     if (trimmed.endsWith(ending)) {
       issues.push({
@@ -111,7 +122,16 @@ async function validateSingleChapter(
   let issues: ValidationIssueData[] = [...existingIssues];
   let isPass = issues.length === 0;
 
-  if (existingIssues.length === 0) {
+  // 先执行轻量的内容完整性检查，失败则跳过昂贵的 AI 校验
+  const completenessIssues = await checkContentCompleteness(chapter.id, chapter.content || '');
+  if (completenessIssues.length > 0) {
+    issues.push(...completenessIssues);
+    isPass = false;
+    logger.warn(
+      { chapter: chapter.title, issueCount: completenessIssues.length },
+      'Content completeness check failed, skipping AI validation'
+    );
+  } else if (existingIssues.length === 0) {
     const prompt = validateChapterPrompt(
       {
         order: chapter.order,
@@ -141,17 +161,6 @@ async function validateSingleChapter(
     logger.info(
       { chapter: chapter.title, issueCount: existingIssues.length },
       'Using existing validation results for chapter'
-    );
-  }
-
-  // 内容完整性检查
-  const completenessIssues = await checkContentCompleteness(chapter.id, chapter.content || '');
-  if (completenessIssues.length > 0) {
-    issues.push(...completenessIssues);
-    isPass = false;
-    logger.warn(
-      { chapter: chapter.title, issueCount: completenessIssues.length },
-      'Content completeness check failed'
     );
   }
 
