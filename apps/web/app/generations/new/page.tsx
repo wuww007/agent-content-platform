@@ -146,6 +146,7 @@ export default function CreateCoursePage() {
                   技能描述 / 岗位描述
                 </label>
                 <Textarea
+                  data-testid="skill-input"
                   value={skillDescription}
                   onChange={(e) => setSkillDescription(e.target.value)}
                   placeholder="描述你想学习的技能或岗位需求，例如：需要掌握React前端开发，能够独立开发电商后台管理系统"
@@ -161,6 +162,7 @@ export default function CreateCoursePage() {
                   目标受众
                 </label>
                 <input
+                  data-testid="audience-input"
                   type="text"
                   value={targetAudience}
                   onChange={(e) => setTargetAudience(e.target.value)}
@@ -169,6 +171,7 @@ export default function CreateCoursePage() {
                 />
               </div>
               <Button
+                data-testid="submit-btn"
                 type="submit"
                 variant="primary"
                 disabled={submitting || !workerStatus.healthy}
