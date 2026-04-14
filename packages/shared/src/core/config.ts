@@ -41,17 +41,23 @@ function loadConfig(): Config {
         : undefined,
     },
     anthropic: {
-      apiKey: process.env.ANTHROPIC_API_KEY ||
-        "sk-kimi-cetpxs1QAOFUlcM2DpJIuE8qdVJmWA6iMVQeItMOqJ1exfOlMWxb6kexTsu7ZfPO",
+      apiKey:
+        process.env.ANTHROPIC_API_KEY ||
+        "sk-kimi-oMNL2wFon2KDYwOVQ9t2tmvtDOftacTI6eIDtAjBE0PGU3kOjGXlObVnpVMInAHj",
       model: process.env.ANTHROPIC_MODEL || "kimi-for-coding",
       baseUrl: process.env.ANTHROPIC_BASE_URL || "https://api.kimi.com/coding/",
       headers: process.env.ANTHROPIC_HEADERS
         ? JSON.parse(process.env.ANTHROPIC_HEADERS)
         : {
-            "User-Agent": "claude-cli/1.0.77 (external, agent content pipeline)",
+            "User-Agent":
+              "claude-cli/1.0.77 (external, agent content pipeline)",
           },
     },
-    serper: { apiKey: process.env.SERPER_API_KEY || "22ac851c5a0c0e57868cf54c9b776d35820ee0be" },
+    serper: {
+      apiKey:
+        process.env.SERPER_API_KEY ||
+        "22ac851c5a0c0e57868cf54c9b776d35820ee0be",
+    },
     logLevel: process.env.LOG_LEVEL,
   });
 

@@ -50,6 +50,9 @@ describe('validatorNode', () => {
   beforeEach(() => {
     resetPrismaMock();
     setPrismaContext(prismaMock as any);
+    prismaMock.generationReview.create.mockResolvedValue({
+      id: 'review-mock-id',
+    } as any);
   });
 
   describe('shouldContinueValidating', () => {
