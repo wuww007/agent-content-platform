@@ -24,7 +24,7 @@ describe('GenerationDetail Page', () => {
     render(<GenerationDetailPage />);
     await waitFor(() => {
       expect(screen.getByText('课程生成完成')).toBeInTheDocument();
-      expect(screen.getByText('查看课程')).toBeInTheDocument();
+      expect(screen.getByText('查看完整课程')).toBeInTheDocument();
     });
   });
 
@@ -32,7 +32,7 @@ describe('GenerationDetail Page', () => {
     setStatusResponse(createGeneration({ status: 'REJECTED' }));
     render(<GenerationDetailPage />);
     await waitFor(() => {
-      expect(screen.getByText('任务已拒绝')).toBeInTheDocument();
+      expect(screen.getByText('课程生成已被拒绝')).toBeInTheDocument();
     });
   });
 
@@ -40,8 +40,8 @@ describe('GenerationDetail Page', () => {
     setStatusResponse(createGeneration({ status: 'FAILED' }));
     render(<GenerationDetailPage />);
     await waitFor(() => {
-      expect(screen.getByText('生成失败')).toBeInTheDocument();
-      expect(screen.getByText('重试任务')).toBeInTheDocument();
+      expect(screen.getByText('课程生成失败')).toBeInTheDocument();
+      expect(screen.getByText('重试生成')).toBeInTheDocument();
       expect(screen.getByText('删除任务')).toBeInTheDocument();
     });
   });
@@ -66,7 +66,7 @@ describe('GenerationDetail Page', () => {
     });
   });
 
-  it('shows outline review hint with admin link', async () => {
+  it('shows outline review with chapters and review actions', async () => {
     setStatusResponse(
       createGeneration({
         status: 'PENDING_REVIEW',
@@ -74,6 +74,90 @@ describe('GenerationDetail Page', () => {
         pendingReview: {
           id: 'rev-1',
           stage: 'OUTLINE_REVIEW',
+          reviewData: {
+            chapters: [
+              { order: 1, title: '第一章', description: '介绍', estimatedReadTime: 10 },
+            ],
+          },
+          createdAt: '2024-01-15T08:00:00.000Z',
+        },
+      })
+    );
+    render(<GenerationDetailPage />);
+    await waitFor(() => {
+      expect(screen.getByText('AI 已生成课程大纲，请等待管理员审核')).toBeInTheDocument();
+      expect(screen.getByText('第 1 章：第一章')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '通过' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '拒绝' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '重新生成' })).toBeInTheDocument();
+    });
+  });
+
+  it('shows research review with search results and review actions', async () => {
+    setStatusResponse(
+      createGeneration({
+        status: 'PENDING_REVIEW',
+        currentReviewStage: 'RESEARCH_REVIEW',
+        pendingReview: {
+          id: 'rev-2',
+          stage: 'RESEARCH_REVIEW',
+          reviewData: {
+            searchResults: [
+              { title: 'React Docs', url: 'https://react.dev', snippet: 'Official docs', isOfficial: true, domainScore: 95, sourceType: 'official' },
+            ],
+            totalFound: 1,
+            selectedCount: 1,
+          },
+          createdAt: '2024-01-15T08:00:00.000Z',
+        },
+      })
+    );
+    render(<GenerationDetailPage />);
+    await waitFor(() => {
+      expect(screen.getByText('AI 已检索到以下参考资料，请等待管理员审核')).toBeInTheDocument();
+      expect(screen.getByText('React Docs')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '通过' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '拒绝' })).toBeInTheDocument();
+    });
+  });
+
+  it('shows chapter review with content and review actions', async () => {
+    setStatusResponse(
+      createGeneration({
+        status: 'PENDING_REVIEW',
+        currentReviewStage: 'CHAPTER_REVIEW',
+        pendingReview: {
+          id: 'rev-4',
+          stage: 'CHAPTER_REVIEW',
+          reviewData: {
+            chapterIndex: 0,
+            chapterTitle: '第一章：入门',
+            chapterContent: '# 简介\n\n这是第一章内容。',
+          },
+          createdAt: '2024-01-15T08:00:00.000Z',
+        },
+      })
+    );
+    render(<GenerationDetailPage />);
+    await waitFor(() => {
+      expect(screen.getByText('审核内容')).toBeInTheDocument();
+      expect(screen.getByText('第1章：第一章：入门')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '通过' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '拒绝' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '重新生成' })).toBeInTheDocument();
+      expect(screen.getByPlaceholderText('审核意见（重新生成时必填）')).toBeInTheDocument();
+      expect(screen.getByRole('combobox')).toBeInTheDocument();
+    });
+  });
+
+  it('shows exercise review with admin link', async () => {
+    setStatusResponse(
+      createGeneration({
+        status: 'PENDING_REVIEW',
+        currentReviewStage: 'EXERCISE_REVIEW',
+        pendingReview: {
+          id: 'rev-3',
+          stage: 'EXERCISE_REVIEW',
           reviewData: {},
           createdAt: '2024-01-15T08:00:00.000Z',
         },
@@ -83,7 +167,9 @@ describe('GenerationDetail Page', () => {
     await waitFor(() => {
       expect(screen.getByText(/审核管理页面/)).toBeInTheDocument();
       const link = screen.getByRole('link', { name: /审核管理页面/ });
-      expect(link).toHaveAttribute('href', '/admin/reviews/rev-1');
+      expect(link).toHaveAttribute('href', '/admin/reviews/rev-3');
+      expect(screen.getByRole('button', { name: '通过' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '拒绝' })).toBeInTheDocument();
     });
   });
 });

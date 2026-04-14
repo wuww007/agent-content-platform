@@ -145,18 +145,41 @@ describe('restoreFromCheckpoint', () => {
 });
 
 describe('determineStatusFromState', () => {
-  it('should prefer finalStatus over status', () => {
-    const state = { finalStatus: 'COMPLETED', status: 'WRITING' };
-    expect(determineStatusFromState(state)).toBe('COMPLETED');
+  it('should prefer channel_values.finalStatus over everything else', () => {
+    const state = {
+      channel_values: { finalStatus: 'APPROVED', status: 'WRITING' },
+      finalStatus: 'FAILED',
+      status: 'VALIDATING',
+    };
+    expect(determineStatusFromState(state)).toBe('APPROVED');
   });
 
-  it('should use status when finalStatus is not present', () => {
+  it('should prefer channel_values.status when finalStatus is not present', () => {
+    const state = {
+      channel_values: { status: 'WRITING' },
+      finalStatus: 'FAILED',
+      status: 'VALIDATING',
+    };
+    expect(determineStatusFromState(state)).toBe('WRITING');
+  });
+
+  it('should prefer top-level finalStatus over top-level status when channel_values is missing', () => {
+    const state = { finalStatus: 'APPROVED', status: 'WRITING' };
+    expect(determineStatusFromState(state)).toBe('APPROVED');
+  });
+
+  it('should use top-level status when channel_values and finalStatus are not present', () => {
     const state = { status: 'WRITING' };
     expect(determineStatusFromState(state)).toBe('WRITING');
   });
 
-  it('should return RESEARCHING when both are missing', () => {
+  it('should return RESEARCHING when both channel_values and top-level status are missing', () => {
     const state = {};
+    expect(determineStatusFromState(state)).toBe('RESEARCHING');
+  });
+
+  it('should return RESEARCHING when channel_values exists but has no status fields', () => {
+    const state = { channel_values: { currentChapterIndex: 0 } };
     expect(determineStatusFromState(state)).toBe('RESEARCHING');
   });
 });

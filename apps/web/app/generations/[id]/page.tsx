@@ -843,6 +843,7 @@ export default function GenerationDetailPage() {
                 </div>
               </CardContent>
             </Card>
+            {renderReviewActions()}
             <div className="flex justify-end">
               <p className="text-sm text-gray-500">审核结果将以邮件通知</p>
             </div>
@@ -888,6 +889,7 @@ export default function GenerationDetailPage() {
                 </div>
               </CardContent>
             </Card>
+            {renderReviewActions()}
             <div className="flex justify-end">
               <p className="text-sm text-gray-500">审核结果将以邮件通知</p>
             </div>
@@ -932,6 +934,7 @@ export default function GenerationDetailPage() {
                 </div>
               </CardContent>
             </Card>
+            {renderReviewActions()}
             <div className="flex justify-end">
               <p className="text-sm text-gray-500">审核结果将以邮件通知</p>
             </div>
@@ -972,6 +975,7 @@ export default function GenerationDetailPage() {
                 </div>
               </CardContent>
             </Card>
+            {renderReviewActions()}
           </>
         )}
       </div>
@@ -979,10 +983,11 @@ export default function GenerationDetailPage() {
   }
 
   function renderReviewActions() {
-    if (!generation?.pendingReview || generation.pendingReview.action) return null;
+    const review = generation?.pendingReview;
+    if (!review || review.action || review.stage !== generation?.currentReviewStage) return null;
 
     return (
-      <CardFooter className="flex flex-col gap-3 p-0">
+      <div className="flex flex-col gap-3 p-0">
         <Textarea
           value={reviewComment}
           onChange={(e) => setReviewComment(e.target.value)}
@@ -1029,7 +1034,7 @@ export default function GenerationDetailPage() {
             {actionLoading ? "处理中..." : "重新生成"}
           </Button>
         </div>
-      </CardFooter>
+      </div>
     );
   }
 }

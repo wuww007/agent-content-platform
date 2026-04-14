@@ -206,15 +206,35 @@ export async function processJob(job: Job<GenerationJobData>) {
   }
 }
 
+function isValidStatus(value: unknown): value is GenerationStatus {
+  return (
+    typeof value === "string" &&
+    Object.values(GenerationStatus).includes(value as GenerationStatus)
+  );
+}
+
 // 根据恢复的状态确定当前应该是什么 status
+// 优先级：channel_values.finalStatus > channel_values.status > state.finalStatus > state.status
+// 因为 Prisma checkpointer 使用 LangGraph 格式，真实状态在 channel_values 中
 export function determineStatusFromState(
   state: Record<string, unknown>,
 ): GenerationStatus {
-  if (state.finalStatus) {
-    return state.finalStatus as GenerationStatus;
+  const channelValues = state.channel_values as
+    | Record<string, unknown>
+    | undefined;
+
+  if (isValidStatus(channelValues?.finalStatus)) {
+    return channelValues.finalStatus;
   }
-  if (state.status) {
-    return state.status as GenerationStatus;
+  if (isValidStatus(channelValues?.status)) {
+    return channelValues.status;
+  }
+  // 兼容旧的顶层状态格式
+  if (isValidStatus(state.finalStatus)) {
+    return state.finalStatus;
+  }
+  if (isValidStatus(state.status)) {
+    return state.status;
   }
   return GenerationStatus.RESEARCHING;
 }

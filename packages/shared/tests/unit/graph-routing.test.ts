@@ -92,6 +92,16 @@ describe('Graph Routing Functions', () => {
       expect(routeAfterHumanReview(state)).toBe('research');
     });
 
+    it('should route to writer when status is WRITING and no explicit stage', () => {
+      const state = { status: GenerationStatus.WRITING } as any;
+      expect(routeAfterHumanReview(state)).toBe('writer');
+    });
+
+    it('should route to validator when status is VALIDATING and no explicit stage', () => {
+      const state = { status: GenerationStatus.VALIDATING } as any;
+      expect(routeAfterHumanReview(state)).toBe('validator');
+    });
+
     it('should route to END by default when no status or stage hints', () => {
       const state = {} as any;
       expect(routeAfterHumanReview(state)).toBe(END);

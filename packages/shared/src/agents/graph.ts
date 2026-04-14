@@ -130,6 +130,14 @@ export function routeAfterHumanReview(state: TutorialGenState): string {
         logger.info("Routing to research (status=RESEARCHING)");
         return "research";
       }
+      if (state.status === GenerationStatus.WRITING) {
+        logger.info("Routing to writer (status=WRITING)");
+        return "writer";
+      }
+      if (state.status === GenerationStatus.VALIDATING) {
+        logger.info("Routing to validator (status=VALIDATING)");
+        return "validator";
+      }
       // 需求澄清阶段：有回答但没有方案，继续到 clarification 节点生成方案
       if (
         state.clarificationAnswers &&
