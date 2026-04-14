@@ -1,4 +1,5 @@
 import * as React from "react";
+import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
@@ -9,10 +10,20 @@ export interface StatusStateProps extends React.HTMLAttributes<HTMLDivElement> {
   actions?: {
     label: string;
     variant?: "primary" | "secondary" | "danger";
-    onClick: () => void;
+    onClick?: () => void;
+    href?: string;
     disabled?: boolean;
   }[];
 }
+
+const linkVariantStyles = {
+  primary:
+    "bg-blue-600 text-white hover:bg-blue-700 focus:ring-blue-600",
+  secondary:
+    "bg-gray-100 text-gray-700 hover:bg-gray-200 focus:ring-gray-400",
+  danger:
+    "bg-red-600 text-white hover:bg-red-700 focus:ring-red-600",
+};
 
 export function StatusState({
   className,
@@ -39,16 +50,29 @@ export function StatusState({
       )}
       {actions && actions.length > 0 && (
         <div className="flex flex-col gap-3 w-full max-w-xs">
-          {actions.map((action, i) => (
-            <Button
-              key={i}
-              variant={action.variant || "primary"}
-              onClick={action.onClick}
-              disabled={action.disabled}
-            >
-              {action.label}
-            </Button>
-          ))}
+          {actions.map((action, i) =>
+            action.href ? (
+              <Link
+                key={i}
+                href={action.href}
+                className={cn(
+                  "inline-flex items-center justify-center rounded-lg font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 px-4 py-2 text-sm",
+                  linkVariantStyles[action.variant || "primary"]
+                )}
+              >
+                {action.label}
+              </Link>
+            ) : (
+              <Button
+                key={i}
+                variant={action.variant || "primary"}
+                onClick={action.onClick}
+                disabled={action.disabled}
+              >
+                {action.label}
+              </Button>
+            )
+          )}
         </div>
       )}
     </div>

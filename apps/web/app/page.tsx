@@ -62,11 +62,6 @@ export default function Home() {
     message: string;
     type: "success" | "error";
   } | null>(null);
-  const [workerStatus, setWorkerStatus] = useState<{
-    healthy: boolean;
-    workers: number;
-    loading: boolean;
-  }>({ healthy: false, workers: 0, loading: true });
 
   const showToast = (message: string, type: "success" | "error") => {
     setToast({ message, type });
@@ -85,29 +80,13 @@ export default function Home() {
     }
   }, []);
 
-  const checkWorkerStatus = useCallback(async () => {
-    try {
-      const res = await fetch("/api/health/worker");
-      const data = await res.json();
-      setWorkerStatus({
-        healthy: res.ok,
-        workers: data.workers || 0,
-        loading: false,
-      });
-    } catch {
-      setWorkerStatus({ healthy: false, workers: 0, loading: false });
-    }
-  }, []);
-
   useEffect(() => {
     fetchGenerations();
-    checkWorkerStatus();
     const interval = setInterval(() => {
       fetchGenerations();
-      checkWorkerStatus();
     }, 10000);
     return () => clearInterval(interval);
-  }, [fetchGenerations, checkWorkerStatus]);
+  }, [fetchGenerations]);
 
   const handleDelete = async (id: string) => {
     if (!confirm("确定要删除这个失败的任务吗？")) return;
@@ -157,36 +136,8 @@ export default function Home() {
               data-testid="create-course-link"
               className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm"
             >
-              创建新课程
+              新建任务
             </Link>
-            <Link
-              href="/admin"
-              data-testid="admin-link"
-              className="px-4 py-2 bg-gray-800 text-white rounded-lg hover:bg-gray-900 transition-colors text-sm"
-            >
-              管理后台
-            </Link>
-            {/* Worker Status Indicator */}
-            <div data-testid="worker-status" className="flex items-center gap-2 px-3 py-1.5 rounded-lg border bg-white">
-              {workerStatus.loading ? (
-                <>
-                  <div className="w-2 h-2 rounded-full bg-gray-400 animate-pulse" />
-                  <span className="text-sm text-gray-600">检查中...</span>
-                </>
-              ) : workerStatus.healthy ? (
-                <>
-                  <div className="w-2 h-2 rounded-full bg-green-500" />
-                  <span className="text-sm text-green-700">
-                    Worker 运行中 ({workerStatus.workers}个)
-                  </span>
-                </>
-              ) : (
-                <>
-                  <div className="w-2 h-2 rounded-full bg-red-500" />
-                  <span className="text-sm text-red-700">Worker 未运行</span>
-                </>
-              )}
-            </div>
           </div>
         </div>
 
@@ -226,8 +177,15 @@ export default function Home() {
                       <div>
                         <h3 className="font-medium text-gray-900">{gen.topic}</h3>
                         <p className="text-sm text-gray-500 mt-0.5">
-                          {new Date(gen.createdAt).toLocaleString("zh-CN")} ·{" "}
-                          {gen.chapterCount} 个章节
+                          {(() => {
+                            const d = new Date(gen.createdAt);
+                            const y = d.getFullYear();
+                            const m = String(d.getMonth() + 1).padStart(2, "0");
+                            const day = String(d.getDate()).padStart(2, "0");
+                            const h = String(d.getHours()).padStart(2, "0");
+                            const min = String(d.getMinutes()).padStart(2, "0");
+                            return `${y}/${m}/${day} ${h}:${min} · ${gen.chapterCount} 个章节`;
+                          })()}
                         </p>
                       </div>
                       <div className="flex items-center gap-3">
@@ -242,7 +200,7 @@ export default function Home() {
                           )}
                           {hasProgress && !gen.isCourseGenerating && (
                             <span className="text-xs text-gray-500">
-                              生成中 ({gen.readyChapterCount}/{gen.totalChapterCount} 章节)
+                              {`生成中 (${gen.readyChapterCount}/${gen.totalChapterCount} 章节)`}
                             </span>
                           )}
                         </div>

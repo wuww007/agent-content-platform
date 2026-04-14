@@ -47,24 +47,9 @@ export function SchemeCard({
         <div className="flex-1 min-w-0">
           <h4 className="font-medium text-gray-900">{scheme.title}</h4>
           <p className="text-sm text-gray-600 mt-1">{scheme.description}</p>
-          <div className="mt-2 flex flex-wrap gap-2 text-xs">
-            <span className="px-2 py-1 bg-gray-100 rounded">
-              受众: {scheme.targetAudience}
-            </span>
-            <span className="px-2 py-1 bg-gray-100 rounded">
-              时长: {scheme.estimatedDuration}
-            </span>
+          <div className="mt-2 text-xs text-gray-600">
+            {`受众: ${scheme.targetAudience} | 时长: ${scheme.estimatedDuration}`}
           </div>
-          {scheme.learningObjectives && scheme.learningObjectives.length > 0 && (
-            <div className="mt-2">
-              <span className="text-xs text-gray-500">学习目标:</span>
-              <ul className="mt-1 text-xs text-gray-600 list-disc list-inside">
-                {scheme.learningObjectives.slice(0, 3).map((obj, i) => (
-                  <li key={i}>{obj}</li>
-                ))}
-              </ul>
-            </div>
-          )}
         </div>
       </div>
     </div>

@@ -88,6 +88,10 @@ export async function GET(
       // 需求澄清阶段数据
       clarificationQuestions: generation.clarificationQuestions,
       clarificationAnswers: generation.clarificationAnswers,
+      // 展示用字段
+      estimatedDuration: generation.estimatedDuration,
+      rejectionReason: generation.rejectionReason,
+      errorMessage: generation.errorMessage,
     });
   } catch (error) {
     console.error('Failed to get generation status:', error);

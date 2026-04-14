@@ -107,6 +107,9 @@ interface GenerationDetail {
   clarificationQuestions?: ClarificationQuestion[];
   clarificationAnswers?: Record<string, string>;
   proposedSchemes?: TutorialScheme[];
+  estimatedDuration?: string;
+  rejectionReason?: string;
+  errorMessage?: string;
 }
 
 const restartOptions = [
@@ -508,7 +511,7 @@ export default function GenerationDetailPage() {
 
       <GenerationLayout
         backHref="/"
-        backLabel="返回首页"
+        backLabel="返回列表"
         title={generation.topic}
         status={generation.status}
         currentReviewStage={generation.currentReviewStage}
@@ -538,6 +541,9 @@ export default function GenerationDetailPage() {
 
     // Centered status states
     if (status === "APPROVED") {
+      const durationText = generation!.estimatedDuration
+        ? `${generation!.totalChapterCount || 0} 个章节 · 预计 ${generation!.estimatedDuration}学习时长`
+        : `${generation!.totalChapterCount || 0} 个章节`;
       return (
         <Card>
           <StatusState
@@ -547,17 +553,12 @@ export default function GenerationDetailPage() {
               </svg>
             }
             title="课程生成完成"
-            description="AI 已完成课程内容的生成，您可以在管理后台查看完整课程。"
+            description={durationText}
             actions={[
               {
-                label: "查看课程",
+                label: "查看完整课程",
                 variant: "primary",
-                onClick: () => router.push("/"),
-              },
-              {
-                label: "返回首页",
-                variant: "secondary",
-                onClick: () => router.push("/"),
+                href: "/",
               },
             ]}
           />
@@ -566,6 +567,11 @@ export default function GenerationDetailPage() {
     }
 
     if (status === "REJECTED") {
+      const rejectDesc = generation!.rejectionReason
+        ? `拒绝原因：${generation!.rejectionReason}`
+        : generation!.pendingReview?.comment
+          ? `拒绝原因：${generation!.pendingReview.comment}`
+          : "该课程生成任务已被拒绝。如有需要，您可以重新创建课程。";
       return (
         <Card>
           <StatusState
@@ -574,13 +580,13 @@ export default function GenerationDetailPage() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
               </svg>
             }
-            title="任务已拒绝"
-            description="该生成任务已被拒绝，如有需要可以重新创建。"
+            title="课程生成已被拒绝"
+            description={rejectDesc}
             actions={[
               {
-                label: "返回首页",
-                variant: "secondary",
-                onClick: () => router.push("/"),
+                label: "重新创建课程",
+                variant: "primary",
+                href: "/generations/new",
               },
             ]}
           />
@@ -589,6 +595,9 @@ export default function GenerationDetailPage() {
     }
 
     if (status === "FAILED") {
+      const failDesc = generation!.errorMessage
+        ? `错误信息：${generation!.errorMessage}`
+        : "任务执行过程中出现错误，您可以选择重试生成。";
       return (
         <Card>
           <StatusState
@@ -597,11 +606,11 @@ export default function GenerationDetailPage() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
               </svg>
             }
-            title="生成失败"
-            description="任务执行过程中出现错误，您可以选择重试或删除该任务。"
+            title="课程生成失败"
+            description={failDesc}
             actions={[
               {
-                label: "重试任务",
+                label: "重试生成",
                 variant: "primary",
                 onClick: handleRetry,
                 disabled: generation!.isCourseGenerating,
@@ -614,23 +623,6 @@ export default function GenerationDetailPage() {
               },
             ]}
           />
-          <div className="px-6 pb-6">
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              选择重试起始步骤
-            </label>
-            <select
-              value={restartFrom}
-              onChange={(e) => setRestartFrom(e.target.value)}
-              disabled={generation!.isCourseGenerating}
-              className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm disabled:bg-gray-100"
-            >
-              {restartOptions.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
         </Card>
       );
     }
@@ -653,15 +645,14 @@ export default function GenerationDetailPage() {
               </svg>
             }
             title={statusMap[status]?.label || "处理中"}
-            description="AI 正在生成课程内容，请耐心等待。您可以稍后返回查看进度。"
+            description="AI 正在生成课程内容..."
           />
           {generation!.totalChapterCount && generation!.totalChapterCount > 0 && (
             <div className="px-6 pb-6">
               <ProgressBar
                 value={generation!.readyChapterCount || 0}
                 max={generation!.totalChapterCount}
-                label={`章节进度 (${generation!.readyChapterCount || 0}/${generation!.totalChapterCount})`}
-                showPercentage
+                label={`已完成 ${generation!.readyChapterCount || 0}/${generation!.totalChapterCount} 章`}
               />
             </div>
           )}
@@ -670,42 +661,46 @@ export default function GenerationDetailPage() {
     }
 
     // Default: show info + chapters + stage-specific content
+    const showInfoCard = status !== "PENDING_REVIEW";
+
     return (
       <div className="space-y-6">
         {/* Info Card */}
-        <Card>
-          <CardContent className="space-y-3 pt-6">
-            <div className="flex items-center gap-2">
-              <span className="w-20 text-gray-500">状态</span>
-              <Badge variant={badgeVariant as BadgeProps["variant"]}>
-                {stageLabel || generation!.status}
-              </Badge>
-            </div>
-            <div className="flex">
-              <span className="w-20 text-gray-500">主题</span>
-              <span className="text-gray-900">{generation!.topic}</span>
-            </div>
-            <div className="flex">
-              <span className="w-20 text-gray-500 shrink-0">技能描述</span>
-              <span className="text-gray-900 text-sm">
-                {generation!.skillDescription || "未提供"}
-              </span>
-            </div>
-            <div className="flex">
-              <span className="w-20 text-gray-500">受众</span>
-              <span className="text-gray-900">{generation!.targetAudience}</span>
-            </div>
-            <div className="flex">
-              <span className="w-20 text-gray-500">创建时间</span>
-              <span className="text-gray-900">
-                {new Date(generation!.createdAt).toLocaleString("zh-CN")}
-              </span>
-            </div>
-          </CardContent>
-        </Card>
+        {showInfoCard && (
+          <Card>
+            <CardContent className="space-y-3 pt-6">
+              <div className="flex items-center gap-2">
+                <span className="w-20 text-gray-500">状态</span>
+                <Badge variant={badgeVariant as BadgeProps["variant"]}>
+                  {stageLabel || generation!.status}
+                </Badge>
+              </div>
+              <div className="flex">
+                <span className="w-20 text-gray-500">主题</span>
+                <span className="text-gray-900">{generation!.topic}</span>
+              </div>
+              <div className="flex">
+                <span className="w-20 text-gray-500 shrink-0">技能描述</span>
+                <span className="text-gray-900 text-sm">
+                  {generation!.skillDescription || "未提供"}
+                </span>
+              </div>
+              <div className="flex">
+                <span className="w-20 text-gray-500">受众</span>
+                <span className="text-gray-900">{generation!.targetAudience}</span>
+              </div>
+              <div className="flex">
+                <span className="w-20 text-gray-500">创建时间</span>
+                <span className="text-gray-900">
+                  {new Date(generation!.createdAt).toLocaleString("zh-CN")}
+                </span>
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Chapter List */}
-        {generation!.chapters?.length > 0 && (
+        {showInfoCard && generation!.chapters?.length > 0 && (
           <Card>
             <CardHeader>
               <CardTitle>章节列表</CardTitle>
@@ -727,9 +722,9 @@ export default function GenerationDetailPage() {
                 {generation!.pendingReview?.reviewData?.type === "schemes" &&
                 generation!.pendingReview?.reviewData?.schemes ? (
                   <div className="space-y-3">
-                    <p className="text-sm text-gray-600">
-                      请选择一个最符合您需求的教程方案：
-                    </p>
+                    <h3 className="text-lg font-semibold text-gray-900">
+                      请选择一个最符合您需求的教程方案
+                    </h3>
                     {generation!.pendingReview.reviewData.schemes.map((scheme) => (
                       <SchemeCard
                         key={scheme.id}
@@ -742,7 +737,7 @@ export default function GenerationDetailPage() {
                 ) : generation!.clarificationQuestions ? (
                   <div className="space-y-4">
                     <p className="text-sm text-gray-600">
-                      为了更准确地生成教程，请回答以下问题：
+                      为了更准确地生成教程，请回答以下问题
                     </p>
                     {generation!.clarificationQuestions.map((q) => (
                       <QuestionCard
@@ -816,7 +811,7 @@ export default function GenerationDetailPage() {
           <>
             <Card>
               <CardHeader>
-                <CardTitle>搜索结果审核</CardTitle>
+                <CardTitle>AI 已检索到以下参考资料，请等待管理员审核</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 {generation!.pendingReview?.action === "APPROVE" && (
@@ -836,9 +831,7 @@ export default function GenerationDetailPage() {
                 )}
                 <div className="space-y-3">
                   <div className="text-sm text-gray-500">
-                    共 {generation!.pendingReview?.reviewData?.totalFound || 0} 条搜索结果，
-                    选中{" "}
-                    {generation!.pendingReview?.reviewData?.searchResults?.length || 0} 条高质量来源
+                    {`共 ${generation!.pendingReview?.reviewData?.totalFound || 0} 条搜索结果，选中 ${generation!.pendingReview?.reviewData?.selectedCount ?? generation!.pendingReview?.reviewData?.searchResults?.length ?? 0} 条高质量来源`}
                   </div>
                   <div className="space-y-3 max-h-96 overflow-y-auto">
                     {(generation!.pendingReview?.reviewData?.searchResults || []).map(
@@ -850,14 +843,102 @@ export default function GenerationDetailPage() {
                 </div>
               </CardContent>
             </Card>
-            {renderReviewActions()}
+            <div className="flex justify-end">
+              <p className="text-sm text-gray-500">审核结果将以邮件通知</p>
+            </div>
           </>
         )}
 
-        {status === "PENDING_REVIEW" &&
-          ["OUTLINE_REVIEW", "CHAPTER_REVIEW", "EXERCISE_REVIEW"].includes(
-            currentReviewStage || ""
-          ) && (
+        {status === "PENDING_REVIEW" && currentReviewStage === "OUTLINE_REVIEW" && (
+          <>
+            <Card>
+              <CardHeader>
+                <CardTitle>AI 已生成课程大纲，请等待管理员审核</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {generation!.pendingReview?.action === "APPROVE" && (
+                  <div className="p-3 bg-orange-50 border border-orange-200 rounded-lg">
+                    <p className="text-sm text-orange-700 mb-2">
+                      该审核已通过，但流程可能未继续
+                    </p>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={handleForceResume}
+                      disabled={generation!.isCourseGenerating}
+                    >
+                      强制继续流程
+                    </Button>
+                  </div>
+                )}
+                <div className="space-y-4">
+                  {(generation!.pendingReview?.reviewData?.chapters || []).map((chapter) => (
+                    <div
+                      key={chapter.order}
+                      className="bg-gray-50 border border-gray-200 rounded-lg p-4 space-y-1"
+                    >
+                      <h4 className="font-medium text-gray-900 text-lg">
+                        {`第 ${chapter.order} 章：${chapter.title}`}
+                      </h4>
+                      <p className="text-sm text-gray-600">
+                        {`预计 ${chapter.estimatedReadTime} 分钟 · ${chapter.description}`}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+            <div className="flex justify-end">
+              <p className="text-sm text-gray-500">审核结果将以邮件通知</p>
+            </div>
+          </>
+        )}
+
+        {status === "PENDING_REVIEW" && currentReviewStage === "CHAPTER_REVIEW" && (
+          <>
+            <Card>
+              <CardHeader>
+                <CardTitle>审核内容</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {generation!.pendingReview?.action === "APPROVE" && (
+                  <div className="p-3 bg-orange-50 border border-orange-200 rounded-lg">
+                    <p className="text-sm text-orange-700 mb-2">
+                      该审核已通过，但流程可能未继续
+                    </p>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={handleForceResume}
+                      disabled={generation!.isCourseGenerating}
+                    >
+                      强制继续流程
+                    </Button>
+                  </div>
+                )}
+                <div className="space-y-2">
+                  <h3 className="font-medium text-gray-900">
+                    {`第${(generation!.pendingReview?.reviewData?.chapterIndex ?? 0) + 1}章：${generation!.pendingReview?.reviewData?.chapterTitle || ""}`}
+                  </h3>
+                  <div className="prose prose-sm max-w-none bg-gray-50 rounded-lg border p-6 overflow-auto max-h-96">
+                    <div
+                      dangerouslySetInnerHTML={{
+                        __html: renderMarkdown(
+                          generation!.pendingReview?.reviewData?.chapterContent || ""
+                        ),
+                      }}
+                    />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+            <div className="flex justify-end">
+              <p className="text-sm text-gray-500">审核结果将以邮件通知</p>
+            </div>
+          </>
+        )}
+
+        {status === "PENDING_REVIEW" && currentReviewStage === "EXERCISE_REVIEW" && (
           <>
             <Card>
               <CardHeader>
@@ -951,6 +1032,59 @@ export default function GenerationDetailPage() {
       </CardFooter>
     );
   }
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
+function renderMarkdown(markdown: string): string {
+  if (!markdown) return "";
+
+  const safeMarkdown = escapeHtml(markdown);
+
+  // Extract code blocks first to preserve newlines inside them
+  const codeBlocks: string[] = [];
+  const withoutCodeBlocks = safeMarkdown.replace(
+    /```(\w+)?\n([\s\S]*?)```/g,
+    (_match, lang, code) => {
+      const placeholder = `__CODE_BLOCK_PLACEHOLDER_${codeBlocks.length}__`;
+      const safeLang = lang ? escapeHtml(lang) : "";
+      codeBlocks.push(
+        `<pre class="bg-gray-800 text-white p-4 rounded-lg overflow-x-auto my-4"><code${
+          safeLang ? ` class="language-${safeLang}"` : ""
+        }>${code}</code></pre>`
+      );
+      return placeholder;
+    }
+  );
+
+  let html = withoutCodeBlocks
+    // Headers
+    .replace(/^### (.*$)/gim, '<h3 class="text-lg font-semibold mt-4 mb-2">$1</h3>')
+    .replace(/^## (.*$)/gim, '<h2 class="text-xl font-semibold mt-6 mb-3">$1</h2>')
+    .replace(/^# (.*$)/gim, '<h1 class="text-2xl font-bold mt-8 mb-4">$1</h1>')
+    // Bold
+    .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
+    // Inline code
+    .replace(/`([^`]+)`/g, '<code class="bg-gray-200 px-1.5 py-0.5 rounded text-sm">$1</code>')
+    // Lists
+    .replace(/^\* (.*$)/gim, '<li class="ml-4">$1</li>')
+    .replace(/(<li.*<\/li>\n?)+/g, '<ul class="list-disc my-2">$&</ul>')
+    // Paragraphs
+    .replace(/\n/gim, "<br />");
+
+  // Restore code blocks
+  codeBlocks.forEach((block, i) => {
+    html = html.replace(`__CODE_BLOCK_PLACEHOLDER_${i}__`, block);
+  });
+
+  return html;
 }
 
 

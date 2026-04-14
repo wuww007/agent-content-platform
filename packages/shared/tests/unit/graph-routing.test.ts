@@ -87,7 +87,12 @@ describe('Graph Routing Functions', () => {
       expect(routeAfterHumanReview(state)).toBe('research');
     });
 
-    it('should route to END by default', () => {
+    it('should route to research when status is RESEARCHING and no explicit stage (SKIP_CLARIFICATION)', () => {
+      const state = { status: GenerationStatus.RESEARCHING } as any;
+      expect(routeAfterHumanReview(state)).toBe('research');
+    });
+
+    it('should route to END by default when no status or stage hints', () => {
       const state = {} as any;
       expect(routeAfterHumanReview(state)).toBe(END);
     });

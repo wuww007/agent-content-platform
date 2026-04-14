@@ -33,7 +33,7 @@ export function ResearchResultCard({
       <div className="flex items-center gap-2 mb-1">
         {result.isOfficial && <Badge variant="purple">官方</Badge>}
         <span className="text-xs text-gray-400">
-          可信度: {result.domainScore}/100
+          {`可信度: ${result.domainScore}/100`}
         </span>
       </div>
       <h4 className="font-medium text-gray-900 text-sm">{result.title}</h4>

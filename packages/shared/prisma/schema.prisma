@@ -294,6 +294,11 @@ model TutorialGeneration {
   reviewedBy      String?
   reviewComment   String?
 
+  // 展示用字段
+  estimatedDuration String?         // 预计学习时长（如 "12 小时"）
+  rejectionReason   String?         // 拒绝原因
+  errorMessage      String?         // 生成失败错误信息
+
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
 

@@ -1,8 +1,8 @@
 export function createGeneration(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     id: 'gen-e2e-1',
-    topic: 'React 前端开发',
-    targetAudience: 'developers',
+    topic: 'React 前端开发实战课程',
+    targetAudience: '前端初学者',
     status: 'RESEARCHING',
     createdAt: '2024-01-15T08:00:00.000Z',
     courseId: null,
@@ -36,11 +36,11 @@ export function createClarificationQuestion(overrides: Record<string, unknown> =
 
 export function createSearchResult(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    title: 'React 官方文档',
+    title: 'React Official Documentation - Getting Started',
     url: 'https://react.dev',
-    snippet: 'React 是一个用于构建用户界面的 JavaScript 库',
+    snippet: 'The official React documentation is the best place to start learning React...',
     isOfficial: true,
-    domainScore: 95,
+    domainScore: 92,
     sourceType: 'OFFICIAL',
     matchedSource: 'react.dev',
     ...overrides,

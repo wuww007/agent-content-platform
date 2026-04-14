@@ -47,7 +47,7 @@ export function ChapterTabs({
                 : "bg-white text-gray-700 border-gray-200 hover:border-blue-300"
             )}
           >
-            第{chapter.order}章 {chapter.title}
+            {`第${chapter.order}章 ${chapter.title}`}
           </button>
         );
       })}

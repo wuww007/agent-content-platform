@@ -63,6 +63,7 @@ interface ChapterReviewData {
 interface ReviewData {
   searchResults?: SearchResult[];
   totalFound?: number;
+  selectedCount?: number;
   chapterCount?: number;
   chapters?: ChapterOutline[];
   chapterIndex?: number;
@@ -249,7 +250,7 @@ export default function ReviewDetailPage() {
       <div className="mb-6">
         <PageHeader
           backHref="/admin/reviews"
-          backLabel="← 返回列表"
+          backLabel="返回审核列表"
           title={stageLabels[review.stage] || review.stage}
         />
       </div>
@@ -266,24 +267,26 @@ export default function ReviewDetailPage() {
         </div>
       )}
 
-      {/* Generation Info */}
-      <Card className="mb-6">
-        <CardHeader>
-          <CardTitle>课程信息</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <span className="text-gray-500 text-sm">主题</span>
-              <p className="font-medium">{review.generation.topic}</p>
+      {/* Course Info - for research review stage matching design */}
+      {review.stage === "RESEARCH_REVIEW" && (
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle>课程信息</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex flex-wrap gap-8">
+              <div className="space-y-1">
+                <p className="text-sm text-gray-500">主题</p>
+                <p className="text-base font-medium text-gray-900">{review.generation.topic}</p>
+              </div>
+              <div className="space-y-1">
+                <p className="text-sm text-gray-500">目标受众</p>
+                <p className="text-base font-medium text-gray-900">{review.generation.targetAudience}</p>
+              </div>
             </div>
-            <div>
-              <span className="text-gray-500 text-sm">目标受众</span>
-              <p className="font-medium">{review.generation.targetAudience}</p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Review Content - Different based on stage */}
       <Card className="mb-6">
@@ -297,15 +300,18 @@ export default function ReviewDetailPage() {
 
       {/* Action Section */}
       {!isProcessed ? (
-        <Card>
+        <Card className="mb-6">
           <CardHeader>
             <CardTitle>审核操作</CardTitle>
           </CardHeader>
           <CardContent>
+            <p className="text-sm font-medium text-gray-700 mb-2">
+              审核意见 / 拒绝原因
+            </p>
             <Textarea
               value={comment}
               onChange={(e) => setComment(e.target.value)}
-              placeholder="审核意见（重新生成时必填）"
+              placeholder="请输入审核意见，重新生成时必填"
               aria-label="审核意见"
               className="mb-4"
               rows={4}
@@ -337,17 +343,10 @@ export default function ReviewDetailPage() {
                 {actionLoading ? "处理中..." : "拒绝"}
               </Button>
             </div>
-
-            <p className="text-sm text-gray-500 mt-4">
-              • 通过：进入下一阶段 / 完成
-              <br />
-              • 重新生成：根据意见重新生成当前阶段内容
-              <br />• 拒绝：终止整个生成流程
-            </p>
           </CardContent>
         </Card>
       ) : (
-        <Card className="bg-gray-50">
+        <Card className="bg-gray-50 mb-6">
           <CardHeader>
             <CardTitle>审核结果</CardTitle>
           </CardHeader>
@@ -407,6 +406,36 @@ export default function ReviewDetailPage() {
           </CardContent>
         </Card>
       )}
+
+      {/* Generation Summary */}
+      <div className="p-4 rounded-lg border bg-gray-50 space-y-1">
+        <p className="text-sm text-gray-700">
+          {`主题: ${review.generation.topic}`}
+        </p>
+        <p className="text-sm text-gray-600">
+          {`受众: ${review.generation.targetAudience}`}
+        </p>
+        {review.stage === "RESEARCH_REVIEW" && (
+          <p className="text-sm text-gray-600">
+            {`来源: ${review.reviewData?.totalFound || 0} 条结果`}
+          </p>
+        )}
+        {review.stage === "OUTLINE_REVIEW" && (
+          <p className="text-sm text-gray-600">
+            {`共 ${review.reviewData?.chapterCount || review.reviewData?.chapters?.length || 0} 章`}
+          </p>
+        )}
+        {review.stage === "CHAPTER_REVIEW" && (
+          <p className="text-sm text-gray-600">
+            {`当前: 第 ${(review.reviewData?.chapterIndex ?? 0) + 1}/${review.generation.chapters?.length || 0} 章`}
+          </p>
+        )}
+        {review.stage === "EXERCISE_REVIEW" && (
+          <p className="text-sm text-gray-600">
+            {`题目: ${review.reviewData?.exercises?.length || 0} 道`}
+          </p>
+        )}
+      </div>
     </div>
   );
 }
@@ -455,7 +484,7 @@ function ResearchReviewContent({ data }: { data: ReviewData }) {
   return (
     <div>
       <div className="mb-4 text-sm text-gray-500">
-        共 {data?.totalFound || 0} 条搜索结果，选中 {searchResults.length} 条高质量来源
+        {`共 ${data?.totalFound || 0} 条搜索结果，选中 ${data?.selectedCount ?? searchResults.length} 条高质量来源`}
       </div>
       <div className="space-y-3 max-h-96 overflow-y-auto">
         {searchResults.map((result: SearchResult, index: number) => (
@@ -472,7 +501,7 @@ function ResearchReviewContent({ data }: { data: ReviewData }) {
                 <Badge variant="purple">官方</Badge>
               )}
               <span className="text-xs text-gray-400">
-                可信度: {result.domainScore}/100
+                {`可信度: ${result.domainScore}/100`}
               </span>
             </div>
             <h4 className="font-medium text-gray-900">{result.title}</h4>
@@ -498,7 +527,7 @@ function OutlineReviewContent({ data }: { data: ReviewData }) {
   return (
     <div>
       <div className="mb-4 text-sm text-gray-500">
-        共 {data?.chapterCount || chapters.length} 章
+        {`共 ${data?.chapterCount || chapters.length} 章`}
       </div>
       <div className="space-y-4">
         {chapters.map((chapter: ChapterOutline, index: number) => (
@@ -506,34 +535,12 @@ function OutlineReviewContent({ data }: { data: ReviewData }) {
             key={index}
             className="bg-gray-50 border-gray-200 rounded-lg border p-4"
           >
-            <div className="flex items-center gap-2 mb-2">
-              <span className="text-gray-400 font-medium">
-                第 {chapter.order} 章
-              </span>
-              <span className="text-gray-400">|</span>
-              <span className="text-gray-400">
-                预计 {chapter.estimatedReadTime} 分钟
-              </span>
-            </div>
             <h4 className="font-medium text-gray-900 text-lg">
-              {chapter.title}
+              {`第 ${chapter.order} 章：${chapter.title}`}
             </h4>
             <p className="text-sm text-gray-600 mt-1">
-              {chapter.description}
+              {`预计 ${chapter.estimatedReadTime} 分钟 · ${chapter.description}`}
             </p>
-            <div className="mt-2">
-              <span className="text-sm text-gray-500">要点：</span>
-              <div className="flex flex-wrap gap-2 mt-1">
-                {chapter.keyPoints?.map((point: string, i: number) => (
-                  <span
-                    key={i}
-                    className="px-2 py-1 bg-white text-gray-700 text-sm rounded border"
-                  >
-                    {point}
-                  </span>
-                ))}
-              </div>
-            </div>
           </div>
         ))}
       </div>
@@ -547,7 +554,7 @@ function ExerciseReviewContent({ data }: { data: ReviewData }) {
   return (
     <div>
       <div className="mb-4 text-sm text-gray-500">
-        共 {exercises.length} 道练习题
+        {`共 ${exercises.length} 道练习题`}
       </div>
       <div className="space-y-4 max-h-[600px] overflow-y-auto pr-2">
         {exercises.map((exercise, index) => (
@@ -590,7 +597,7 @@ function ChapterReviewContent({
       {sortedChapters.length > 0 && (
         <div className="mb-6">
           <h4 className="text-sm font-medium text-gray-700 mb-3">
-            章节列表（共 {sortedChapters.length} 章）
+            {`章节列表（共 ${sortedChapters.length} 章）`}
           </h4>
           <ChapterTabs
             chapters={sortedChapters.map((c) => ({
@@ -609,8 +616,7 @@ function ChapterReviewContent({
         <div className="mb-4 flex items-center gap-2">
           <Badge variant="blue">当前审核</Badge>
           <h3 className="font-medium text-gray-900">
-            第{activeChapter?.order ?? currentChapterIndex + 1}章：
-            {activeChapter?.title || data?.chapterTitle || "章节内容"}
+            {`第${activeChapter?.order ?? currentChapterIndex + 1}章：${activeChapter?.title || data?.chapterTitle || "章节内容"}`}
           </h3>
         </div>
         <div className="prose prose-sm max-w-none bg-gray-50 rounded-lg border p-6 overflow-auto max-h-96">
@@ -640,25 +646,41 @@ function renderMarkdown(markdown: string): string {
 
   const safeMarkdown = escapeHtml(markdown);
 
-  return (
-    safeMarkdown
-      // Headers
-      .replace(/^### (.*$)/gim, "<h3 class=\"text-lg font-semibold mt-4 mb-2\">$1</h3>")
-      .replace(/^## (.*$)/gim, "<h2 class=\"text-xl font-semibold mt-6 mb-3\">$1</h2>")
-      .replace(/^# (.*$)/gim, "<h1 class=\"text-2xl font-bold mt-8 mb-4\">$1</h1>")
-      // Bold
-      .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
-      // Code blocks
-      .replace(
-        /```(\w+)?\n([\s\S]*?)```/g,
-        '<pre class="bg-gray-800 text-white p-4 rounded-lg overflow-x-auto my-4"><code>$2</code></pre>'
-      )
-      // Inline code
-      .replace(/`([^`]+)`/g, '<code class="bg-gray-200 px-1.5 py-0.5 rounded text-sm">$1</code>')
-      // Lists
-      .replace(/^\* (.*$)/gim, "<li class=\"ml-4\">$1</li>")
-      .replace(/(<li.*<\/li>\n?)+/g, "<ul class=\"list-disc my-2\">$&</ul>")
-      // Paragraphs
-      .replace(/\n/gim, "<br />")
+  // Extract code blocks first to preserve newlines inside them
+  const codeBlocks: string[] = [];
+  const withoutCodeBlocks = safeMarkdown.replace(
+    /```(\w+)?\n([\s\S]*?)```/g,
+    (_match, lang, code) => {
+      const placeholder = `__CODE_BLOCK_PLACEHOLDER_${codeBlocks.length}__`;
+      const safeLang = lang ? escapeHtml(lang) : "";
+      codeBlocks.push(
+        `<pre class="bg-gray-800 text-white p-4 rounded-lg overflow-x-auto my-4"><code${
+          safeLang ? ` class="language-${safeLang}"` : ""
+        }>${code}</code></pre>`
+      );
+      return placeholder;
+    }
   );
+
+  let html = withoutCodeBlocks
+    // Headers
+    .replace(/^### (.*$)/gim, "<h3 class=\"text-lg font-semibold mt-4 mb-2\">$1</h3>")
+    .replace(/^## (.*$)/gim, "<h2 class=\"text-xl font-semibold mt-6 mb-3\">$1</h2>")
+    .replace(/^# (.*$)/gim, "<h1 class=\"text-2xl font-bold mt-8 mb-4\">$1</h1>")
+    // Bold
+    .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
+    // Inline code
+    .replace(/`([^`]+)`/g, '<code class="bg-gray-200 px-1.5 py-0.5 rounded text-sm">$1</code>')
+    // Lists
+    .replace(/^\* (.*$)/gim, "<li class=\"ml-4\">$1</li>")
+    .replace(/(<li.*<\/li>\n?)+/g, "<ul class=\"list-disc my-2\">$&</ul>")
+    // Paragraphs
+    .replace(/\n/gim, "<br />");
+
+  // Restore code blocks
+  codeBlocks.forEach((block, i) => {
+    html = html.replace(`__CODE_BLOCK_PLACEHOLDER_${i}__`, block);
+  });
+
+  return html;
 }

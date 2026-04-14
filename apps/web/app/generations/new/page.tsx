@@ -96,42 +96,15 @@ export default function CreateCoursePage() {
         <div className="mb-8 flex justify-between items-start">
           <div>
             <h1 className="text-2xl font-bold text-gray-900">创建新课程</h1>
-            <p className="text-gray-600 mt-1">描述你想学习的技能，AI 将自动生成课程</p>
+            <p className="text-gray-600 mt-1">描述你想学习的技能或岗位需求，AI 将自动生成完整课程</p>
           </div>
           <div className="flex items-center gap-3">
             <Link
               href="/"
               className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors text-sm"
             >
-              返回首页
+              ← 返回首页
             </Link>
-            <Link
-              href="/admin"
-              className="px-4 py-2 bg-gray-800 text-white rounded-lg hover:bg-gray-900 transition-colors text-sm"
-            >
-              管理后台
-            </Link>
-            {/* Worker Status Indicator */}
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border bg-white">
-              {workerStatus.loading ? (
-                <>
-                  <div className="w-2 h-2 rounded-full bg-gray-400 animate-pulse" />
-                  <span className="text-sm text-gray-600">检查中...</span>
-                </>
-              ) : workerStatus.healthy ? (
-                <>
-                  <div className="w-2 h-2 rounded-full bg-green-500" />
-                  <span className="text-sm text-green-700">
-                    Worker 运行中 ({workerStatus.workers}个)
-                  </span>
-                </>
-              ) : (
-                <>
-                  <div className="w-2 h-2 rounded-full bg-red-500" />
-                  <span className="text-sm text-red-700">Worker 未运行</span>
-                </>
-              )}
-            </div>
           </div>
         </div>
 
@@ -149,7 +122,7 @@ export default function CreateCoursePage() {
                   data-testid="skill-input"
                   value={skillDescription}
                   onChange={(e) => setSkillDescription(e.target.value)}
-                  placeholder="描述你想学习的技能或岗位需求，例如：需要掌握React前端开发，能够独立开发电商后台管理系统"
+                  placeholder="例如：需要掌握 React 前端开发，能够独立开发电商后台管理系统"
                   rows={4}
                   required
                 />
@@ -166,7 +139,7 @@ export default function CreateCoursePage() {
                   type="text"
                   value={targetAudience}
                   onChange={(e) => setTargetAudience(e.target.value)}
-                  placeholder="例如：前端初学者"
+                  placeholder="例如：前端初学者 / 有基础的开发者"
                   className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
@@ -177,11 +150,7 @@ export default function CreateCoursePage() {
                 disabled={submitting || !workerStatus.healthy}
                 title={!workerStatus.healthy ? "Worker 未运行，无法创建任务" : ""}
               >
-                {submitting
-                  ? "创建中..."
-                  : !workerStatus.healthy
-                    ? "Worker 未运行"
-                    : "开始生成"}
+                {submitting ? "创建中..." : "开始生成"}
               </Button>
             </form>
           </CardContent>

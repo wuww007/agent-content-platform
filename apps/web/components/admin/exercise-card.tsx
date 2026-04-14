@@ -38,59 +38,25 @@ export function ExerciseCard({
   index,
   ...props
 }: ExerciseCardProps) {
-  const difficulty = difficultyMap[exercise.difficulty] || {
-    label: exercise.difficulty,
-    variant: "gray" as const,
-  };
-
   return (
     <div
       className={cn(
-        "bg-white border border-gray-200 rounded-lg p-4 space-y-3",
+        "bg-gray-50 border border-gray-200 rounded-lg p-4 space-y-2",
         className
       )}
       {...props}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex-1">
-          <div className="flex items-center gap-2 mb-2">
-            {index !== undefined && (
-              <span className="text-sm text-gray-400">#{index + 1}</span>
-            )}
-            <Badge variant={difficulty.variant}>{difficulty.label}</Badge>
-            <Badge variant="gray">{typeMap[exercise.type] || exercise.type}</Badge>
-          </div>
-          <h4 className="font-medium text-gray-900">{exercise.question}</h4>
-        </div>
-      </div>
+      <h4 className="font-medium text-gray-900">
+        {index !== undefined ? `${index + 1}. ${exercise.question}` : exercise.question}
+      </h4>
 
       {exercise.options && exercise.options.length > 0 && (
-        <div className="space-y-1 pl-2">
-          {exercise.options.map((opt, i) => (
-            <div key={i} className="text-sm text-gray-700">
-              {String.fromCharCode(65 + i)}. {opt}
-            </div>
-          ))}
-        </div>
-      )}
-
-      <div className="pt-2 border-t border-gray-100">
-        <p className="text-sm">
-          <span className="text-gray-500">答案：</span>
-          <span className="font-medium text-gray-900">{exercise.answer}</span>
+        <p className="text-sm text-gray-700">
+          {exercise.options
+            .map((opt, i) => `${String.fromCharCode(65 + i)}. ${opt}`)
+            .join("  ")}
         </p>
-        {exercise.explanation && (
-          <p className="text-sm mt-1">
-            <span className="text-gray-500">解析：</span>
-            <span className="text-gray-700">{exercise.explanation}</span>
-          </p>
-        )}
-        {exercise.relatedChapterTitle && (
-          <p className="text-sm mt-1 text-gray-500">
-            关联章节：第{exercise.relatedChapterOrder}章 {exercise.relatedChapterTitle}
-          </p>
-        )}
-      </div>
+      )}
     </div>
   );
 }

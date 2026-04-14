@@ -277,9 +277,8 @@ async function handleClarificationAction(
   }, 'Processing clarification action');
 
   switch (clarificationAction) {
-    case 'CLARIFICATION_ANSWERED':
-    case 'SKIP_CLARIFICATION': {
-      // 用户已回答或跳过，清除当前审核记录，让流程继续到 requirementClarification 节点
+    case 'CLARIFICATION_ANSWERED': {
+      // 用户已回答，清除当前审核记录，让流程继续到 requirementClarification 节点生成方案
       await getPrismaContext().tutorialGeneration.update({
         where: { id: state.generationId },
         data: {
@@ -292,6 +291,23 @@ async function handleClarificationAction(
         currentReviewStage: undefined,
         pendingReviewId: undefined,
         // 保留 clarificationAnswers，否则 routeAfterHumanReview 无法判断是否需要生成方案
+        clarificationAnswers: state.clarificationAnswers,
+      };
+    }
+
+    case 'SKIP_CLARIFICATION': {
+      // 用户跳过澄清，直接进入研究阶段
+      await getPrismaContext().tutorialGeneration.update({
+        where: { id: state.generationId },
+        data: {
+          currentReviewId: null,
+        },
+      });
+
+      return {
+        status: GenerationStatus.RESEARCHING,
+        currentReviewStage: undefined,
+        pendingReviewId: undefined,
         clarificationAnswers: state.clarificationAnswers,
       };
     }

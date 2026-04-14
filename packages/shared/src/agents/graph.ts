@@ -126,6 +126,10 @@ export function routeAfterHumanReview(state: TutorialGenState): string {
         logger.info("Routing to planner (status=PLANNING)");
         return "planner";
       }
+      if (state.status === GenerationStatus.RESEARCHING) {
+        logger.info("Routing to research (status=RESEARCHING)");
+        return "research";
+      }
       // 需求澄清阶段：有回答但没有方案，继续到 clarification 节点生成方案
       if (
         state.clarificationAnswers &&

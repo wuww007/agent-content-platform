@@ -28,24 +28,9 @@ const PageHeader = React.forwardRef<HTMLDivElement, PageHeaderProps>(
           {backHref && (
             <Link
               href={backHref}
-              className="inline-flex items-center text-sm text-gray-500 hover:text-gray-700 transition-colors"
+              className="inline-flex items-center text-sm text-gray-600 hover:text-gray-800 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 rounded"
             >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="mr-1"
-                aria-hidden="true"
-              >
-                <path d="m15 18-6-6 6-6" />
-              </svg>
-              {backLabel}
+              {`← ${backLabel}`}
             </Link>
           )}
         </div>
