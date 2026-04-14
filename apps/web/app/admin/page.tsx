@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { prisma } from "@agent/shared/db";
 import { GenerationStatus } from "@prisma/client";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 
 async function getStats() {
   const [
@@ -54,42 +56,40 @@ export default async function AdminDashboard() {
           title="待审核任务"
           value={stats.pendingReviews}
           href="/admin/reviews"
-          color="bg-yellow-50 text-yellow-700 border-yellow-200"
+          borderColor="border-l-yellow-500"
+          textColor="text-yellow-600"
         />
         <StatCard
           title="进行中"
           value={stats.inProgress}
-          color="bg-blue-50 text-blue-700 border-blue-200"
+          borderColor="border-l-blue-500"
+          textColor="text-blue-600"
         />
         <StatCard
           title="已通过"
           value={stats.approved}
-          color="bg-green-50 text-green-700 border-green-200"
+          borderColor="border-l-green-500"
+          textColor="text-green-600"
         />
         <StatCard
           title="已拒绝"
           value={stats.rejected}
-          color="bg-red-50 text-red-700 border-red-200"
+          borderColor="border-l-red-500"
+          textColor="text-red-600"
         />
       </div>
 
-      <div className="bg-white rounded-lg shadow-sm border p-6">
+      <Card>
         <h2 className="text-lg font-semibold text-gray-900 mb-4">快速操作</h2>
         <div className="flex gap-4">
-          <Link
-            href="/admin/reviews"
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-          >
-            去审核
+          <Link href="/admin/reviews">
+            <Button>去审核</Button>
           </Link>
-          <Link
-            href="/"
-            className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
-          >
-            创建新课程
+          <Link href="/">
+            <Button variant="outline">创建新课程</Button>
           </Link>
         </div>
-      </div>
+      </Card>
     </div>
   );
 }
@@ -98,22 +98,24 @@ function StatCard({
   title,
   value,
   href,
-  color,
+  borderColor,
+  textColor,
 }: {
   title: string;
   value: number;
   href?: string;
-  color: string;
+  borderColor: string;
+  textColor: string;
 }) {
   const content = (
-    <div
-      className={`p-6 rounded-lg border ${color} ${
-        href ? "cursor-pointer hover:opacity-80 transition-opacity" : ""
+    <Card
+      className={`border-l-4 ${borderColor} ${
+        href ? "cursor-pointer hover:shadow-md transition-shadow" : ""
       }`}
     >
-      <div className="text-sm font-medium opacity-80">{title}</div>
-      <div className="text-3xl font-bold mt-2">{value}</div>
-    </div>
+      <div className="text-sm font-medium text-gray-500">{title}</div>
+      <div className={`text-3xl font-bold mt-2 ${textColor}`}>{value}</div>
+    </Card>
   );
 
   if (href) {

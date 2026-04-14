@@ -2,7 +2,15 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
-import Link from "next/link";
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardContent,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { PageHeader } from "@/components/ui/page-header";
 
 interface Chapter {
   id: string;
@@ -179,147 +187,151 @@ export default function ReviewDetailPage() {
   return (
     <div className="p-8">
       {/* Header */}
-      <div className="flex items-center gap-4 mb-6">
-        <Link
-          href="/admin/reviews"
-          className="text-gray-500 hover:text-gray-700"
-        >
-          ← 返回列表
-        </Link>
-        <h1 className="text-2xl font-bold text-gray-900">
-          {stageLabels[review.stage] || review.stage}
-        </h1>
+      <div className="mb-6">
+        <PageHeader
+          backHref="/admin/reviews"
+          backLabel="← 返回列表"
+          title={stageLabels[review.stage] || review.stage}
+        />
       </div>
 
       {/* Generation Info */}
-      <div className="bg-white rounded-lg border p-6 mb-6">
-        <h2 className="text-lg font-semibold text-gray-900 mb-4">
-          课程信息
-        </h2>
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <span className="text-gray-500 text-sm">主题</span>
-            <p className="font-medium">{review.generation.topic}</p>
+      <Card className="mb-6">
+        <CardHeader>
+          <CardTitle>课程信息</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <span className="text-gray-500 text-sm">主题</span>
+              <p className="font-medium">{review.generation.topic}</p>
+            </div>
+            <div>
+              <span className="text-gray-500 text-sm">目标受众</span>
+              <p className="font-medium">{review.generation.targetAudience}</p>
+            </div>
           </div>
-          <div>
-            <span className="text-gray-500 text-sm">目标受众</span>
-            <p className="font-medium">{review.generation.targetAudience}</p>
-          </div>
-        </div>
-      </div>
+        </CardContent>
+      </Card>
 
       {/* Review Content - Different based on stage */}
-      <div className="bg-white rounded-lg border p-6 mb-6">
-        <h2 className="text-lg font-semibold text-gray-900 mb-4">
-          审核内容
-        </h2>
-        {renderReviewContent(review)}
-      </div>
+      <Card className="mb-6">
+        <CardHeader>
+          <CardTitle>审核内容</CardTitle>
+        </CardHeader>
+        <CardContent>{renderReviewContent(review)}</CardContent>
+      </Card>
 
       {/* Action Section */}
       {!isProcessed ? (
-        <div className="bg-white rounded-lg border p-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">
-            审核操作
-          </h2>
+        <Card>
+          <CardHeader>
+            <CardTitle>审核操作</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <textarea
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              placeholder="审核意见（重新生成时必填）"
+              className="w-full px-3 py-2 border rounded-lg mb-4 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              rows={4}
+            />
 
-          <textarea
-            value={comment}
-            onChange={(e) => setComment(e.target.value)}
-            placeholder="审核意见（重新生成时必填）"
-            className="w-full px-3 py-2 border rounded-lg mb-4 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            rows={4}
-          />
-
-          <div className="flex gap-4">
-            <button
-              onClick={() => handleAction("APPROVE")}
-              disabled={actionLoading}
-              className="flex-1 bg-green-600 text-white py-3 rounded-lg hover:bg-green-700 disabled:bg-gray-400 transition-colors font-medium"
-            >
-              {actionLoading ? "处理中..." : "通过"}
-            </button>
-            <button
-              onClick={() => handleAction("REGENERATE")}
-              disabled={actionLoading}
-              className="flex-1 bg-blue-600 text-white py-3 rounded-lg hover:bg-blue-700 disabled:bg-gray-400 transition-colors font-medium"
-            >
-              {actionLoading ? "处理中..." : "重新生成"}
-            </button>
-            <button
-              onClick={() => handleAction("REJECT")}
-              disabled={actionLoading}
-              className="flex-1 bg-red-600 text-white py-3 rounded-lg hover:bg-red-700 disabled:bg-gray-400 transition-colors font-medium"
-            >
-              {actionLoading ? "处理中..." : "拒绝"}
-            </button>
-          </div>
-
-          <p className="text-sm text-gray-500 mt-4">
-            • 通过：进入下一阶段 / 完成
-            <br />
-            • 重新生成：根据意见重新生成当前阶段内容
-            <br />• 拒绝：终止整个生成流程
-          </p>
-        </div>
-      ) : (
-        <div className="bg-gray-50 rounded-lg border p-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">
-            审核结果
-          </h2>
-          <div className="space-y-2">
-            <p>
-              <span className="text-gray-500">操作：</span>
-              <span
-                className={`font-medium ${
-                  review.action === "APPROVE"
-                    ? "text-green-600"
-                    : review.action === "REJECT"
-                    ? "text-red-600"
-                    : "text-blue-600"
-                }`}
-              >
-                {review.action === "APPROVE"
-                  ? "已通过"
-                  : review.action === "REJECT"
-                  ? "已拒绝"
-                  : "已请求重新生成"}
-              </span>
-            </p>
-            {review.comment && (
-              <p>
-                <span className="text-gray-500">意见：</span>
-                {review.comment}
-              </p>
-            )}
-            <p>
-              <span className="text-gray-500">审核人：</span>
-              {review.reviewedBy}
-            </p>
-            <p>
-              <span className="text-gray-500">审核时间：</span>
-              {review.reviewedAt
-                ? new Date(review.reviewedAt).toLocaleString("zh-CN")
-                : "-"}
-            </p>
-          </div>
-
-          {/* 强制继续按钮 - 用于处理流程中断的情况 */}
-          {review.action === "APPROVE" && (
-            <div className="mt-6 pt-6 border-t border-gray-200">
-              <p className="text-sm text-gray-500 mb-3">
-                如果流程未继续，可点击强制继续：
-              </p>
-              <button
-                onClick={() => handleForceResume()}
+            <div className="flex gap-4">
+              <Button
+                variant="success"
+                className="flex-1 py-3"
+                onClick={() => handleAction("APPROVE")}
                 disabled={actionLoading}
-                className="bg-orange-600 text-white py-2 px-4 rounded-lg hover:bg-orange-700 disabled:bg-gray-400 transition-colors font-medium"
               >
-                {actionLoading ? "处理中..." : "强制继续流程"}
-              </button>
+                {actionLoading ? "处理中..." : "通过"}
+              </Button>
+              <Button
+                variant="primary"
+                className="flex-1 py-3"
+                onClick={() => handleAction("REGENERATE")}
+                disabled={actionLoading}
+              >
+                {actionLoading ? "处理中..." : "重新生成"}
+              </Button>
+              <Button
+                variant="danger"
+                className="flex-1 py-3"
+                onClick={() => handleAction("REJECT")}
+                disabled={actionLoading}
+              >
+                {actionLoading ? "处理中..." : "拒绝"}
+              </Button>
             </div>
-          )}
-        </div>
+
+            <p className="text-sm text-gray-500 mt-4">
+              • 通过：进入下一阶段 / 完成
+              <br />
+              • 重新生成：根据意见重新生成当前阶段内容
+              <br />• 拒绝：终止整个生成流程
+            </p>
+          </CardContent>
+        </Card>
+      ) : (
+        <Card className="bg-gray-50">
+          <CardHeader>
+            <CardTitle>审核结果</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-2">
+              <p>
+                <span className="text-gray-500">操作：</span>
+                <span
+                  className={`font-medium ${
+                    review.action === "APPROVE"
+                      ? "text-green-600"
+                      : review.action === "REJECT"
+                      ? "text-red-600"
+                      : "text-blue-600"
+                  }`}
+                >
+                  {review.action === "APPROVE"
+                    ? "已通过"
+                    : review.action === "REJECT"
+                    ? "已拒绝"
+                    : "已请求重新生成"}
+                </span>
+              </p>
+              {review.comment && (
+                <p>
+                  <span className="text-gray-500">意见：</span>
+                  {review.comment}
+                </p>
+              )}
+              <p>
+                <span className="text-gray-500">审核人：</span>
+                {review.reviewedBy}
+              </p>
+              <p>
+                <span className="text-gray-500">审核时间：</span>
+                {review.reviewedAt
+                  ? new Date(review.reviewedAt).toLocaleString("zh-CN")
+                  : "-"}
+              </p>
+            </div>
+
+            {/* 强制继续按钮 - 用于处理流程中断的情况 */}
+            {review.action === "APPROVE" && (
+              <div className="mt-6 pt-6 border-t border-gray-200">
+                <p className="text-sm text-gray-500 mb-3">
+                  如果流程未继续，可点击强制继续：
+                </p>
+                <Button
+                  variant="secondary"
+                  onClick={() => handleForceResume()}
+                  disabled={actionLoading}
+                >
+                  {actionLoading ? "处理中..." : "强制继续流程"}
+                </Button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
       )}
     </div>
   );
@@ -354,19 +366,17 @@ function ResearchReviewContent({ data }: { data: ReviewData }) {
       </div>
       <div className="space-y-3 max-h-96 overflow-y-auto">
         {searchResults.map((result: SearchResult, index: number) => (
-          <div
+          <Card
             key={index}
-            className={`p-4 rounded-lg border ${
+            className={`${
               result.isOfficial
                 ? "bg-purple-50 border-purple-200"
-                : "bg-gray-50"
+                : "bg-gray-50 border-gray-200"
             }`}
           >
             <div className="flex items-center gap-2 mb-1">
               {result.isOfficial && (
-                <span className="px-2 py-0.5 bg-purple-100 text-purple-700 text-xs rounded font-medium">
-                  官方
-                </span>
+                <Badge variant="purple">官方</Badge>
               )}
               <span className="text-xs text-gray-400">
                 可信度: {result.domainScore}/100
@@ -382,7 +392,7 @@ function ResearchReviewContent({ data }: { data: ReviewData }) {
             >
               {result.url}
             </a>
-          </div>
+          </Card>
         ))}
       </div>
     </div>
@@ -399,7 +409,10 @@ function OutlineReviewContent({ data }: { data: ReviewData }) {
       </div>
       <div className="space-y-4">
         {chapters.map((chapter: ChapterOutline, index: number) => (
-          <div key={index} className="p-4 bg-gray-50 rounded-lg border">
+          <div
+            key={index}
+            className="bg-gray-50 border-gray-200 rounded-lg border p-4"
+          >
             <div className="flex items-center gap-2 mb-2">
               <span className="text-gray-400 font-medium">
                 第 {chapter.order} 章
@@ -466,13 +479,13 @@ function ChapterReviewContent({
               <a
                 key={chapter.id}
                 href={`#chapter-${chapter.id}`}
-                className={`px-3 py-1.5 text-sm rounded-lg border transition-colors ${
-                  isCurrent
-                    ? "bg-blue-50 border-blue-300 text-blue-700 font-medium"
-                    : "bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100"
-                }`}
               >
-                第{chapter.order}章 {chapter.title}
+                <Button
+                  variant={isCurrent ? "primary" : "outline"}
+                  size="sm"
+                >
+                  第{chapter.order}章 {chapter.title}
+                </Button>
               </a>
             );
           })}
@@ -482,14 +495,12 @@ function ChapterReviewContent({
       {/* 当前审核章节内容 */}
       <div id={`chapter-${currentChapterId}`} className="scroll-mt-4">
         <div className="mb-4 flex items-center gap-2">
-          <span className="px-2 py-1 bg-blue-100 text-blue-700 text-xs rounded font-medium">
-            当前审核
-          </span>
+          <Badge variant="blue">当前审核</Badge>
           <h3 className="font-medium text-gray-900">
             第{currentChapterIndex + 1}章：{data?.chapterTitle || "章节内容"}
           </h3>
         </div>
-        <div className="prose prose-sm max-w-none bg-gray-50 p-6 rounded-lg border overflow-auto max-h-96">
+        <div className="prose prose-sm max-w-none bg-gray-50 rounded-lg border p-6 overflow-auto max-h-96">
           <div
             dangerouslySetInnerHTML={{
               __html: renderMarkdown(data?.chapterContent || ""),
