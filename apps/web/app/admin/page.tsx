@@ -2,7 +2,6 @@ import Link from "next/link";
 import { prisma } from "@agent/shared/db";
 import { GenerationStatus } from "@prisma/client";
 import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 
 async function getStats() {
   const [
@@ -82,11 +81,17 @@ export default async function AdminDashboard() {
       <Card>
         <h2 className="text-lg font-semibold text-gray-900 mb-4">快速操作</h2>
         <div className="flex gap-4">
-          <Link href="/admin/reviews">
-            <Button>去审核</Button>
+          <Link
+            href="/admin/reviews"
+            className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 transition-colors"
+          >
+            去审核
           </Link>
-          <Link href="/">
-            <Button variant="outline">创建新课程</Button>
+          <Link
+            href="/"
+            className="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+          >
+            创建新课程
           </Link>
         </div>
       </Card>

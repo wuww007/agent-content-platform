@@ -1,6 +1,28 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { Card, CardHeader, CardTitle, CardContent, CardFooter } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Stepper } from "@/components/ui/stepper";
+
+function getCurrentStepIndex(status: string, currentReviewStage?: string): number {
+  if (status === "RESEARCHING" || currentReviewStage === "RESEARCH_REVIEW") return 2;
+  if (status === "PLANNING" || currentReviewStage === "OUTLINE_REVIEW") return 3;
+  if (status === "WRITING" || currentReviewStage === "CHAPTER_REVIEW") return 4;
+  if (status === "VALIDATING" || status === "GENERATING_EXERCISES") return 5;
+  if (status === "PENDING_REVIEW" && currentReviewStage === "EXERCISE_REVIEW") return 6;
+  if (status === "APPROVED" || status === "REJECTED") return 7;
+  if (currentReviewStage === "REQUIREMENT_CLARIFICATION") return 1;
+  // Any other PENDING_REVIEW state maps to the review step closest to its stage
+  if (status === "PENDING_REVIEW") {
+    if (currentReviewStage === "RESEARCH_REVIEW") return 2;
+    if (currentReviewStage === "OUTLINE_REVIEW") return 3;
+    if (currentReviewStage === "CHAPTER_REVIEW") return 4;
+    return 6; // default to 审核 for unknown review stages
+  }
+  return 0;
+}
 
 interface Generation {
   id: string;
@@ -117,6 +139,27 @@ const chapterStatusMap: Record<string, { label: string; className: string }> = {
   VALIDATING: { label: "验证中", className: "bg-amber-100 text-amber-700" },
   READY: { label: "就绪", className: "bg-green-100 text-green-700" },
   NEEDS_REVISION: { label: "需修改", className: "bg-red-100 text-red-700" },
+};
+
+const statusToBadgeVariant: Record<string, "blue" | "green" | "yellow" | "red" | "purple" | "pink" | "amber" | "indigo" | "gray" | "slate"> = {
+  RESEARCHING: "blue",
+  PLANNING: "pink",
+  WRITING: "amber",
+  VALIDATING: "indigo",
+  PENDING_REVIEW: "yellow",
+  GENERATING_EXERCISES: "purple",
+  APPROVED: "green",
+  REJECTED: "red",
+  FAILED: "gray",
+};
+
+const chapterStatusToBadgeVariant: Record<string, "blue" | "green" | "yellow" | "red" | "purple" | "pink" | "amber" | "indigo" | "gray" | "slate"> = {
+  MANUAL: "gray",
+  OUTLINE: "slate",
+  GENERATING: "blue",
+  VALIDATING: "amber",
+  READY: "green",
+  NEEDS_REVISION: "red",
 };
 
 export default function Home() {
@@ -534,415 +577,468 @@ export default function Home() {
         </div>
 
         {/* Create Form */}
-        <div className="bg-white rounded-lg shadow-sm border p-6 mb-6">
-          <h2 className="text-lg font-semibold mb-4">创建新课程</h2>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                技能描述 / 岗位描述
-              </label>
-              <textarea
-                value={skillDescription}
-                onChange={(e) => setSkillDescription(e.target.value)}
-                placeholder="描述你想学习的技能或岗位需求，例如：需要掌握React前端开发，能够独立开发电商后台管理系统"
-                className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                rows={4}
-                required
-              />
-              <p className="text-xs text-gray-500 mt-1">
-                AI 将根据描述自动生成课程主题
-              </p>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                目标受众
-              </label>
-              <input
-                type="text"
-                value={targetAudience}
-                onChange={(e) => setTargetAudience(e.target.value)}
-                placeholder="例如：前端初学者"
-                className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={submitting || !workerStatus.healthy}
-              title={!workerStatus.healthy ? "Worker 未运行，无法创建任务" : ""}
-              className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors"
-            >
-              {submitting
-                ? "创建中..."
-                : !workerStatus.healthy
-                  ? "Worker 未运行"
-                  : "开始生成"}
-            </button>
-          </form>
-        </div>
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle>创建新课程</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  技能描述 / 岗位描述
+                </label>
+                <textarea
+                  value={skillDescription}
+                  onChange={(e) => setSkillDescription(e.target.value)}
+                  placeholder="描述你想学习的技能或岗位需求，例如：需要掌握React前端开发，能够独立开发电商后台管理系统"
+                  className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  rows={4}
+                  required
+                />
+                <p className="text-xs text-gray-500 mt-1">
+                  AI 将根据描述自动生成课程主题
+                </p>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  目标受众
+                </label>
+                <input
+                  type="text"
+                  value={targetAudience}
+                  onChange={(e) => setTargetAudience(e.target.value)}
+                  placeholder="例如：前端初学者"
+                  className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={submitting || !workerStatus.healthy}
+                title={!workerStatus.healthy ? "Worker 未运行，无法创建任务" : ""}
+              >
+                {submitting
+                  ? "创建中..."
+                  : !workerStatus.healthy
+                    ? "Worker 未运行"
+                    : "开始生成"}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
 
         {/* Generations List */}
-        <div className="bg-white rounded-lg shadow-sm border">
-          <div className="p-6 border-b flex justify-between items-center">
-            <h2 className="text-lg font-semibold">生成任务列表</h2>
-            <button
-              onClick={fetchGenerations}
-              className="text-sm text-gray-600 hover:text-gray-900 px-3 py-1 border rounded-lg hover:bg-gray-50"
-            >
-              刷新
-            </button>
-          </div>
-
-          {loading ? (
-            <div className="p-12 text-center text-gray-500">加载中...</div>
-          ) : generations.length === 0 ? (
-            <div className="p-12 text-center text-gray-500">暂无任务</div>
-          ) : (
-            <div className="divide-y">
-              {generations.map((gen) => {
-                const status = statusMap[gen.status] || {
-                  label: gen.status,
-                  className: "bg-gray-100 text-gray-800",
-                };
-                const stageLabel = gen.currentReviewStage
-                  ? stageLabels[gen.currentReviewStage]
-                  : null;
-                const hasProgress =
-                  (gen.totalChapterCount ?? 0) > 0 &&
-                  (gen.readyChapterCount ?? 0) < (gen.totalChapterCount ?? 0);
-                return (
-                  <div
-                    key={gen.id}
-                    className="p-4 hover:bg-gray-50 flex items-center justify-between"
-                  >
-                    <div>
-                      <h3 className="font-medium text-gray-900">{gen.topic}</h3>
-                      <p className="text-sm text-gray-500 mt-0.5">
-                        {new Date(gen.createdAt).toLocaleString("zh-CN")} ·{" "}
-                        {gen.chapterCount} 个章节
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <div className="flex flex-col items-end gap-1">
-                        <span
-                          className={`px-2.5 py-1 rounded-full text-xs font-medium ${status.className}`}
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between">
+            <CardTitle>生成任务列表</CardTitle>
+            <div className="flex items-center gap-3">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={fetchGenerations}
+              >
+                刷新
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent className="p-0">
+            {loading ? (
+              <div className="p-12 text-center text-gray-500">加载中...</div>
+            ) : generations.length === 0 ? (
+              <div className="p-12 text-center text-gray-500">暂无任务</div>
+            ) : (
+              <div className="divide-y">
+                {generations.map((gen) => {
+                  const status = statusMap[gen.status] || {
+                    label: gen.status,
+                    className: "bg-gray-100 text-gray-800",
+                  };
+                  const stageLabel = gen.currentReviewStage
+                    ? stageLabels[gen.currentReviewStage]
+                    : null;
+                  const hasProgress =
+                    (gen.totalChapterCount ?? 0) > 0 &&
+                    (gen.readyChapterCount ?? 0) < (gen.totalChapterCount ?? 0);
+                  return (
+                    <div
+                      key={gen.id}
+                      className="p-4 hover:bg-gray-50 flex items-center justify-between"
+                    >
+                      <div>
+                        <h3 className="font-medium text-gray-900">{gen.topic}</h3>
+                        <p className="text-sm text-gray-500 mt-0.5">
+                          {new Date(gen.createdAt).toLocaleString("zh-CN")} ·{" "}
+                          {gen.chapterCount} 个章节
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <div className="flex flex-col items-end gap-1">
+                          <Badge variant={statusToBadgeVariant[gen.status] || "gray"}>
+                            {stageLabel ? stageLabel : status.label}
+                          </Badge>
+                          {gen.isCourseGenerating && (
+                            <span className="text-xs text-amber-600 font-medium">
+                              课程生成中
+                            </span>
+                          )}
+                          {hasProgress && !gen.isCourseGenerating && (
+                            <span className="text-xs text-gray-500">
+                              生成中 ({gen.readyChapterCount}/{gen.totalChapterCount} 章节)
+                            </span>
+                          )}
+                        </div>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => viewDetail(gen.id)}
                         >
-                          {stageLabel ? stageLabel : status.label}
-                        </span>
-                        {gen.isCourseGenerating && (
-                          <span className="text-xs text-amber-600 font-medium">
-                            课程生成中
-                          </span>
-                        )}
-                        {hasProgress && !gen.isCourseGenerating && (
-                          <span className="text-xs text-gray-500">
-                            生成中 ({gen.readyChapterCount}/{gen.totalChapterCount} 章节)
-                          </span>
+                          查看
+                        </Button>
+                        {gen.status === "FAILED" && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleDelete(gen.id)}
+                            disabled={gen.isCourseGenerating}
+                            className="text-red-600 hover:text-red-800 hover:bg-red-50"
+                          >
+                            删除
+                          </Button>
                         )}
                       </div>
-                      <button
-                        onClick={() => viewDetail(gen.id)}
-                        className="text-sm text-blue-600 hover:text-blue-800 px-3 py-1 border border-blue-200 rounded-lg hover:bg-blue-50"
-                      >
-                        查看
-                      </button>
-                      {gen.status === "FAILED" && (
-                        <button
-                          onClick={() => handleDelete(gen.id)}
-                          disabled={gen.isCourseGenerating}
-                          className="text-sm text-red-600 hover:text-red-800 px-3 py-1 border border-red-200 rounded-lg hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          删除
-                        </button>
-                      )}
                     </div>
-                  </div>
                 );
               })}
             </div>
           )}
-        </div>
+          </CardContent>
+        </Card>
       </div>
 
       {/* Detail Modal */}
       {selectedGeneration && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-40 p-4">
-          <div className="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-hidden">
-            <div className="p-6 border-b flex justify-between items-center">
-              <h2 className="text-lg font-semibold">任务详情</h2>
-              <button
+          <div className="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col">
+            {/* Modal Header */}
+            <div className="p-4 border-b flex items-center justify-between shrink-0">
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => setSelectedGeneration(null)}
-                className="text-gray-400 hover:text-gray-600 text-2xl"
               >
-                ×
-              </button>
+                ← 返回
+              </Button>
+              <h2 className="text-lg font-semibold truncate px-4">
+                {selectedGeneration.topic}
+              </h2>
+              <Badge variant={statusToBadgeVariant[selectedGeneration.status] || "gray"}>
+                {selectedGeneration.currentReviewStage
+                  ? stageLabels[selectedGeneration.currentReviewStage]
+                  : statusMap[selectedGeneration.status]?.label}
+              </Badge>
             </div>
 
-            <div className="p-6 overflow-y-auto max-h-[calc(90vh-140px)]">
+            {/* Stepper */}
+            <div className="px-4 py-3 border-b shrink-0">
+              <Stepper
+                steps={["创建", "澄清", "研究", "规划", "写作", "验证", "审核", "完成"]}
+                currentStep={getCurrentStepIndex(
+                  selectedGeneration.status,
+                  selectedGeneration.currentReviewStage,
+                )}
+              />
+            </div>
+
+            <div className="p-6 overflow-y-auto flex-1">
               {detailLoading ? (
                 <div className="text-center py-8">加载中...</div>
               ) : (
-                <>
+                <div className="space-y-6">
                   {selectedGeneration.isCourseGenerating && (
-                    <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-lg flex items-center gap-2">
+                    <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg flex items-center gap-2">
                       <div className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
                       <span className="text-sm text-amber-800">
                         课程正在生成中，请等待完成后再进行操作
                       </span>
                     </div>
                   )}
-                  <div className="space-y-4 mb-6">
-                    <div className="flex items-center gap-2">
-                      <span className="w-20 text-gray-500">状态</span>
-                      <span
-                        className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                          statusMap[selectedGeneration.status]?.className
-                        }`}
-                      >
-                        {selectedGeneration.currentReviewStage
-                          ? stageLabels[selectedGeneration.currentReviewStage]
-                          : statusMap[selectedGeneration.status]?.label}
-                      </span>
-                      {selectedGeneration.courseStatus && (
-                        <span
-                          className={`px-2 py-0.5 rounded text-xs font-medium ${
-                            chapterStatusMap[selectedGeneration.courseStatus]
-                              ?.className || "bg-gray-100 text-gray-700"
-                          }`}
-                        >
-                          课程:
-                          {chapterStatusMap[selectedGeneration.courseStatus]
-                            ?.label || selectedGeneration.courseStatus}
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex">
-                      <span className="w-20 text-gray-500">主题</span>
-                      <span className="text-gray-900">
-                        {selectedGeneration.topic}
-                      </span>
-                    </div>
-                    <div className="flex">
-                      <span className="w-20 text-gray-500 shrink-0">
-                        技能描述
-                      </span>
-                      <span className="text-gray-900 text-sm">
-                        {selectedGeneration.skillDescription || "未提供"}
-                      </span>
-                    </div>
-                    <div className="flex">
-                      <span className="w-20 text-gray-500">受众</span>
-                      <span className="text-gray-900">
-                        {selectedGeneration.targetAudience}
-                      </span>
-                    </div>
-                    <div className="flex">
-                      <span className="w-20 text-gray-500">创建时间</span>
-                      <span className="text-gray-900">
-                        {new Date(selectedGeneration.createdAt).toLocaleString(
-                          "zh-CN",
-                        )}
-                      </span>
-                    </div>
-                    {selectedGeneration.courseId && (
-                      <div className="flex">
-                        <span className="w-20 text-gray-500">课程ID</span>
-                        <span className="text-gray-900 font-mono text-sm">
-                          {selectedGeneration.courseId}
-                        </span>
-                      </div>
-                    )}
-                  </div>
 
-                  {selectedGeneration.chapters?.length > 0 && (
-                    <div className="mb-6">
-                      <h3 className="text-sm font-medium text-gray-700 uppercase tracking-wide mb-3">
-                        章节列表
-                      </h3>
-                      <div className="space-y-2">
-                        {selectedGeneration.chapters.map((ch) => {
-                          const chStatus = chapterStatusMap[ch.aiGenerationStatus] || {
-                            label: ch.aiGenerationStatus,
-                            className: "bg-gray-100 text-gray-700",
-                          };
-                          return (
-                            <div
-                              key={ch.order}
-                              className="bg-gray-50 rounded-lg p-3 flex items-center justify-between"
-                            >
-                              <div className="font-medium">
-                                {ch.order}. {ch.title}
-                              </div>
-                              <span
-                                className={`text-xs px-2 py-0.5 rounded-full font-medium ${chStatus.className}`}
-                              >
-                                {chStatus.label}
-                              </span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Pending Review Content */}
-                  {selectedGeneration.pendingReview && (
-                    <div className="mb-6 border-t pt-4">
-                      <h3 className="text-sm font-medium text-gray-700 uppercase tracking-wide mb-3">
-                        {stageLabels[selectedGeneration.pendingReview.stage] ||
-                          "审核内容"}
-                      </h3>
-                      {/* 已处理但流程未继续时显示强制继续按钮 */}
-                      {selectedGeneration.pendingReview.action === "APPROVE" && (
-                        <div className="mb-4 p-3 bg-orange-50 border border-orange-200 rounded-lg">
-                          <p className="text-sm text-orange-700 mb-2">
-                            该审核已通过，但流程可能未继续
-                          </p>
-                          <button
-                            onClick={() => handleForceResume(selectedGeneration.pendingReview!.id)}
-                            disabled={selectedGeneration.isCourseGenerating}
-                            className="bg-orange-600 text-white px-4 py-1.5 rounded text-sm hover:bg-orange-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors"
+                  {/* Generation Info Card */}
+                  <Card>
+                    <CardContent className="space-y-3 pt-6">
+                      <div className="flex items-center gap-2">
+                        <span className="w-20 text-gray-500">状态</span>
+                        <Badge variant={statusToBadgeVariant[selectedGeneration.status] || "gray"}>
+                          {selectedGeneration.currentReviewStage
+                            ? stageLabels[selectedGeneration.currentReviewStage]
+                            : statusMap[selectedGeneration.status]?.label}
+                        </Badge>
+                        {selectedGeneration.courseStatus && (
+                          <Badge
+                            variant={chapterStatusToBadgeVariant[selectedGeneration.courseStatus] || "gray"}
                           >
-                            强制继续流程
-                          </button>
+                            课程:
+                            {chapterStatusMap[selectedGeneration.courseStatus]
+                              ?.label || selectedGeneration.courseStatus}
+                          </Badge>
+                        )}
+                      </div>
+                      <div className="flex">
+                        <span className="w-20 text-gray-500">主题</span>
+                        <span className="text-gray-900">
+                          {selectedGeneration.topic}
+                        </span>
+                      </div>
+                      <div className="flex">
+                        <span className="w-20 text-gray-500 shrink-0">
+                          技能描述
+                        </span>
+                        <span className="text-gray-900 text-sm">
+                          {selectedGeneration.skillDescription || "未提供"}
+                        </span>
+                      </div>
+                      <div className="flex">
+                        <span className="w-20 text-gray-500">受众</span>
+                        <span className="text-gray-900">
+                          {selectedGeneration.targetAudience}
+                        </span>
+                      </div>
+                      <div className="flex">
+                        <span className="w-20 text-gray-500">创建时间</span>
+                        <span className="text-gray-900">
+                          {new Date(selectedGeneration.createdAt).toLocaleString(
+                            "zh-CN",
+                          )}
+                        </span>
+                      </div>
+                      {selectedGeneration.courseId && (
+                        <div className="flex">
+                          <span className="w-20 text-gray-500">课程ID</span>
+                          <span className="text-gray-900 font-mono text-sm">
+                            {selectedGeneration.courseId}
+                          </span>
                         </div>
                       )}
-                      <div className="bg-white rounded-lg border p-4">
-                        {selectedGeneration.pendingReview.stage ===
-                          "RESEARCH_REVIEW" && (
-                          <ResearchReviewContent
-                            data={selectedGeneration.pendingReview.reviewData}
-                          />
-                        )}
-                        {selectedGeneration.pendingReview.stage ===
-                          "REQUIREMENT_CLARIFICATION" && (
-                          <>
-                            {selectedGeneration.pendingReview.reviewData.type ===
-                              "schemes" &&
-                            selectedGeneration.pendingReview.reviewData.schemes ?
-                            (
-                              <SchemeSelectionContent
-                                schemes={
-                                  selectedGeneration.pendingReview.reviewData.schemes
-                                }
-                                selectedId={selectedSchemeId}
-                                onSelect={setSelectedSchemeId}
-                              />
-                            ) : selectedGeneration.clarificationQuestions ? (
-                              <ClarificationContent
-                                questions={
-                                  selectedGeneration.clarificationQuestions
-                                }
-                                answers={clarificationAnswers}
-                                onAnswerChange={(id, value) =>
-                                  setClarificationAnswers((prev) => ({
-                                    ...prev,
-                                    [id]: value,
-                                  }))
-                                }
-                              />
-                            ) : (
-                              <div className="text-sm text-gray-500">
-                                加载中...
-                              </div>
-                            )}
-                          </>
-                        )}
-                        {selectedGeneration.pendingReview.stage !==
-                          "RESEARCH_REVIEW" &&
-                          selectedGeneration.pendingReview.stage !==
-                            "REQUIREMENT_CLARIFICATION" && (
-                            <div className="text-sm text-gray-500">
-                              请前往{" "}
-                              <a
-                                href={`/admin/reviews/${selectedGeneration.pendingReview.id}`}
-                                className="text-blue-600 hover:underline"
+                    </CardContent>
+                  </Card>
+
+                  {/* Chapter List Card */}
+                  {selectedGeneration.chapters?.length > 0 && (
+                    <Card>
+                      <CardHeader>
+                        <CardTitle>章节列表</CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="space-y-2">
+                          {selectedGeneration.chapters.map((ch) => {
+                            const chStatus = chapterStatusMap[ch.aiGenerationStatus] || {
+                              label: ch.aiGenerationStatus,
+                              className: "bg-gray-100 text-gray-700",
+                            };
+                            return (
+                              <div
+                                key={ch.order}
+                                className="bg-gray-50 rounded-lg p-3 flex items-center justify-between"
                               >
-                                审核管理页面
-                              </a>{" "}
-                              查看详情
-                            </div>
-                          )}
-                      </div>
-                    </div>
+                                <div className="font-medium">
+                                  {ch.order}. {ch.title}
+                                </div>
+                                <Badge
+                                  variant={
+                                    chStatus.className.includes("green")
+                                      ? "green"
+                                      : chStatus.className.includes("blue")
+                                        ? "blue"
+                                        : chStatus.className.includes("red")
+                                          ? "red"
+                                          : chStatus.className.includes("amber")
+                                            ? "amber"
+                                            : chStatus.className.includes("slate")
+                                              ? "slate"
+                                              : "gray"
+                                  }
+                                >
+                                  {chStatus.label}
+                                </Badge>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </CardContent>
+                    </Card>
                   )}
 
+                  {/* Pending Review Content Card */}
+                  {selectedGeneration.pendingReview && (
+                    <Card>
+                      <CardHeader>
+                        <CardTitle>
+                          {stageLabels[selectedGeneration.pendingReview.stage] ||
+                            "审核内容"}
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent className="space-y-4">
+                        {/* 已处理但流程未继续时显示强制继续按钮 */}
+                        {selectedGeneration.pendingReview.action === "APPROVE" && (
+                          <div className="p-3 bg-orange-50 border border-orange-200 rounded-lg">
+                            <p className="text-sm text-orange-700 mb-2">
+                              该审核已通过，但流程可能未继续
+                            </p>
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              onClick={() => handleForceResume(selectedGeneration.pendingReview!.id)}
+                              disabled={selectedGeneration.isCourseGenerating}
+                            >
+                              强制继续流程
+                            </Button>
+                          </div>
+                        )}
+                        <div className="bg-white rounded-lg border p-4">
+                          {selectedGeneration.pendingReview.stage ===
+                            "RESEARCH_REVIEW" && (
+                            <ResearchReviewContent
+                              data={selectedGeneration.pendingReview.reviewData}
+                            />
+                          )}
+                          {selectedGeneration.pendingReview.stage ===
+                            "REQUIREMENT_CLARIFICATION" && (
+                            <>
+                              {selectedGeneration.pendingReview.reviewData.type ===
+                                "schemes" &&
+                              selectedGeneration.pendingReview.reviewData.schemes ?
+                              (
+                                <SchemeSelectionContent
+                                  schemes={
+                                    selectedGeneration.pendingReview.reviewData.schemes
+                                  }
+                                  selectedId={selectedSchemeId}
+                                  onSelect={setSelectedSchemeId}
+                                />
+                              ) : selectedGeneration.clarificationQuestions ? (
+                                <ClarificationContent
+                                  questions={
+                                    selectedGeneration.clarificationQuestions
+                                  }
+                                  answers={clarificationAnswers}
+                                  onAnswerChange={(id, value) =>
+                                    setClarificationAnswers((prev) => ({
+                                      ...prev,
+                                      [id]: value,
+                                    }))
+                                  }
+                                />
+                              ) : (
+                                <div className="text-sm text-gray-500">
+                                  加载中...
+                                </div>
+                              )}
+                            </>
+                          )}
+                          {selectedGeneration.pendingReview.stage !==
+                            "RESEARCH_REVIEW" &&
+                            selectedGeneration.pendingReview.stage !==
+                              "REQUIREMENT_CLARIFICATION" && (
+                              <div className="text-sm text-gray-500">
+                                请前往{" "}
+                                <a
+                                  href={`/admin/reviews/${selectedGeneration.pendingReview.id}`}
+                                  className="text-blue-600 hover:underline"
+                                >
+                                  审核管理页面
+                                </a>{" "}
+                                查看详情
+                              </div>
+                            )}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
+
+                  {/* Action Footer */}
                   {selectedGeneration.status === "PENDING_REVIEW" &&
                     selectedGeneration.currentReviewStage ===
                       "REQUIREMENT_CLARIFICATION" && (
-                      <div className="border-t pt-4">
+                      <CardFooter className="flex flex-col gap-3 p-0">
                         {/* 问题回答阶段 */}
                         {selectedGeneration.pendingReview?.reviewData.type !==
                           "schemes" && (
-                          <div className="flex gap-3">
-                            <button
+                          <div className="flex gap-3 w-full">
+                            <Button
+                              variant="secondary"
+                              className="flex-1"
                               onClick={handleClarificationSkip}
                               disabled={submittingClarification || selectedGeneration.isCourseGenerating}
-                              className="flex-1 bg-gray-200 text-gray-700 py-2 rounded-lg hover:bg-gray-300 disabled:opacity-50"
                             >
                               {submittingClarification ? "处理中..." : "跳过"}
-                            </button>
-                            <button
+                            </Button>
+                            <Button
+                              variant="primary"
+                              className="flex-1"
                               onClick={handleClarificationSubmit}
                               disabled={submittingClarification || selectedGeneration.isCourseGenerating}
-                              className="flex-1 bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 disabled:opacity-50"
                             >
                               {submittingClarification ? "提交中..." : "提交回答"}
-                            </button>
+                            </Button>
                           </div>
                         )}
                         {/* 方案选择阶段 */}
                         {selectedGeneration.pendingReview?.reviewData.type ===
                           "schemes" && (
-                          <div className="flex gap-3">
-                            <button
+                          <div className="flex gap-3 w-full">
+                            <Button
+                              variant="secondary"
+                              className="flex-1"
                               onClick={handleSchemeRegenerate}
                               disabled={submittingClarification || selectedGeneration.isCourseGenerating}
-                              className="flex-1 bg-gray-200 text-gray-700 py-2 rounded-lg hover:bg-gray-300 disabled:opacity-50"
                             >
                               {submittingClarification
                                 ? "处理中..."
                                 : "重新生成"}
-                            </button>
-                            <button
+                            </Button>
+                            <Button
+                              variant="primary"
+                              className="flex-1"
                               onClick={handleSchemeSelect}
                               disabled={submittingClarification || !selectedSchemeId || selectedGeneration.isCourseGenerating}
-                              className="flex-1 bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 disabled:opacity-50"
                             >
                               {submittingClarification ? "选择中..." : "确认选择"}
-                            </button>
+                            </Button>
                           </div>
                         )}
-                      </div>
+                      </CardFooter>
                     )}
 
                   {selectedGeneration.status === "PENDING_REVIEW" &&
                     selectedGeneration.currentReviewStage !==
                       "REQUIREMENT_CLARIFICATION" && (
-                      <div className="border-t pt-4">
+                      <CardFooter className="flex flex-col gap-3 p-0">
                         <textarea
                           value={reviewComment}
                           onChange={(e) => setReviewComment(e.target.value)}
                           placeholder="审核意见（可选）"
-                          className="w-full px-3 py-2 border rounded-lg mb-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                           rows={3}
                         />
-                        <div className="flex gap-3">
-                          <button
+                        <div className="flex gap-3 w-full">
+                          <Button
+                            variant="success"
+                            className="flex-1"
                             onClick={() => handleReview("approve")}
                             disabled={selectedGeneration.isCourseGenerating}
-                            className="flex-1 bg-green-600 text-white py-2 rounded-lg hover:bg-green-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
                           >
                             通过
-                          </button>
-                          <button
+                          </Button>
+                          <Button
+                            variant="danger"
+                            className="flex-1"
                             onClick={() => handleReview("reject")}
                             disabled={selectedGeneration.isCourseGenerating}
-                            className="flex-1 bg-red-600 text-white py-2 rounded-lg hover:bg-red-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
                           >
                             拒绝
-                          </button>
+                          </Button>
                         </div>
-                        <div className="mt-3 flex gap-3">
+                        <div className="flex gap-3 w-full">
                           <select
                             value={restartFrom}
                             onChange={(e) => setRestartFrom(e.target.value)}
@@ -955,20 +1051,21 @@ export default function Home() {
                               </option>
                             ))}
                           </select>
-                          <button
+                          <Button
+                            variant="primary"
+                            className="flex-1"
                             onClick={() => handleReview("revise")}
                             disabled={selectedGeneration.isCourseGenerating}
-                            className="flex-1 bg-gray-600 text-white py-2 rounded-lg hover:bg-gray-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
                           >
                             重新生成
-                          </button>
+                          </Button>
                         </div>
-                      </div>
+                      </CardFooter>
                     )}
 
                   {selectedGeneration.status === "FAILED" && (
-                    <div className="border-t pt-4 space-y-4">
-                      <div>
+                    <CardFooter className="flex flex-col gap-3 p-0">
+                      <div className="w-full">
                         <label className="block text-sm font-medium text-gray-700 mb-2">
                           选择重试起始步骤
                         </label>
@@ -985,23 +1082,25 @@ export default function Home() {
                           ))}
                         </select>
                       </div>
-                      <button
+                      <Button
+                        variant="primary"
+                        className="w-full"
                         onClick={() => handleRetry(selectedGeneration.id)}
                         disabled={selectedGeneration.isCourseGenerating}
-                        className="w-full bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
                       >
                         重试任务
-                      </button>
-                      <button
+                      </Button>
+                      <Button
+                        variant="danger"
+                        className="w-full"
                         onClick={() => handleDelete(selectedGeneration.id)}
                         disabled={selectedGeneration.isCourseGenerating}
-                        className="w-full bg-red-600 text-white py-2 rounded-lg hover:bg-red-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
                       >
                         删除任务
-                      </button>
-                    </div>
+                      </Button>
+                    </CardFooter>
                   )}
-                </>
+                </div>
               )}
             </div>
           </div>
@@ -1167,10 +1266,10 @@ function SchemeSelectionContent({
           <div
             key={scheme.id}
             onClick={() => onSelect(scheme.id)}
-            className={`p-4 rounded-lg border-2 cursor-pointer transition-all ${
+            className={`p-4 rounded-lg cursor-pointer transition-all ${
               selectedId === scheme.id
-                ? "border-blue-500 bg-blue-50"
-                : "border-gray-200 hover:border-blue-300"
+                ? "bg-blue-50 border-blue-200 border-2"
+                : "bg-gray-50 border-gray-200 border hover:border-blue-300"
             }`}
           >
             <div className="flex items-start gap-3">

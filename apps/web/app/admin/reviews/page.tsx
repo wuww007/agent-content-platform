@@ -27,6 +27,7 @@ interface Review {
 }
 
 const stageLabels: Record<string, string> = {
+  REQUIREMENT_CLARIFICATION: "需求澄清",
   RESEARCH_REVIEW: "搜索结果审核",
   OUTLINE_REVIEW: "大纲审核",
   CHAPTER_REVIEW: "章节内容审核",
@@ -34,6 +35,7 @@ const stageLabels: Record<string, string> = {
 };
 
 const stageBadgeVariants: Record<string, BadgeProps["variant"]> = {
+  REQUIREMENT_CLARIFICATION: "yellow",
   RESEARCH_REVIEW: "purple",
   OUTLINE_REVIEW: "blue",
   CHAPTER_REVIEW: "green",
@@ -65,6 +67,8 @@ export default function ReviewsPage() {
     const { stage, reviewData } = review;
 
     switch (stage) {
+      case "REQUIREMENT_CLARIFICATION":
+        return "需求澄清待处理";
       case "RESEARCH_REVIEW":
         return `搜索结果: ${reviewData?.searchResults?.length || 0} 条 (官方: ${reviewData?.officialCount || 0})`;
       case "OUTLINE_REVIEW":

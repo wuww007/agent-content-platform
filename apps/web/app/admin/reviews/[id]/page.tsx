@@ -74,6 +74,7 @@ interface Review {
 }
 
 const stageLabels: Record<string, string> = {
+  REQUIREMENT_CLARIFICATION: "需求澄清",
   RESEARCH_REVIEW: "搜索结果审核",
   OUTLINE_REVIEW: "大纲审核",
   CHAPTER_REVIEW: "章节内容审核",
@@ -233,6 +234,7 @@ export default function ReviewDetailPage() {
               value={comment}
               onChange={(e) => setComment(e.target.value)}
               placeholder="审核意见（重新生成时必填）"
+              aria-label="审核意见"
               className="w-full px-3 py-2 border rounded-lg mb-4 focus:outline-none focus:ring-2 focus:ring-blue-500"
               rows={4}
             />
@@ -347,6 +349,18 @@ function renderReviewContent(review: Review) {
       return <OutlineReviewContent data={reviewData} />;
     case "CHAPTER_REVIEW":
       return <ChapterReviewContent data={reviewData} chapters={generation.chapters} />;
+    case "REQUIREMENT_CLARIFICATION":
+      return (
+        <div className="text-sm text-gray-600">
+          此任务处于需求澄清阶段，请引导用户在任务详情页完成澄清。
+        </div>
+      );
+    case "EXERCISE_REVIEW":
+      return (
+        <div className="text-sm text-gray-600">
+          练习题审核内容请查看关联的审核数据。
+        </div>
+      );
     default:
       return (
         <pre className="text-sm text-gray-600 overflow-auto">
@@ -512,12 +526,23 @@ function ChapterReviewContent({
   );
 }
 
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
 // Simple markdown to HTML converter
 function renderMarkdown(markdown: string): string {
   if (!markdown) return "";
 
+  const safeMarkdown = escapeHtml(markdown);
+
   return (
-    markdown
+    safeMarkdown
       // Headers
       .replace(/^### (.*$)/gim, "<h3 class=\"text-lg font-semibold mt-4 mb-2\">$1</h3>")
       .replace(/^## (.*$)/gim, "<h2 class=\"text-xl font-semibold mt-6 mb-3\">$1</h2>")

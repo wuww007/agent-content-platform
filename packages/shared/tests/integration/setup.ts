@@ -2,6 +2,8 @@ import { PrismaClient, Prisma } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import { execSync } from 'child_process';
+import fs from 'fs';
+import path from 'path';
 import { logger } from '../../src/core/logger.js';
 
 // 测试数据库配置
@@ -101,7 +103,28 @@ async function createTestDatabase(): Promise<void> {
 function runMigrations(): void {
   try {
     logger.info('Running database migrations...');
-    execSync('npx prisma migrate deploy', {
+    // 自动推断 Prisma schema 路径（支持从 monorepo 子包运行）
+    const possibleSchemaPaths = [
+      path.resolve(process.cwd(), 'prisma/schema.prisma'),
+      path.resolve(process.cwd(), '../shared/prisma/schema.prisma'),
+      path.resolve(process.cwd(), '../../packages/shared/prisma/schema.prisma'),
+    ];
+    const schemaPath = possibleSchemaPaths.find((p) => fs.existsSync(p));
+    if (!schemaPath) {
+      throw new Error(
+        `Could not find prisma/schema.prisma. Checked: ${possibleSchemaPaths.join(', ')}`
+      );
+    }
+    // 自动推断 Prisma config 路径
+    const possibleConfigPaths = [
+      path.resolve(process.cwd(), 'prisma.config.ts'),
+      path.resolve(process.cwd(), '../shared/prisma.config.ts'),
+      path.resolve(process.cwd(), '../../packages/shared/prisma.config.ts'),
+    ];
+    const configPath = possibleConfigPaths.find((p) => fs.existsSync(p));
+    const configArg = configPath ? ` --config "${configPath}"` : '';
+
+    execSync(`npx prisma migrate deploy --schema "${schemaPath}"${configArg}`, {
       env: { ...process.env, DATABASE_URL: TEST_DATABASE_URL },
       stdio: 'pipe',
       cwd: process.cwd(),

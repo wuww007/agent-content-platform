@@ -362,8 +362,30 @@ export async function validatorNode(
     };
   }
 
+  // 所有章节校验完成，创建最终练习审核记录
+  const review = await getPrismaContext().generationReview.create({
+    data: {
+      generationId: state.generationId,
+      stage: ReviewStage.EXERCISE_REVIEW,
+      reviewData: {
+        message: 'All chapters completed. Approve to finalize.',
+      },
+    },
+  });
+
+  await getPrismaContext().tutorialGeneration.update({
+    where: { id: state.generationId },
+    data: {
+      status: GenerationStatus.PENDING_REVIEW,
+      currentReviewStage: ReviewStage.EXERCISE_REVIEW,
+      currentReviewId: review.id,
+    },
+  });
+
   return {
     status: GenerationStatus.PENDING_REVIEW,
+    currentReviewStage: ReviewStage.EXERCISE_REVIEW,
+    pendingReviewId: review.id,
     revisionAttempts,
   };
 }
