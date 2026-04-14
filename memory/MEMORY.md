@@ -1,0 +1,2 @@
+- [数据库连接配置](database-connections.md) — 真实库与测试库的 DATABASE_URL 及 Prisma 配置
+- [UI 页面与路由对应关系](ui-pages-and-routes.md) — 设计稿页面、前端路由、API 路由及功能对照表
