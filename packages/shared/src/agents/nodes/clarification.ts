@@ -1,3 +1,4 @@
+import type { ChatAnthropic } from "@langchain/anthropic";
 import { getModel } from "../../core/model-factory.js";
 import {
   TutorialGenState,
@@ -11,7 +12,10 @@ import {
   generateSchemesPrompt,
 } from "../prompts/clarification.js";
 import { getPrismaContext, hasPrismaContext } from "../../core/prisma-context.js";
-import { extractTextFromContent } from "../utils.js";
+import {
+  QuestionsResponseSchema,
+  SchemesResponseSchema,
+} from "../schemas/clarification.js";
 
 /**
  * 需求澄清节点
@@ -167,21 +171,28 @@ async function generateQuestions(
     skillDescription,
     targetAudience,
   );
-  const response = await (await getModel({ temperature: 0.3 })).invoke(prompt);
-  const content = extractTextFromContent(response.content);
 
   let questions: ClarificationQuestion[] = [];
-  try {
-    const jsonMatch = content.match(/\[[\s\S]*\]/);
-    if (jsonMatch) {
-      questions = JSON.parse(jsonMatch[0]);
+  const maxRetries = 3;
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      const model = (await getModel({ temperature: 0.3 })) as ChatAnthropic;
+      const structuredModel = model.withStructuredOutput(QuestionsResponseSchema, {
+        name: "questions_response",
+        strict: true,
+      });
+      const result = await structuredModel.invoke(prompt);
+      questions = result.questions;
+      break;
+    } catch (e) {
+      logger.warn(
+        { err: e, generationId: state.generationId, attempt },
+        "Structured output parsing failed for questions, retrying",
+      );
+      if (attempt === maxRetries) {
+        questions = getDefaultQuestions();
+      }
     }
-  } catch (e) {
-    logger.warn(
-      { err: e, content },
-      "Failed to parse questions, using defaults",
-    );
-    questions = getDefaultQuestions();
   }
 
   // 创建审核记录
@@ -259,18 +270,28 @@ async function generateSchemes(
     targetAudience,
     answers,
   );
-  const response = await (await getModel({ temperature: 0.3 })).invoke(prompt);
-  const content = extractTextFromContent(response.content);
 
   let schemes: TutorialScheme[] = [];
-  try {
-    const jsonMatch = content.match(/\[[\s\S]*\]/);
-    if (jsonMatch) {
-      schemes = JSON.parse(jsonMatch[0]);
+  const maxRetries = 3;
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      const model = (await getModel({ temperature: 0.3 })) as ChatAnthropic;
+      const structuredModel = model.withStructuredOutput(SchemesResponseSchema, {
+        name: "schemes_response",
+        strict: true,
+      });
+      const result = await structuredModel.invoke(prompt);
+      schemes = result.schemes;
+      break;
+    } catch (e) {
+      logger.warn(
+        { err: e, generationId: state.generationId, attempt },
+        "Structured output parsing failed for schemes, retrying",
+      );
+      if (attempt === maxRetries) {
+        schemes = [getFallbackScheme(skillDescription, targetAudience)];
+      }
     }
-  } catch (e) {
-    logger.warn({ err: e, content }, "Failed to parse schemes, using fallback");
-    schemes = [getFallbackScheme(skillDescription, targetAudience)];
   }
 
   // 确保每个 scheme 有 id
@@ -372,4 +393,3 @@ function getFallbackScheme(
     searchKeywords: [skillDescription, "tutorial", "guide"],
   };
 }
-
