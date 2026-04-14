@@ -1,17 +1,17 @@
 ---
-name: post-edit-validation
-description: Use when code files have been modified and post-edit validation is needed
+name: validate-changes
+description: Use when finishing code changes, bug fixes, or features and needing comprehensive quality validation before considering the work complete
 ---
 
-# 修改后验证 (Post-Edit Validation)
+# 变更验证 (Validate Changes)
 
 ## Overview
-每次修改代码后必须执行的完整验证流程，确保修改的正确性、影响范围可控、测试覆盖充分。
+在一段开发工作完成后执行完整的质量验证流程，确保修改正确、影响范围可控、测试覆盖充分。
 
 ## When to Use
-- 使用 Write 或 Edit 工具修改了任何代码文件后
-- 修复 bug 或添加新功能后
-- 被 PostToolUse hook 触发时
+- 手动调用 `/validate-changes` 进行代码质量把关
+- 修复 bug 或添加新功能后，准备进入提交或合并前
+- 完成一段较大的代码修改后，需要确认没有引入新问题
 
 ## Validation Flow
 
@@ -33,10 +33,9 @@ description: Use when code files have been modified and post-edit validation is 
 - **测试失败必须修复**
 
 ### 4. 代码 Review
-- 部署一个独立的 Code Reviewer agent（subagent_type: Code Reviewer）review 本次修改
+- 部署一个独立的 Code Reviewer agent review 本次修改
 - Review 要点：代码正确性、边界处理、性能影响、是否符合项目规范
-- 如果 reviewer 没有发现问题，**直接创建 commit**（用户已授权时）
-- 如果有问题，修复后再 review
+- 如有问题，修复后再 review
 
 ### 5. 复盘分析
 - 部署一个独立的 agent 进行复盘，重点回答：
