@@ -154,18 +154,20 @@ export default function Home() {
           <div className="flex items-center gap-3">
             <Link
               href="/generations/new"
+              data-testid="create-course-link"
               className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm"
             >
               创建新课程
             </Link>
             <Link
               href="/admin"
+              data-testid="admin-link"
               className="px-4 py-2 bg-gray-800 text-white rounded-lg hover:bg-gray-900 transition-colors text-sm"
             >
               管理后台
             </Link>
             {/* Worker Status Indicator */}
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border bg-white">
+            <div data-testid="worker-status" className="flex items-center gap-2 px-3 py-1.5 rounded-lg border bg-white">
               {workerStatus.loading ? (
                 <>
                   <div className="w-2 h-2 rounded-full bg-gray-400 animate-pulse" />
@@ -193,7 +195,7 @@ export default function Home() {
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle>生成任务列表</CardTitle>
             <div className="flex items-center gap-3">
-              <Button variant="outline" size="sm" onClick={fetchGenerations}>
+              <Button data-testid="refresh-btn" variant="outline" size="sm" onClick={fetchGenerations}>
                 刷新
               </Button>
             </div>
@@ -218,6 +220,7 @@ export default function Home() {
                   return (
                     <div
                       key={gen.id}
+                      data-testid="generation-item"
                       className="p-4 hover:bg-gray-50 flex items-center justify-between"
                     >
                       <div>
@@ -250,6 +253,7 @@ export default function Home() {
                         </Link>
                         {gen.status === "FAILED" && (
                           <Button
+                            data-testid="delete-btn"
                             variant="ghost"
                             size="sm"
                             onClick={() => handleDelete(gen.id)}
