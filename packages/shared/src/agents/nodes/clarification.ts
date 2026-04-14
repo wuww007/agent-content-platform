@@ -11,6 +11,7 @@ import {
   generateSchemesPrompt,
 } from "../prompts/clarification.js";
 import { getPrismaContext, hasPrismaContext } from "../../core/prisma-context.js";
+import { extractTextFromContent } from "../utils.js";
 
 /**
  * 需求澄清节点
@@ -167,7 +168,7 @@ async function generateQuestions(
     targetAudience,
   );
   const response = await (await getModel({ temperature: 0.3 })).invoke(prompt);
-  const content = response.content as string;
+  const content = extractTextFromContent(response.content);
 
   let questions: ClarificationQuestion[] = [];
   try {
@@ -259,7 +260,7 @@ async function generateSchemes(
     answers,
   );
   const response = await (await getModel({ temperature: 0.3 })).invoke(prompt);
-  const content = response.content as string;
+  const content = extractTextFromContent(response.content);
 
   let schemes: TutorialScheme[] = [];
   try {

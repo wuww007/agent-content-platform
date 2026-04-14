@@ -10,6 +10,7 @@ import {
   RESEARCH_CONFIG,
 } from '@agent/shared/config';
 import { getPrismaContext, hasPrismaContext } from '../../core/prisma-context.js';
+import { extractTextFromContent } from '../utils.js';
 
 export async function researchNode(
   state: TutorialGenState
@@ -70,7 +71,7 @@ export async function researchNode(
       // 生成搜索查询
       const prompt = generateSearchQueriesPrompt(state.topic, state.targetAudience);
       const response = await (await getModel({ temperature: 0.2 })).invoke(prompt);
-      const content = response.content as string;
+      const content = extractTextFromContent(response.content);
 
       let queries: string[] = [];
       try {

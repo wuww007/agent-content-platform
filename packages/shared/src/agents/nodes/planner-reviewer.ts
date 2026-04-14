@@ -4,6 +4,7 @@ import { TutorialGenState } from '../state.js';
 import { logger } from '../../core/logger.js';
 import { outlineReviewSchema, OutlineReviewResult } from '../schemas/reviewer.js';
 import { getPrismaContext, hasPrismaContext } from '../../core/prisma-context.js';
+import { extractTextFromContent } from '../utils.js';
 
 // 最大重试次数（仅用于统计，不再用于强制通过）
 const MAX_REVIEW_ATTEMPTS = 3;
@@ -95,7 +96,7 @@ export async function plannerReviewerNode(
     );
 
     const response = await (await getModel({ temperature: 0.2 })).invoke(prompt);
-    const content = response.content as string;
+    const content = extractTextFromContent(response.content);
 
     // 解析 JSON 响应
     let reviewResult: OutlineReviewResult;

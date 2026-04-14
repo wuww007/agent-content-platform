@@ -5,6 +5,7 @@ import { lintTypeScript, lintPython } from '../../tools/code-linter.js';
 import { logger } from '../../core/logger.js';
 import { GenerationStatus, ReviewStage, ChapterAIGenerationStatus, SectionStatus } from '@prisma/client';
 import { getPrismaContext, hasPrismaContext } from '../../core/prisma-context.js';
+import { extractTextFromContent } from '../utils.js';
 import { createChapterReview } from './human-review.js';
 
 const MAX_REVISION_ATTEMPTS = 3;
@@ -122,7 +123,7 @@ async function validateSingleChapter(
     );
 
     const response = await (await getModel({ temperature: 0.2 })).invoke(prompt);
-    const content = response.content as string;
+    const content = extractTextFromContent(response.content);
 
     try {
       const codeBlockMatch = content.match(/```(?:json)?\s*([\s\S]*?)```/);
