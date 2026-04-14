@@ -1,0 +1,957 @@
+"use client";
+
+import { useState, useEffect, useCallback } from "react";
+import { useParams, useRouter } from "next/navigation";
+import Link from "next/link";
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardContent,
+  CardFooter,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge, BadgeProps } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
+import { ProgressBar } from "@/components/ui/progress-bar";
+import { GenerationLayout } from "@/components/generations/generation-layout";
+import { QuestionCard } from "@/components/generations/question-card";
+import { SchemeCard } from "@/components/generations/scheme-card";
+import { ResearchResultCard } from "@/components/generations/research-result-card";
+import { ChapterList } from "@/components/generations/chapter-list";
+import { StatusState } from "@/components/generations/status-state";
+
+interface Chapter {
+  id: string;
+  order: number;
+  title: string;
+  aiGenerationStatus: string;
+  revisionCount: number;
+}
+
+interface SearchResult {
+  title: string;
+  url: string;
+  snippet: string;
+  isOfficial: boolean;
+  domainScore: number;
+  sourceType: string;
+  matchedSource?: string;
+}
+
+interface ReviewData {
+  searchResults?: SearchResult[];
+  totalFound?: number;
+  selectedCount?: number;
+  officialCount?: number;
+  type?: string;
+  schemes?: TutorialScheme[];
+  questions?: ClarificationQuestion[];
+  chapterCount?: number;
+  chapters?: {
+    order: number;
+    title: string;
+    description: string;
+    estimatedReadTime: number;
+    keyPoints?: string[];
+  }[];
+  chapterIndex?: number;
+  chapterId?: string;
+  chapterTitle?: string;
+  chapterContent?: string;
+}
+
+interface ClarificationQuestion {
+  id: string;
+  text: string;
+  type: "single_choice" | "multiple_choice" | "text";
+  options?: { value: string; label: string }[];
+}
+
+interface TutorialScheme {
+  id: string;
+  title: string;
+  description: string;
+  targetAudience: string;
+  learningObjectives: string[];
+  estimatedDuration: string;
+  prerequisites: string[];
+  searchKeywords: string[];
+}
+
+interface GenerationDetail {
+  id: string;
+  topic: string;
+  targetAudience: string;
+  status: string;
+  createdAt: string;
+  courseId: string | null;
+  chapterCount: number;
+  currentReviewStage?: string;
+  courseStatus?: string;
+  readyChapterCount?: number;
+  totalChapterCount?: number;
+  isCourseGenerating?: boolean;
+  chapters: Chapter[];
+  skillDescription?: string;
+  pendingReview?: {
+    id: string;
+    stage: string;
+    reviewData: ReviewData;
+    action?: string;
+    comment?: string;
+    reviewedBy?: string;
+    reviewedAt?: string;
+    createdAt: string;
+  };
+  clarificationQuestions?: ClarificationQuestion[];
+  clarificationAnswers?: Record<string, string>;
+  proposedSchemes?: TutorialScheme[];
+}
+
+const restartOptions = [
+  { value: "RESEARCHING", label: "从研究开始（全新生成）" },
+  { value: "PLANNING", label: "从规划开始（跳过研究）" },
+  { value: "WRITING", label: "从写作开始（跳过研究、规划）" },
+  { value: "VALIDATING", label: "从验证开始（仅验证和审核）" },
+];
+
+const statusMap: Record<string, { label: string }> = {
+  RESEARCHING: { label: "研究中" },
+  PLANNING: { label: "规划中" },
+  WRITING: { label: "写作中" },
+  VALIDATING: { label: "验证中" },
+  PENDING_REVIEW: { label: "待审核" },
+  GENERATING_EXERCISES: { label: "生成练习中" },
+  APPROVED: { label: "已通过" },
+  REJECTED: { label: "已拒绝" },
+  FAILED: { label: "失败" },
+};
+
+const stageLabels: Record<string, string> = {
+  REQUIREMENT_CLARIFICATION: "需求澄清",
+  RESEARCH_REVIEW: "搜索结果审核",
+  OUTLINE_REVIEW: "大纲审核",
+  CHAPTER_REVIEW: "章节内容审核",
+  EXERCISE_REVIEW: "练习题审核",
+};
+
+const statusToBadgeVariant: Record<
+  string,
+  "blue" | "green" | "yellow" | "red" | "purple" | "pink" | "amber" | "indigo" | "gray"
+> = {
+  RESEARCHING: "blue",
+  PLANNING: "pink",
+  WRITING: "amber",
+  VALIDATING: "indigo",
+  PENDING_REVIEW: "yellow",
+  GENERATING_EXERCISES: "purple",
+  APPROVED: "green",
+  REJECTED: "red",
+  FAILED: "gray",
+};
+
+export default function GenerationDetailPage() {
+  const params = useParams();
+  const router = useRouter();
+  const id = params.id as string;
+
+  const [generation, setGeneration] = useState<GenerationDetail | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [reviewComment, setReviewComment] = useState("");
+  const [restartFrom, setRestartFrom] = useState<string>("RESEARCHING");
+  const [clarificationAnswers, setClarificationAnswers] = useState<
+    Record<string, string>
+  >({});
+  const [submittingClarification, setSubmittingClarification] = useState(false);
+  const [selectedSchemeId, setSelectedSchemeId] = useState<string | null>(null);
+  const [actionLoading, setActionLoading] = useState(false);
+  const [toast, setToast] = useState<{
+    message: string;
+    type: "success" | "error";
+  } | null>(null);
+
+  const showToast = (message: string, type: "success" | "error") => {
+    setToast({ message, type });
+  };
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 3000);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  const fetchGeneration = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/status/${id}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      setGeneration(data);
+    } catch {
+      showToast("加载详情失败", "error");
+    } finally {
+      setLoading(false);
+    }
+  }, [id]);
+
+  useEffect(() => {
+    fetchGeneration();
+    const terminalStatuses = ["APPROVED", "REJECTED", "FAILED"];
+    if (terminalStatuses.includes(generation?.status || "")) return;
+    const interval = setInterval(fetchGeneration, 10000);
+    return () => clearInterval(interval);
+  }, [fetchGeneration, generation?.status]);
+
+  const handleReview = async (action: "approve" | "reject" | "revise") => {
+    if (!generation) return;
+    const review = generation.pendingReview;
+    if (!review) {
+      showToast("没有待审核的内容", "error");
+      return;
+    }
+
+    const body: Record<string, string> = {
+      reviewId: review.id,
+      action:
+        action === "approve"
+          ? "APPROVE"
+          : action === "reject"
+            ? "REJECT"
+            : "REGENERATE",
+    };
+    if (reviewComment) body.comment = reviewComment;
+
+    setActionLoading(true);
+    try {
+      const res = await fetch(`/api/review/${generation.id}/submit-review`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+
+      if (res.ok) {
+        showToast(
+          action === "revise" ? "重新生成任务已创建" : "操作成功",
+          "success",
+        );
+        setReviewComment("");
+        setRestartFrom("RESEARCHING");
+        fetchGeneration();
+      } else if (res.status === 409) {
+        const data = await res.json();
+        showToast(data.error || "任务正在处理中，请稍后再试", "error");
+      } else {
+        const data = await res.json();
+        showToast(data.error || "操作失败", "error");
+      }
+    } catch {
+      showToast("网络错误", "error");
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleClarificationSubmit = async () => {
+    if (!generation) return;
+    const questions = generation.clarificationQuestions || [];
+    const unanswered = questions.filter((q) => !clarificationAnswers[q.id]);
+    if (unanswered.length > 0) {
+      showToast("请回答所有问题", "error");
+      return;
+    }
+
+    setSubmittingClarification(true);
+    try {
+      const res = await fetch(
+        `/api/generations/${generation.id}/clarification`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ answers: clarificationAnswers }),
+        },
+      );
+
+      if (res.ok) {
+        showToast("回答已提交", "success");
+        setClarificationAnswers({});
+        fetchGeneration();
+      } else {
+        const data = await res.json();
+        showToast(data.error || "提交失败", "error");
+      }
+    } catch {
+      showToast("网络错误", "error");
+    } finally {
+      setSubmittingClarification(false);
+    }
+  };
+
+  const handleClarificationSkip = async () => {
+    if (!generation) return;
+    if (
+      !confirm("确定要跳过需求澄清吗？AI 将基于现有信息继续生成。")
+    )
+      return;
+
+    setSubmittingClarification(true);
+    try {
+      const res = await fetch(
+        `/api/generations/${generation.id}/clarification`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ skip: true }),
+        },
+      );
+
+      if (res.ok) {
+        showToast("已跳过澄清", "success");
+        fetchGeneration();
+      } else {
+        const data = await res.json();
+        showToast(data.error || "操作失败", "error");
+      }
+    } catch {
+      showToast("网络错误", "error");
+    } finally {
+      setSubmittingClarification(false);
+    }
+  };
+
+  const handleSchemeSelect = async () => {
+    if (!generation || !selectedSchemeId) return;
+
+    setSubmittingClarification(true);
+    try {
+      const res = await fetch(
+        `/api/generations/${generation.id}/clarification/select`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ schemeId: selectedSchemeId }),
+        },
+      );
+
+      if (res.ok) {
+        showToast("方案已选择", "success");
+        setSelectedSchemeId(null);
+        fetchGeneration();
+      } else {
+        const data = await res.json();
+        showToast(data.error || "选择失败", "error");
+      }
+    } catch {
+      showToast("网络错误", "error");
+    } finally {
+      setSubmittingClarification(false);
+    }
+  };
+
+  const handleSchemeRegenerate = async () => {
+    if (!generation) return;
+    if (!confirm("确定要重新生成方案吗？当前方案将被丢弃。")) return;
+
+    setSubmittingClarification(true);
+    try {
+      const res = await fetch(
+        `/api/generations/${generation.id}/clarification/regenerate`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+        },
+      );
+
+      if (res.ok) {
+        showToast("正在重新生成方案...", "success");
+        fetchGeneration();
+      } else {
+        const data = await res.json();
+        showToast(data.error || "重新生成失败", "error");
+      }
+    } catch {
+      showToast("网络错误", "error");
+    } finally {
+      setSubmittingClarification(false);
+    }
+  };
+
+  const handleRetry = async () => {
+    if (!generation) return;
+    if (
+      !confirm(
+        `确定要从 "${restartOptions.find((o) => o.value === restartFrom)?.label}" 开始重试吗？`,
+      )
+    )
+      return;
+
+    setActionLoading(true);
+    try {
+      const res = await fetch(`/api/retry/${generation.id}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ restartFrom }),
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        showToast(data.message || "重试成功", "success");
+        setRestartFrom("RESEARCHING");
+        fetchGeneration();
+      } else if (res.status === 409) {
+        showToast(data.error || "任务正在处理中，请稍后再试", "error");
+      } else {
+        showToast(data.error || "重试失败", "error");
+      }
+    } catch {
+      showToast("网络错误", "error");
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!generation) return;
+    if (!confirm("确定要删除这个失败的任务吗？")) return;
+
+    try {
+      const res = await fetch(`/api/generations/${generation.id}`, {
+        method: "DELETE",
+      });
+
+      if (res.ok) {
+        showToast("删除成功", "success");
+        router.push("/");
+      } else {
+        const data = await res.json();
+        showToast(data.error || "删除失败", "error");
+      }
+    } catch {
+      showToast("网络错误", "error");
+    }
+  };
+
+  const handleForceResume = async () => {
+    if (!generation?.pendingReview) return;
+    if (!confirm("确定要强制继续流程吗？这会重新触发工作流执行。")) return;
+
+    setActionLoading(true);
+    try {
+      const res = await fetch(
+        `/api/admin/reviews/${generation.pendingReview.id}/action`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "FORCE_RESUME" }),
+        },
+      );
+
+      const data = await res.json();
+      if (res.ok) {
+        showToast(data.message || "已触发流程继续", "success");
+        fetchGeneration();
+      } else {
+        const data = await res.json();
+        showToast(data.error || "操作失败", "error");
+      }
+    } catch {
+      showToast("网络错误", "error");
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-gray-500">加载中...</div>
+      </div>
+    );
+  }
+
+  if (!generation) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-gray-500">任务不存在</div>
+      </div>
+    );
+  }
+
+  const stageLabel = generation.currentReviewStage
+    ? stageLabels[generation.currentReviewStage]
+    : statusMap[generation.status]?.label;
+
+  const stageToBadge: Record<string, string> = {
+    REQUIREMENT_CLARIFICATION: "yellow",
+    RESEARCH_REVIEW: "purple",
+    OUTLINE_REVIEW: "blue",
+    CHAPTER_REVIEW: "green",
+    EXERCISE_REVIEW: "amber",
+  };
+  const badgeVariant = generation.currentReviewStage
+    ? stageToBadge[generation.currentReviewStage]
+    : (statusToBadgeVariant[generation.status] || "gray");
+
+  return (
+    <>
+      {/* Toast */}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`fixed bottom-4 right-4 px-6 py-3 rounded-lg text-white z-50 transition-opacity ${
+            toast.type === "success" ? "bg-green-500" : "bg-red-500"
+          }`}
+        >
+          {toast.message}
+        </div>
+      )}
+
+      <GenerationLayout
+        backHref="/"
+        backLabel="返回首页"
+        title={generation.topic}
+        status={generation.status}
+        currentReviewStage={generation.currentReviewStage}
+        badge={
+          stageLabel
+            ? { label: stageLabel, variant: badgeVariant as BadgeProps["variant"] }
+            : undefined
+        }
+      >
+        {generation.isCourseGenerating && (
+          <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg flex items-center gap-2 mb-6">
+            <div className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+            <span className="text-sm text-amber-800">
+              课程正在生成中，请等待完成后再进行操作
+            </span>
+          </div>
+        )}
+
+        {/* Main Content */}
+        {renderMainContent()}
+      </GenerationLayout>
+    </>
+  );
+
+  function renderMainContent() {
+    const { status, currentReviewStage } = generation!;
+
+    // Centered status states
+    if (status === "APPROVED") {
+      return (
+        <Card>
+          <StatusState
+            icon={
+              <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+              </svg>
+            }
+            title="课程生成完成"
+            description="AI 已完成课程内容的生成，您可以在管理后台查看完整课程。"
+            actions={[
+              {
+                label: "查看课程",
+                variant: "primary",
+                onClick: () => router.push("/"),
+              },
+              {
+                label: "返回首页",
+                variant: "secondary",
+                onClick: () => router.push("/"),
+              },
+            ]}
+          />
+        </Card>
+      );
+    }
+
+    if (status === "REJECTED") {
+      return (
+        <Card>
+          <StatusState
+            icon={
+              <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            }
+            title="任务已拒绝"
+            description="该生成任务已被拒绝，如有需要可以重新创建。"
+            actions={[
+              {
+                label: "返回首页",
+                variant: "secondary",
+                onClick: () => router.push("/"),
+              },
+            ]}
+          />
+        </Card>
+      );
+    }
+
+    if (status === "FAILED") {
+      return (
+        <Card>
+          <StatusState
+            icon={
+              <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              </svg>
+            }
+            title="生成失败"
+            description="任务执行过程中出现错误，您可以选择重试或删除该任务。"
+            actions={[
+              {
+                label: "重试任务",
+                variant: "primary",
+                onClick: handleRetry,
+                disabled: generation!.isCourseGenerating,
+              },
+              {
+                label: "删除任务",
+                variant: "danger",
+                onClick: handleDelete,
+                disabled: generation!.isCourseGenerating,
+              },
+            ]}
+          />
+          <div className="px-6 pb-6">
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              选择重试起始步骤
+            </label>
+            <select
+              value={restartFrom}
+              onChange={(e) => setRestartFrom(e.target.value)}
+              disabled={generation!.isCourseGenerating}
+              className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm disabled:bg-gray-100"
+            >
+              {restartOptions.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </Card>
+      );
+    }
+
+    if (
+      [
+        "RESEARCHING",
+        "PLANNING",
+        "WRITING",
+        "VALIDATING",
+        "GENERATING_EXERCISES",
+      ].includes(status)
+    ) {
+      return (
+        <Card>
+          <StatusState
+            icon={
+              <svg className="w-8 h-8 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+            }
+            title={statusMap[status]?.label || "处理中"}
+            description="AI 正在生成课程内容，请耐心等待。您可以稍后返回查看进度。"
+          />
+          {generation!.totalChapterCount && generation!.totalChapterCount > 0 && (
+            <div className="px-6 pb-6">
+              <ProgressBar
+                value={generation!.readyChapterCount || 0}
+                max={generation!.totalChapterCount}
+                label={`章节进度 (${generation!.readyChapterCount || 0}/${generation!.totalChapterCount})`}
+                showPercentage
+              />
+            </div>
+          )}
+        </Card>
+      );
+    }
+
+    // Default: show info + chapters + stage-specific content
+    return (
+      <div className="space-y-6">
+        {/* Info Card */}
+        <Card>
+          <CardContent className="space-y-3 pt-6">
+            <div className="flex items-center gap-2">
+              <span className="w-20 text-gray-500">状态</span>
+              <Badge variant={badgeVariant as BadgeProps["variant"]}>
+                {stageLabel || generation!.status}
+              </Badge>
+            </div>
+            <div className="flex">
+              <span className="w-20 text-gray-500">主题</span>
+              <span className="text-gray-900">{generation!.topic}</span>
+            </div>
+            <div className="flex">
+              <span className="w-20 text-gray-500 shrink-0">技能描述</span>
+              <span className="text-gray-900 text-sm">
+                {generation!.skillDescription || "未提供"}
+              </span>
+            </div>
+            <div className="flex">
+              <span className="w-20 text-gray-500">受众</span>
+              <span className="text-gray-900">{generation!.targetAudience}</span>
+            </div>
+            <div className="flex">
+              <span className="w-20 text-gray-500">创建时间</span>
+              <span className="text-gray-900">
+                {new Date(generation!.createdAt).toLocaleString("zh-CN")}
+              </span>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Chapter List */}
+        {generation!.chapters?.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle>章节列表</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ChapterList chapters={generation!.chapters} />
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Pending Review or Stage-specific Content */}
+        {status === "PENDING_REVIEW" && currentReviewStage === "REQUIREMENT_CLARIFICATION" && (
+          <>
+            <Card>
+              <CardHeader>
+                <CardTitle>需求澄清</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {generation!.pendingReview?.reviewData?.type === "schemes" &&
+                generation!.pendingReview?.reviewData?.schemes ? (
+                  <div className="space-y-3">
+                    <p className="text-sm text-gray-600">
+                      请选择一个最符合您需求的教程方案：
+                    </p>
+                    {generation!.pendingReview.reviewData.schemes.map((scheme) => (
+                      <SchemeCard
+                        key={scheme.id}
+                        scheme={scheme}
+                        selected={selectedSchemeId === scheme.id}
+                        onSelect={() => setSelectedSchemeId(scheme.id)}
+                      />
+                    ))}
+                  </div>
+                ) : generation!.clarificationQuestions ? (
+                  <div className="space-y-4">
+                    <p className="text-sm text-gray-600">
+                      为了更准确地生成教程，请回答以下问题：
+                    </p>
+                    {generation!.clarificationQuestions.map((q) => (
+                      <QuestionCard
+                        key={q.id}
+                        question={q}
+                        value={clarificationAnswers[q.id] || ""}
+                        onChange={(value) =>
+                          setClarificationAnswers((prev) => ({
+                            ...prev,
+                            [q.id]: value,
+                          }))
+                        }
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-sm text-gray-500">加载中...</div>
+                )}
+              </CardContent>
+            </Card>
+            <CardFooter className="flex flex-col gap-3 p-0">
+              {generation!.pendingReview?.reviewData?.type !== "schemes" && (
+                <div className="flex gap-3 w-full">
+                  <Button
+                    variant="secondary"
+                    className="flex-1"
+                    onClick={handleClarificationSkip}
+                    disabled={submittingClarification || generation!.isCourseGenerating}
+                  >
+                    {submittingClarification ? "处理中..." : "跳过"}
+                  </Button>
+                  <Button
+                    variant="primary"
+                    className="flex-1"
+                    onClick={handleClarificationSubmit}
+                    disabled={submittingClarification || generation!.isCourseGenerating}
+                  >
+                    {submittingClarification ? "提交中..." : "提交回答"}
+                  </Button>
+                </div>
+              )}
+              {generation!.pendingReview?.reviewData?.type === "schemes" && (
+                <div className="flex gap-3 w-full">
+                  <Button
+                    variant="secondary"
+                    className="flex-1"
+                    onClick={handleSchemeRegenerate}
+                    disabled={submittingClarification || generation!.isCourseGenerating}
+                  >
+                    {submittingClarification ? "处理中..." : "重新生成"}
+                  </Button>
+                  <Button
+                    variant="primary"
+                    className="flex-1"
+                    onClick={handleSchemeSelect}
+                    disabled={
+                      submittingClarification ||
+                      !selectedSchemeId ||
+                      generation!.isCourseGenerating
+                    }
+                  >
+                    {submittingClarification ? "选择中..." : "确认选择"}
+                  </Button>
+                </div>
+              )}
+            </CardFooter>
+          </>
+        )}
+
+        {status === "PENDING_REVIEW" && currentReviewStage === "RESEARCH_REVIEW" && (
+          <>
+            <Card>
+              <CardHeader>
+                <CardTitle>搜索结果审核</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {generation!.pendingReview?.action === "APPROVE" && (
+                  <div className="p-3 bg-orange-50 border border-orange-200 rounded-lg">
+                    <p className="text-sm text-orange-700 mb-2">
+                      该审核已通过，但流程可能未继续
+                    </p>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={handleForceResume}
+                      disabled={generation!.isCourseGenerating}
+                    >
+                      强制继续流程
+                    </Button>
+                  </div>
+                )}
+                <div className="space-y-3">
+                  <div className="text-sm text-gray-500">
+                    共 {generation!.pendingReview?.reviewData?.totalFound || 0} 条搜索结果，
+                    选中{" "}
+                    {generation!.pendingReview?.reviewData?.searchResults?.length || 0} 条高质量来源
+                  </div>
+                  <div className="space-y-3 max-h-96 overflow-y-auto">
+                    {(generation!.pendingReview?.reviewData?.searchResults || []).map(
+                      (result, index) => (
+                        <ResearchResultCard key={index} result={result} />
+                      )
+                    )}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+            {renderReviewActions()}
+          </>
+        )}
+
+        {status === "PENDING_REVIEW" &&
+          ["OUTLINE_REVIEW", "CHAPTER_REVIEW", "EXERCISE_REVIEW"].includes(
+            currentReviewStage || ""
+          ) && (
+          <>
+            <Card>
+              <CardHeader>
+                <CardTitle>{stageLabels[currentReviewStage || ""] || "审核内容"}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {generation!.pendingReview?.action === "APPROVE" && (
+                  <div className="p-3 bg-orange-50 border border-orange-200 rounded-lg">
+                    <p className="text-sm text-orange-700 mb-2">
+                      该审核已通过，但流程可能未继续
+                    </p>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={handleForceResume}
+                      disabled={generation!.isCourseGenerating}
+                    >
+                      强制继续流程
+                    </Button>
+                  </div>
+                )}
+                <div className="text-sm text-gray-600 bg-gray-50 rounded-lg p-4">
+                  该阶段内容需要前往{" "}
+                  <Link
+                    href={`/admin/reviews/${generation!.pendingReview?.id}`}
+                    className="text-blue-600 hover:underline"
+                  >
+                    审核管理页面
+                  </Link>{" "}
+                  查看详情并操作。
+                </div>
+              </CardContent>
+            </Card>
+            {renderReviewActions()}
+          </>
+        )}
+      </div>
+    );
+  }
+
+  function renderReviewActions() {
+    if (!generation?.pendingReview || generation.pendingReview.action) return null;
+
+    return (
+      <CardFooter className="flex flex-col gap-3 p-0">
+        <Textarea
+          value={reviewComment}
+          onChange={(e) => setReviewComment(e.target.value)}
+          placeholder="审核意见（重新生成时必填）"
+          rows={3}
+        />
+        <div className="flex gap-3 w-full">
+          <Button
+            variant="success"
+            className="flex-1"
+            onClick={() => handleReview("approve")}
+            disabled={actionLoading || generation.isCourseGenerating}
+          >
+            {actionLoading ? "处理中..." : "通过"}
+          </Button>
+          <Button
+            variant="danger"
+            className="flex-1"
+            onClick={() => handleReview("reject")}
+            disabled={actionLoading || generation.isCourseGenerating}
+          >
+            {actionLoading ? "处理中..." : "拒绝"}
+          </Button>
+        </div>
+        <div className="flex gap-3 w-full">
+          <select
+            value={restartFrom}
+            onChange={(e) => setRestartFrom(e.target.value)}
+            disabled={actionLoading || generation.isCourseGenerating}
+            className="flex-1 px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm disabled:bg-gray-100"
+          >
+            {restartOptions.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+          <Button
+            variant="primary"
+            className="flex-1"
+            onClick={() => handleReview("revise")}
+            disabled={actionLoading || generation.isCourseGenerating}
+          >
+            {actionLoading ? "处理中..." : "重新生成"}
+          </Button>
+        </div>
+      </CardFooter>
+    );
+  }
+}
+
+

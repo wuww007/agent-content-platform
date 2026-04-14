@@ -11,6 +11,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/ui/page-header";
+import { Textarea } from "@/components/ui/textarea";
+import { ReviewNav } from "@/components/admin/review-nav";
+import { ChapterTabs } from "@/components/admin/chapter-tabs";
+import { ExerciseCard } from "@/components/admin/exercise-card";
 
 interface Chapter {
   id: string;
@@ -37,6 +41,18 @@ interface ChapterOutline {
   keyPoints?: string[];
 }
 
+interface Exercise {
+  id: string;
+  question: string;
+  type: "single_choice" | "multiple_choice" | "fill_blank" | "code";
+  options?: string[];
+  answer: string;
+  explanation?: string;
+  difficulty: "easy" | "medium" | "hard";
+  relatedChapterOrder?: number;
+  relatedChapterTitle?: string;
+}
+
 interface ChapterReviewData {
   chapterIndex?: number;
   chapterId?: string;
@@ -53,6 +69,7 @@ interface ReviewData {
   chapterId?: string;
   chapterTitle?: string;
   chapterContent?: string;
+  exercises?: Exercise[];
 }
 
 interface Review {
@@ -73,6 +90,11 @@ interface Review {
   };
 }
 
+interface PendingReviewSummary {
+  id: string;
+  stage: string;
+}
+
 const stageLabels: Record<string, string> = {
   REQUIREMENT_CLARIFICATION: "需求澄清",
   RESEARCH_REVIEW: "搜索结果审核",
@@ -90,6 +112,9 @@ export default function ReviewDetailPage() {
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
   const [comment, setComment] = useState("");
+  const [pendingReviews, setPendingReviews] = useState<PendingReviewSummary[]>([]);
+  const [pendingLoading, setPendingLoading] = useState(true);
+  const [activeChapterId, setActiveChapterId] = useState<string | undefined>();
 
   const fetchReview = useCallback(async () => {
     try {
@@ -103,9 +128,42 @@ export default function ReviewDetailPage() {
     }
   }, [id]);
 
+  const fetchPendingReviews = useCallback(async () => {
+    if (!review) return;
+    setPendingLoading(true);
+    try {
+      const res = await fetch(
+        `/api/admin/reviews?stage=${review.stage}&status=pending`
+      );
+      const data = await res.json();
+      setPendingReviews(data.reviews || []);
+    } catch (_error) {
+      console.error("Failed to fetch pending reviews:", _error);
+    } finally {
+      setPendingLoading(false);
+    }
+  }, [review]);
+
   useEffect(() => {
     fetchReview();
   }, [fetchReview]);
+
+  useEffect(() => {
+    fetchPendingReviews();
+  }, [fetchPendingReviews]);
+
+  useEffect(() => {
+    if (review?.reviewData?.chapterId) {
+      setActiveChapterId(review.reviewData.chapterId);
+    }
+  }, [review?.reviewData?.chapterId]);
+
+  const currentIndex = pendingReviews.findIndex((r) => r.id === id);
+  const prevId = currentIndex > 0 ? pendingReviews[currentIndex - 1].id : null;
+  const nextId =
+    currentIndex >= 0 && currentIndex < pendingReviews.length - 1
+      ? pendingReviews[currentIndex + 1].id
+      : null;
 
   const handleAction = async (action: "APPROVE" | "REJECT" | "REGENERATE") => {
     if (!review) return;
@@ -196,6 +254,18 @@ export default function ReviewDetailPage() {
         />
       </div>
 
+      {/* Pagination Nav */}
+      {!pendingLoading && pendingReviews.length > 0 && (
+        <div className="mb-6">
+          <ReviewNav
+            prevId={prevId}
+            nextId={nextId}
+            currentIndex={currentIndex === -1 ? 0 : currentIndex}
+            total={pendingReviews.length}
+          />
+        </div>
+      )}
+
       {/* Generation Info */}
       <Card className="mb-6">
         <CardHeader>
@@ -220,7 +290,9 @@ export default function ReviewDetailPage() {
         <CardHeader>
           <CardTitle>审核内容</CardTitle>
         </CardHeader>
-        <CardContent>{renderReviewContent(review)}</CardContent>
+        <CardContent>
+          {renderReviewContent(review, activeChapterId, setActiveChapterId)}
+        </CardContent>
       </Card>
 
       {/* Action Section */}
@@ -230,12 +302,12 @@ export default function ReviewDetailPage() {
             <CardTitle>审核操作</CardTitle>
           </CardHeader>
           <CardContent>
-            <textarea
+            <Textarea
               value={comment}
               onChange={(e) => setComment(e.target.value)}
               placeholder="审核意见（重新生成时必填）"
               aria-label="审核意见"
-              className="w-full px-3 py-2 border rounded-lg mb-4 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="mb-4"
               rows={4}
             />
 
@@ -339,7 +411,11 @@ export default function ReviewDetailPage() {
   );
 }
 
-function renderReviewContent(review: Review) {
+function renderReviewContent(
+  review: Review,
+  activeChapterId: string | undefined,
+  setActiveChapterId: (id: string) => void
+) {
   const { stage, reviewData, generation } = review;
 
   switch (stage) {
@@ -348,17 +424,20 @@ function renderReviewContent(review: Review) {
     case "OUTLINE_REVIEW":
       return <OutlineReviewContent data={reviewData} />;
     case "CHAPTER_REVIEW":
-      return <ChapterReviewContent data={reviewData} chapters={generation.chapters} />;
+      return (
+        <ChapterReviewContent
+          data={reviewData}
+          chapters={generation.chapters}
+          activeChapterId={activeChapterId}
+          onChapterSelect={setActiveChapterId}
+        />
+      );
+    case "EXERCISE_REVIEW":
+      return <ExerciseReviewContent data={reviewData} />;
     case "REQUIREMENT_CLARIFICATION":
       return (
         <div className="text-sm text-gray-600">
           此任务处于需求澄清阶段，请引导用户在任务详情页完成澄清。
-        </div>
-      );
-    case "EXERCISE_REVIEW":
-      return (
-        <div className="text-sm text-gray-600">
-          练习题审核内容请查看关联的审核数据。
         </div>
       );
     default:
@@ -462,56 +541,76 @@ function OutlineReviewContent({ data }: { data: ReviewData }) {
   );
 }
 
+function ExerciseReviewContent({ data }: { data: ReviewData }) {
+  const exercises = data?.exercises || [];
+
+  return (
+    <div>
+      <div className="mb-4 text-sm text-gray-500">
+        共 {exercises.length} 道练习题
+      </div>
+      <div className="space-y-4 max-h-[600px] overflow-y-auto pr-2">
+        {exercises.map((exercise, index) => (
+          <ExerciseCard
+            key={exercise.id || index}
+            exercise={exercise}
+            index={index}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function ChapterReviewContent({
   data,
   chapters,
+  activeChapterId,
+  onChapterSelect,
 }: {
   data: ChapterReviewData;
   chapters?: Chapter[];
+  activeChapterId?: string;
+  onChapterSelect?: (id: string) => void;
 }) {
   const currentChapterIndex = data?.chapterIndex ?? 0;
   const currentChapterId = data?.chapterId;
+  const effectiveChapterId = activeChapterId || currentChapterId;
 
   // 按 order 排序章节
   const sortedChapters = chapters
     ? [...chapters].sort((a, b) => a.order - b.order)
     : [];
 
+  const activeChapter = sortedChapters.find((c) => c.id === effectiveChapterId);
+
   return (
     <div>
-      {/* 章节导航列表 */}
-      <div className="mb-6">
-        <h4 className="text-sm font-medium text-gray-700 mb-3">
-          章节列表（共 {sortedChapters.length} 章）
-        </h4>
-        <div className="flex flex-wrap gap-2">
-          {sortedChapters.map((chapter) => {
-            const isCurrent =
-              chapter.id === currentChapterId ||
-              chapter.order === currentChapterIndex;
-            return (
-              <a
-                key={chapter.id}
-                href={`#chapter-${chapter.id}`}
-              >
-                <Button
-                  variant={isCurrent ? "primary" : "outline"}
-                  size="sm"
-                >
-                  第{chapter.order}章 {chapter.title}
-                </Button>
-              </a>
-            );
-          })}
+      {/* 章节导航标签 */}
+      {sortedChapters.length > 0 && (
+        <div className="mb-6">
+          <h4 className="text-sm font-medium text-gray-700 mb-3">
+            章节列表（共 {sortedChapters.length} 章）
+          </h4>
+          <ChapterTabs
+            chapters={sortedChapters.map((c) => ({
+              id: c.id,
+              order: c.order,
+              title: c.title,
+            }))}
+            activeId={effectiveChapterId}
+            onSelect={onChapterSelect}
+          />
         </div>
-      </div>
+      )}
 
       {/* 当前审核章节内容 */}
-      <div id={`chapter-${currentChapterId}`} className="scroll-mt-4">
+      <div id={`chapter-${effectiveChapterId}`} className="scroll-mt-4">
         <div className="mb-4 flex items-center gap-2">
           <Badge variant="blue">当前审核</Badge>
           <h3 className="font-medium text-gray-900">
-            第{currentChapterIndex + 1}章：{data?.chapterTitle || "章节内容"}
+            第{activeChapter?.order ?? currentChapterIndex + 1}章：
+            {activeChapter?.title || data?.chapterTitle || "章节内容"}
           </h3>
         </div>
         <div className="prose prose-sm max-w-none bg-gray-50 rounded-lg border p-6 overflow-auto max-h-96">
