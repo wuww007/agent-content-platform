@@ -331,6 +331,72 @@ describe('validatorNode', () => {
     });
   });
 
+  describe('章节校验模式状态更新', () => {
+    const mockCourseId = 'course-123';
+    const mockMultiChapters = [
+      { ...mockChapters[0], id: 'ch-1', courseId: mockCourseId },
+      { ...mockChapters[0], id: 'ch-2', order: 2, courseId: mockCourseId },
+    ];
+
+    beforeEach(() => {
+      prismaMock.chapter.findMany.mockResolvedValue(mockMultiChapters as any);
+      prismaMock.searchResult.findMany.mockResolvedValue([]);
+      prismaMock.chapter.update.mockResolvedValue({} as any);
+      prismaMock.course.update.mockResolvedValue({} as any);
+      prismaMock.tutorialGeneration.update.mockResolvedValue({} as any);
+    });
+
+    it('非最后一章通过校验时也应将 course.aiGenerationStatus 设为 READY', async () => {
+      const state = {
+        ...baseState,
+        writingPhase: 'validatingChapter' as const,
+        currentChapterIndex: 0,
+      };
+
+      const result = await validatorNode(state);
+
+      expect(result.status).toBe(GenerationStatus.PENDING_REVIEW);
+      expect(prismaMock.course.update).toHaveBeenCalledWith({
+        where: { id: mockCourseId },
+        data: { aiGenerationStatus: 'READY' },
+      });
+    });
+
+    it('最后一章通过校验时也应将 course.aiGenerationStatus 设为 READY', async () => {
+      const state = {
+        ...baseState,
+        writingPhase: 'validatingChapter' as const,
+        currentChapterIndex: 1,
+      };
+
+      const result = await validatorNode(state);
+
+      expect(result.status).toBe(GenerationStatus.PENDING_REVIEW);
+      expect(prismaMock.course.update).toHaveBeenCalledWith({
+        where: { id: mockCourseId },
+        data: { aiGenerationStatus: 'READY' },
+      });
+    });
+
+    it('校验失败需要重写时不应调用 course.update', async () => {
+      prismaMock.chapter.findMany.mockResolvedValue([
+        { ...mockChapters[0], id: 'ch-1', courseId: mockCourseId, validationIssues: [{ type: 'accuracy', severity: 'error', description: 'Error', suggestion: 'Fix' }] },
+        { ...mockChapters[0], id: 'ch-2', order: 2, courseId: mockCourseId },
+      ] as any);
+
+      const state = {
+        ...baseState,
+        writingPhase: 'validatingChapter' as const,
+        currentChapterIndex: 0,
+      };
+
+      const result = await validatorNode(state);
+
+      expect(result.status).toBe(GenerationStatus.WRITING);
+      expect(prismaMock.course.update).not.toHaveBeenCalled();
+    });
+  });
+
   describe('多章节验证', () => {
     const mockMultiChapters = [
       { ...mockChapters[0], id: 'ch-1' },
