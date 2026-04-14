@@ -63,6 +63,18 @@ export default function ReviewsPage() {
     fetchReviews();
   }, [fetchReviews]);
 
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        fetchReviews();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [fetchReviews]);
+
   const getReviewSummary = (review: Review) => {
     const { stage, reviewData } = review;
 

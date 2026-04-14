@@ -234,7 +234,7 @@ export function createTutorialGraph(prisma: PrismaClient) {
     .addEdge("planner", "plannerReviewer")
     .addConditionalEdges("plannerReviewer", shouldContinueReview, {
       approve: "writer",
-      revise: "planner",
+      humanReview: "humanReview",
     })
     .addConditionalEdges("writer", shouldContinueWriting, {
       outline: "writer",

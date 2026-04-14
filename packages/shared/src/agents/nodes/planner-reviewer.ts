@@ -5,38 +5,35 @@ import { logger } from '../../core/logger.js';
 import { outlineReviewSchema, OutlineReviewResult } from '../schemas/reviewer.js';
 import { getPrismaContext, hasPrismaContext } from '../../core/prisma-context.js';
 
-// 最大重试次数
+// 最大重试次数（仅用于统计，不再用于强制通过）
 const MAX_REVIEW_ATTEMPTS = 3;
 
 export function shouldContinueReview(
   state: TutorialGenState
-): 'approve' | 'revise' | 'reject' {
-  // 检查重试次数
-  const reviewAttempts = state.revisionAttempts['outline_review'] || 0;
-
-  if (reviewAttempts >= MAX_REVIEW_ATTEMPTS) {
-    logger.warn(
-      { generationId: state.generationId, attempts: reviewAttempts },
-      'Max outline review attempts reached, proceeding anyway'
-    );
-    return 'approve';
-  }
-
+): 'approve' | 'humanReview' {
   // 检查审阅结果（存储在状态中）
   const reviewResult = state.reviewResult;
   if (!reviewResult) {
-    // 还没有审阅结果，需要审阅
-    return 'revise';
+    // 还没有审阅结果，提交给人工审核
+    logger.warn(
+      { generationId: state.generationId },
+      'No review result available, routing to human review'
+    );
+    return 'humanReview';
   }
 
   if (reviewResult.isValid) {
     return 'approve';
   }
 
-  // 有 error 级别的问题，需要重新设计
+  // 有 error 级别的问题，AI 无法自动修复，需要人工审核
   const hasErrors = reviewResult.issues.some((i) => i.severity === 'error');
   if (hasErrors) {
-    return 'revise';
+    logger.info(
+      { generationId: state.generationId, issueCount: reviewResult.issues.length },
+      'Outline has errors, routing to human review'
+    );
+    return 'humanReview';
   }
 
   // 只有 warnings，可以通过

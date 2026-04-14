@@ -488,7 +488,7 @@ export default function GenerationDetailPage() {
     EXERCISE_REVIEW: "amber",
   };
   const badgeVariant = generation.currentReviewStage
-    ? stageToBadge[generation.currentReviewStage]
+    ? (stageToBadge[generation.currentReviewStage] || "gray")
     : (statusToBadgeVariant[generation.status] || "gray");
 
   return (
@@ -514,7 +514,7 @@ export default function GenerationDetailPage() {
         currentReviewStage={generation.currentReviewStage}
         badge={
           stageLabel
-            ? { label: stageLabel, variant: badgeVariant as BadgeProps["variant"] }
+            ? { label: stageLabel, variant: badgeVariant as NonNullable<BadgeProps["variant"]> }
             : undefined
         }
       >
@@ -891,7 +891,6 @@ export default function GenerationDetailPage() {
                 </div>
               </CardContent>
             </Card>
-            {renderReviewActions()}
           </>
         )}
       </div>

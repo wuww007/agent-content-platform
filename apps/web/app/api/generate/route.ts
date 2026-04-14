@@ -72,7 +72,7 @@ export async function POST(request: NextRequest) {
     requestLogger.info({ generationId: generation.id }, 'Queued generation job');
 
     return NextResponse.json({
-      id: generation.id,
+      generationId: generation.id,
       status: generation.status,
       message: 'Tutorial generation started',
     }, { status: 202 });

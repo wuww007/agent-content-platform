@@ -405,7 +405,7 @@ async function handleRegenerate(
 
   return {
     status: backToStatus,
-    currentReviewStage: undefined,
+    currentReviewStage: review.stage,
     pendingReviewId: undefined,
     reviewFeedback: review.comment || undefined,
   };
