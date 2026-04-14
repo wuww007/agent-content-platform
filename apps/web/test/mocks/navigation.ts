@@ -1,23 +1,27 @@
 import { vi } from 'vitest';
 
 export const mockPush = vi.fn();
-export const mockRefresh = vi.fn();
+export let mockParams: Record<string, string> = {};
+
+export function setMockParams(params: Record<string, string>) {
+  mockParams = params;
+}
 
 export function resetNavigationMocks() {
   mockPush.mockClear();
-  mockRefresh.mockClear();
+  mockParams = {};
 }
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
     push: mockPush,
-    refresh: mockRefresh,
+    refresh: vi.fn(),
     back: vi.fn(),
     forward: vi.fn(),
     replace: vi.fn(),
     prefetch: vi.fn(),
   }),
-  useParams: () => ({}),
+  useParams: () => mockParams,
   usePathname: () => '/',
   useSearchParams: () => new URLSearchParams(),
 }));
