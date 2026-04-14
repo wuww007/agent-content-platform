@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import { render } from '../utils/render-page';
 import { server } from '../mocks/server';
@@ -6,13 +6,17 @@ import { http, HttpResponse } from 'msw';
 import { setGenerationsResponse, setWorkerHealthy } from '../mocks/handlers';
 import Home from '../../app/page';
 
-// Mock confirm
-global.confirm = vi.fn(() => true);
-
 describe('Home Page', () => {
+  const originalConfirm = global.confirm;
+
   beforeEach(() => {
     setGenerationsResponse([]);
     setWorkerHealthy(true);
+    global.confirm = vi.fn(() => true);
+  });
+
+  afterEach(() => {
+    global.confirm = originalConfirm;
   });
 
   it('shows loading state initially', () => {

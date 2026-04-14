@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import { render } from '../../../utils/render-page';
 import { setStatusResponse } from '../../../mocks/handlers';
@@ -6,20 +6,17 @@ import { mockPush, setMockParams, resetNavigationMocks } from '../../../mocks/na
 import { createGeneration, createClarificationQuestion } from '../../../mocks/factories';
 import GenerationDetailPage from '../../../../app/generations/[id]/page';
 
-global.confirm = vi.fn(() => true);
-
 describe('GenerationDetail Page', () => {
+  const originalConfirm = global.confirm;
+
   beforeEach(() => {
     resetNavigationMocks();
     setMockParams({ id: 'gen-1' });
+    global.confirm = vi.fn(() => true);
   });
 
-  it('shows loading state', () => {
-    // 默认 statusResponse 会被返回，无法单独测 loading
-    // 通过设置一个延迟响应来测 loading（可选，先做存在/不存在）
-    render(<GenerationDetailPage />);
-    // 由于 fetch 是同步 mock 返回，loading 一闪而过，难以断言
-    // 此用例改为断言最终渲染内容
+  afterEach(() => {
+    global.confirm = originalConfirm;
   });
 
   it('shows completed state for APPROVED', async () => {
