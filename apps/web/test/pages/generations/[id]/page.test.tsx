@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import { render } from '../../../utils/render-page';
-import { setStatusResponse } from '../../../mocks/handlers';
+import { setStatusResponse, setStatusResponseQueue } from '../../../mocks/handlers';
 import { mockPush, setMockParams, resetNavigationMocks } from '../../../mocks/navigation';
 import { createGeneration, createClarificationQuestion } from '../../../mocks/factories';
 import GenerationDetailPage from '../../../../app/generations/[id]/page';
@@ -63,6 +63,103 @@ describe('GenerationDetail Page', () => {
     await user.click(screen.getByText('跳过'));
     await waitFor(() => {
       expect(screen.getByText('已跳过澄清')).toBeInTheDocument();
+    });
+  });
+
+  it('shows loading state immediately after submitting clarification answers', async () => {
+    setStatusResponse(
+      createGeneration({
+        status: 'PENDING_REVIEW',
+        currentReviewStage: 'REQUIREMENT_CLARIFICATION',
+        clarificationQuestions: [createClarificationQuestion()],
+      })
+    );
+    const { user } = render(<GenerationDetailPage />);
+    await waitFor(() => {
+      expect(screen.getByText('你是否有 React 基础？')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByText('有'));
+    await user.click(screen.getByText('提交回答'));
+    await waitFor(() => {
+      expect(screen.getByText('AI 正在根据您的回答生成教程方案，请稍候...')).toBeInTheDocument();
+    });
+  });
+
+  it('infers processing state from server data when clarification answers exist but schemes are not ready', async () => {
+    setStatusResponse(
+      createGeneration({
+        status: 'PENDING_REVIEW',
+        currentReviewStage: 'REQUIREMENT_CLARIFICATION',
+        clarificationQuestions: [createClarificationQuestion()],
+        clarificationAnswers: { q1: 'yes' },
+      })
+    );
+    render(<GenerationDetailPage />);
+    await waitFor(() => {
+      expect(screen.getByText('AI 正在根据您的回答生成教程方案，请稍候...')).toBeInTheDocument();
+    });
+  });
+
+  it('shows loading state immediately after skipping clarification', async () => {
+    setStatusResponse(
+      createGeneration({
+        status: 'PENDING_REVIEW',
+        currentReviewStage: 'REQUIREMENT_CLARIFICATION',
+        clarificationQuestions: [createClarificationQuestion()],
+      })
+    );
+    const { user } = render(<GenerationDetailPage />);
+    await waitFor(() => {
+      expect(screen.getByText('你是否有 React 基础？')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByText('跳过'));
+    await waitFor(() => {
+      expect(screen.getByText('AI 正在根据您的回答生成教程方案，请稍候...')).toBeInTheDocument();
+    });
+  });
+
+  it('exits loading state when server advances to schemes', async () => {
+    setStatusResponseQueue([
+      createGeneration({
+        status: 'PENDING_REVIEW',
+        currentReviewStage: 'REQUIREMENT_CLARIFICATION',
+        clarificationQuestions: [createClarificationQuestion()],
+        clarificationAnswers: { q1: 'yes' },
+      }),
+      createGeneration({
+        status: 'PENDING_REVIEW',
+        currentReviewStage: 'REQUIREMENT_CLARIFICATION',
+        pendingReview: {
+          id: 'rev-1',
+          stage: 'REQUIREMENT_CLARIFICATION',
+          reviewData: {
+            type: 'schemes',
+            schemes: [
+              {
+                id: 'scheme-1',
+                title: '基础方案',
+                description: '适合初学者',
+                targetAudience: '初学者',
+                learningObjectives: ['掌握基础'],
+                estimatedDuration: '2小时',
+                prerequisites: [],
+                searchKeywords: [],
+              },
+            ],
+          },
+          createdAt: '2024-01-15T08:00:00.000Z',
+        },
+      }),
+    ]);
+    render(<GenerationDetailPage />);
+    await waitFor(() => {
+      expect(screen.getByText('AI 正在根据您的回答生成教程方案，请稍候...')).toBeInTheDocument();
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('请选择一个最符合您需求的教程方案')).toBeInTheDocument();
     });
   });
 

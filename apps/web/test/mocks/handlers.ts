@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw';
 import { createGeneration } from './factories';
 
 let statusResponse: any = createGeneration();
+let statusResponseQueue: any[] = [];
 let generationsResponse: any[] = [];
 let workerHealthy = true;
 let reviewResponse: any = null;
@@ -12,6 +13,11 @@ export function setReviewResponse(data: any) {
 
 export function setStatusResponse(data: any) {
   statusResponse = data;
+  statusResponseQueue = [];
+}
+
+export function setStatusResponseQueue(queue: any[]) {
+  statusResponseQueue = queue;
 }
 
 export function setGenerationsResponse(data: any[]) {
@@ -35,6 +41,10 @@ export const handlers = [
   }),
 
   http.get('/api/status/:id', () => {
+    if (statusResponseQueue.length > 0) {
+      const response = statusResponseQueue.shift();
+      return HttpResponse.json(response);
+    }
     return HttpResponse.json(statusResponse);
   }),
 

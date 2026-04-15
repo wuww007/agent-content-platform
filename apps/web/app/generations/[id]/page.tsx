@@ -169,10 +169,20 @@ export default function GenerationDetailPage() {
   const [submittingClarification, setSubmittingClarification] = useState(false);
   const [selectedSchemeId, setSelectedSchemeId] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
+  const [processingAfterClarification, setProcessingAfterClarification] = useState(false);
   const [toast, setToast] = useState<{
     message: string;
     type: "success" | "error";
   } | null>(null);
+
+  // 从服务端数据推断是否正在处理澄清答案（兼容刷新页面场景）
+  const isProcessingClarification =
+    processingAfterClarification ||
+    (!!generation?.clarificationAnswers &&
+      Object.keys(generation.clarificationAnswers).length > 0 &&
+      generation?.currentReviewStage === "REQUIREMENT_CLARIFICATION" &&
+      generation?.pendingReview?.reviewData?.type !== "schemes" &&
+      generation?.status === "PENDING_REVIEW");
 
   const showToast = (message: string, type: "success" | "error") => {
     setToast({ message, type });
@@ -190,12 +200,25 @@ export default function GenerationDetailPage() {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       setGeneration(data);
+
+      // 如果澄清答案已提交且后端已推进到下一阶段，重置处理中状态
+      if (processingAfterClarification) {
+        const hasSchemes =
+          data.pendingReview?.reviewData?.type === "schemes" ||
+          data.proposedSchemes?.length > 0;
+        const stageAdvanced =
+          data.currentReviewStage !== "REQUIREMENT_CLARIFICATION" ||
+          data.status !== "PENDING_REVIEW";
+        if (hasSchemes || stageAdvanced) {
+          setProcessingAfterClarification(false);
+        }
+      }
     } catch {
       showToast("加载详情失败", "error");
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, processingAfterClarification]);
 
   useEffect(() => {
     fetchGeneration();
@@ -277,6 +300,7 @@ export default function GenerationDetailPage() {
       if (res.ok) {
         showToast("回答已提交", "success");
         setClarificationAnswers({});
+        setProcessingAfterClarification(true);
         fetchGeneration();
       } else {
         const data = await res.json();
@@ -309,6 +333,7 @@ export default function GenerationDetailPage() {
 
       if (res.ok) {
         showToast("已跳过澄清", "success");
+        setProcessingAfterClarification(true);
         fetchGeneration();
       } else {
         const data = await res.json();
@@ -714,51 +739,65 @@ export default function GenerationDetailPage() {
         {/* Pending Review or Stage-specific Content */}
         {status === "PENDING_REVIEW" && currentReviewStage === "REQUIREMENT_CLARIFICATION" && (
           <>
-            <Card>
-              <CardHeader>
-                <CardTitle>需求澄清</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {generation!.pendingReview?.reviewData?.type === "schemes" &&
-                generation!.pendingReview?.reviewData?.schemes ? (
-                  <div className="space-y-3">
-                    <h3 className="text-lg font-semibold text-gray-900">
-                      请选择一个最符合您需求的教程方案
-                    </h3>
-                    {generation!.pendingReview.reviewData.schemes.map((scheme) => (
-                      <SchemeCard
-                        key={scheme.id}
-                        scheme={scheme}
-                        selected={selectedSchemeId === scheme.id}
-                        onSelect={() => setSelectedSchemeId(scheme.id)}
-                      />
-                    ))}
-                  </div>
-                ) : generation!.clarificationQuestions ? (
-                  <div className="space-y-4">
-                    <p className="text-sm text-gray-600">
-                      为了更准确地生成教程，请回答以下问题
-                    </p>
-                    {generation!.clarificationQuestions.map((q) => (
-                      <QuestionCard
-                        key={q.id}
-                        question={q}
-                        value={clarificationAnswers[q.id] || ""}
-                        onChange={(value) =>
-                          setClarificationAnswers((prev) => ({
-                            ...prev,
-                            [q.id]: value,
-                          }))
-                        }
-                      />
-                    ))}
-                  </div>
-                ) : (
-                  <div className="text-sm text-gray-500">加载中...</div>
-                )}
-              </CardContent>
-            </Card>
-            <CardFooter className="flex flex-col gap-3 p-0">
+            {isProcessingClarification ? (
+              <Card>
+                <StatusState
+                  icon={
+                    <svg className="w-8 h-8 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                  }
+                  title="处理中"
+                  description="AI 正在根据您的回答生成教程方案，请稍候..."
+                />
+              </Card>
+            ) : (
+              <>
+                <Card>
+                  <CardHeader>
+                    <CardTitle>需求澄清</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    {generation!.pendingReview?.reviewData?.type === "schemes" &&
+                    generation!.pendingReview?.reviewData?.schemes ? (
+                      <div className="space-y-3">
+                        <h3 className="text-lg font-semibold text-gray-900">
+                          请选择一个最符合您需求的教程方案
+                        </h3>
+                        {generation!.pendingReview.reviewData.schemes.map((scheme) => (
+                          <SchemeCard
+                            key={scheme.id}
+                            scheme={scheme}
+                            selected={selectedSchemeId === scheme.id}
+                            onSelect={() => setSelectedSchemeId(scheme.id)}
+                          />
+                        ))}
+                      </div>
+                    ) : generation!.clarificationQuestions ? (
+                      <div className="space-y-4">
+                        <p className="text-sm text-gray-600">
+                          为了更准确地生成教程，请回答以下问题
+                        </p>
+                        {generation!.clarificationQuestions.map((q) => (
+                          <QuestionCard
+                            key={q.id}
+                            question={q}
+                            value={clarificationAnswers[q.id] || ""}
+                            onChange={(value) =>
+                              setClarificationAnswers((prev) => ({
+                                ...prev,
+                                [q.id]: value,
+                              }))
+                            }
+                          />
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-sm text-gray-500">加载中...</div>
+                    )}
+                  </CardContent>
+                </Card>
+                <CardFooter className="flex flex-col gap-3 p-0">
               {generation!.pendingReview?.reviewData?.type !== "schemes" && (
                 <div className="flex gap-3 w-full">
                   <Button
@@ -806,6 +845,8 @@ export default function GenerationDetailPage() {
             </CardFooter>
           </>
         )}
+      </>
+    )}
 
         {status === "PENDING_REVIEW" && currentReviewStage === "RESEARCH_REVIEW" && (
           <>
