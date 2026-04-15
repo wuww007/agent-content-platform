@@ -1,4 +1,4 @@
-import { TutorialGenState } from '../state.js';
+import { TutorialGenState, WritingPhase } from '../state.js';
 import { logger } from '../../core/logger.js';
 import { ReviewStage, ReviewAction, GenerationStatus, ChapterAIGenerationStatus } from '@prisma/client';
 import { getPrismaContext, hasPrismaContext } from '../../core/prisma-context.js';
@@ -363,27 +363,47 @@ async function handleRegenerate(
 
     case ReviewStage.CHAPTER_REVIEW:
       backToStatus = GenerationStatus.WRITING;
-      // 重置当前章节状态以便重新生成
-      await getPrismaContext().chapter.updateMany({
-        where: {
-          generationId: state.generationId,
-          order: state.currentChapterIndex,
-        },
-        data: {
-          content: '',
-          aiGenerationStatus: 'OUTLINE',
-        },
-      });
-      // 删除该章节的sections
+
       const chapter = await getPrismaContext().chapter.findFirst({
         where: {
           generationId: state.generationId,
           order: state.currentChapterIndex,
         },
       });
+
       if (chapter) {
-        await getPrismaContext().section.deleteMany({
+        const existingSections = await getPrismaContext().section.findMany({
           where: { chapterId: chapter.id },
+        });
+
+        if (existingSections.length > 0) {
+          await getPrismaContext().section.updateMany({
+            where: { chapterId: chapter.id },
+            data: {
+              content: '',
+              codeBlocks: [],
+              status: 'OUTLINED' as any,
+            },
+          });
+        } else {
+          await getPrismaContext().chapter.updateMany({
+            where: {
+              generationId: state.generationId,
+              order: state.currentChapterIndex,
+            },
+            data: {
+              content: '',
+              aiGenerationStatus: 'OUTLINE' as any,
+            },
+          });
+        }
+
+        await getPrismaContext().chapter.update({
+          where: { id: chapter.id },
+          data: {
+            content: '',
+            aiGenerationStatus: 'GENERATING' as any,
+          },
         });
       }
       break;
@@ -419,12 +439,19 @@ async function handleRegenerate(
     },
   });
 
-  return {
+  const returnData: Partial<TutorialGenState> = {
     status: backToStatus,
     currentReviewStage: review.stage,
     pendingReviewId: undefined,
     reviewFeedback: review.comment || undefined,
   };
+
+  if (review.stage === ReviewStage.CHAPTER_REVIEW) {
+    returnData.writingPhase = 'expanding' as any;
+    returnData.currentSectionIndex = 0;
+  }
+
+  return returnData;
 }
 
 /**
