@@ -31,6 +31,7 @@ export function QuestionCard({
       </label>
       {question.type === "text" ? (
         <input
+          data-testid={`question-input-${question.id}`}
           type="text"
           id={question.id}
           name={question.id}
@@ -41,6 +42,7 @@ export function QuestionCard({
         />
       ) : question.type === "single_choice" ? (
         <RadioGroup
+          data-testid={`question-input-${question.id}`}
           name={question.id}
           value={value || ""}
           onValueChange={(v) => onChange?.(v)}
@@ -55,6 +57,7 @@ export function QuestionCard({
         </RadioGroup>
       ) : question.type === "multiple_choice" ? (
         <CheckboxGroup
+          data-testid={`question-input-${question.id}`}
           values={value ? JSON.parse(value) : []}
           onValuesChange={(vals) => onChange?.(JSON.stringify(vals))}
         >

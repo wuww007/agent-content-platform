@@ -84,6 +84,7 @@ export default function CreateCoursePage() {
         {/* Toast */}
         {toast && (
           <div
+            data-testid="toast-message"
             className={`fixed bottom-4 right-4 px-6 py-3 rounded-lg text-white z-50 transition-opacity ${
               toast.type === "success" ? "bg-green-500" : "bg-red-500"
             }`}

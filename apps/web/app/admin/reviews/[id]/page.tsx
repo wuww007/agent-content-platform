@@ -309,6 +309,7 @@ export default function ReviewDetailPage() {
               审核意见 / 拒绝原因
             </p>
             <Textarea
+              data-testid="admin-comment-input"
               value={comment}
               onChange={(e) => setComment(e.target.value)}
               placeholder="请输入审核意见，重新生成时必填"
@@ -319,6 +320,7 @@ export default function ReviewDetailPage() {
 
             <div className="flex gap-4">
               <Button
+                data-testid="admin-approve-btn"
                 variant="success"
                 className="flex-1 py-3"
                 onClick={() => handleAction("APPROVE")}
@@ -328,6 +330,7 @@ export default function ReviewDetailPage() {
               </Button>
               {review.stage === "CHAPTER_REVIEW" ? (
                 <Button
+                  data-testid="admin-regenerate-btn"
                   variant="primary"
                   className="flex-1 py-3"
                   onClick={() => handleAction("REGENERATE")}
@@ -338,6 +341,7 @@ export default function ReviewDetailPage() {
               ) : (
                 <>
                   <Button
+                    data-testid="admin-regenerate-btn"
                     variant="primary"
                     className="flex-1 py-3"
                     onClick={() => handleAction("REGENERATE")}
@@ -346,6 +350,7 @@ export default function ReviewDetailPage() {
                     {actionLoading ? "处理中..." : "重新生成"}
                   </Button>
                   <Button
+                    data-testid="admin-reject-btn"
                     variant="danger"
                     className="flex-1 py-3"
                     onClick={() => handleAction("REJECT")}
@@ -408,6 +413,7 @@ export default function ReviewDetailPage() {
                   如果流程未继续，可点击强制继续：
                 </p>
                 <Button
+                  data-testid="admin-force-resume-btn"
                   variant="secondary"
                   onClick={() => handleForceResume()}
                   disabled={actionLoading}

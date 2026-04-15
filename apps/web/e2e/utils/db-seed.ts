@@ -6,6 +6,8 @@ export const e2eTestIds = {
   generationChapterReview: 'gen-chapter-review',
   generationExerciseReview: 'gen-exercise-review',
   generationProcessed: 'gen-processed',
+  generationFailed: 'gen-failed',
+  generationStuckApproved: 'gen-stuck-approved',
 };
 
 const FIXED_DATE = new Date('2024-01-15T08:00:00.000Z');
@@ -32,7 +34,7 @@ export async function cleanupAdminData() {
     where: { id: { in: generationIds } },
   });
   await prisma.tutorialGeneration.deleteMany({
-    where: { id: { in: ['gen-approved-1', 'gen-rejected-1', 'gen-researching-1'] } },
+    where: { id: { in: ['gen-approved-1', 'gen-rejected-1', 'gen-researching-1', 'gen-failed', 'gen-stuck-approved'] } },
   });
 }
 
@@ -457,6 +459,48 @@ export async function seedAdminData() {
   await prisma.tutorialGeneration.update({
     where: { id: genProcessed.id },
     data: { currentReviewId: genProcessed.reviews[0].id },
+  });
+
+  // FAILED generation
+  await prisma.tutorialGeneration.create({
+    data: {
+      id: e2eTestIds.generationFailed,
+      topic: 'Failed Course',
+      targetAudience: 'testers',
+      status: 'FAILED',
+      skillDescription: 'test',
+      createdAt: FIXED_DATE,
+      errorMessage: 'Worker timeout',
+    },
+  });
+
+  // Stuck APPROVED review (RESEARCH_REVIEW approved but generation still PENDING_REVIEW)
+  const genStuck = (await prisma.tutorialGeneration.create({
+    data: {
+      id: e2eTestIds.generationStuckApproved,
+      topic: 'Stuck Approved Course',
+      targetAudience: 'testers',
+      status: 'PENDING_REVIEW',
+      currentReviewStage: 'RESEARCH_REVIEW',
+      skillDescription: 'test',
+      createdAt: FIXED_DATE,
+      reviews: {
+        create: {
+          stage: 'RESEARCH_REVIEW',
+          action: 'APPROVE',
+          comment: 'Looks good',
+          reviewedBy: 'admin',
+          reviewedAt: FIXED_DATE,
+          createdAt: FIXED_DATE,
+          reviewData: { totalFound: 3 },
+        },
+      },
+    },
+    include: { reviews: true },
+  })) as any;
+  await prisma.tutorialGeneration.update({
+    where: { id: genStuck.id },
+    data: { currentReviewId: genStuck.reviews[0].id },
   });
 
   // Additional generations for dashboard stats

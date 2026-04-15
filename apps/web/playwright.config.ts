@@ -1,4 +1,14 @@
 import { defineConfig, devices } from '@playwright/test';
+import path from 'path';
+
+// Load environment variables before Playwright initializes anything
+if (typeof process.loadEnvFile === 'function') {
+  try {
+    process.loadEnvFile(path.resolve(__dirname, '.env'));
+  } catch {
+    // ignore if .env doesn't exist
+  }
+}
 
 /**
  * @see https://playwright.dev/docs/test-configuration

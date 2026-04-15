@@ -50,3 +50,124 @@ export async function mockApiRoutes(
     });
   }
 }
+
+export async function mockGenerateCreate(
+  page: Page,
+  response: { generationId?: string; status?: string; message?: string; error?: string; details?: unknown[] },
+  status = 200
+) {
+  await page.route('/api/generate', async (route) => {
+    await route.fulfill({
+      status,
+      body: JSON.stringify(response),
+      contentType: 'application/json',
+    });
+  });
+}
+
+export async function mockClarificationSubmit(
+  page: Page,
+  id: string,
+  response: { success?: boolean; message?: string; error?: string },
+  status = 200
+) {
+  await page.route(`/api/generations/${id}/clarification`, async (route) => {
+    await route.fulfill({
+      status,
+      body: JSON.stringify(response),
+      contentType: 'application/json',
+    });
+  });
+}
+
+export async function mockSchemeSelect(
+  page: Page,
+  id: string,
+  response: { success?: boolean; message?: string; error?: string },
+  status = 200
+) {
+  await page.route(`/api/generations/${id}/clarification/select`, async (route) => {
+    await route.fulfill({
+      status,
+      body: JSON.stringify(response),
+      contentType: 'application/json',
+    });
+  });
+}
+
+export async function mockSubmitReview(
+  page: Page,
+  id: string,
+  response: { success?: boolean; message?: string; error?: string },
+  status = 200
+) {
+  await page.route(`/api/review/${id}/submit-review`, async (route) => {
+    await route.fulfill({
+      status,
+      body: JSON.stringify(response),
+      contentType: 'application/json',
+    });
+  });
+}
+
+export async function mockRetryTask(
+  page: Page,
+  id: string,
+  response: { success?: boolean; message?: string; error?: string },
+  status = 200
+) {
+  await page.route(`/api/retry/${id}`, async (route) => {
+    await route.fulfill({
+      status,
+      body: JSON.stringify(response),
+      contentType: 'application/json',
+    });
+  });
+}
+
+export async function mockDeleteGeneration(
+  page: Page,
+  id: string,
+  response: { success?: boolean; error?: string },
+  status = 200
+) {
+  await page.route(`/api/generations/${id}`, async (route) => {
+    await route.fulfill({
+      status,
+      body: JSON.stringify(response),
+      contentType: 'application/json',
+    });
+  });
+}
+
+export async function mockAdminReviewAction(
+  page: Page,
+  id: string,
+  response: { success?: boolean; message?: string; error?: string },
+  status = 200
+) {
+  await page.route(`/api/admin/reviews/${id}/action`, async (route) => {
+    await route.fulfill({
+      status,
+      body: JSON.stringify(response),
+      contentType: 'application/json',
+    });
+  });
+}
+
+export async function mockGenerationStatusSequence(
+  page: Page,
+  id: string,
+  responses: Array<{ status: number; body: unknown }>
+) {
+  let callIndex = 0;
+  await page.route(`/api/status/${id}`, async (route) => {
+    const res = responses[Math.min(callIndex, responses.length - 1)];
+    callIndex++;
+    await route.fulfill({
+      status: res.status,
+      body: JSON.stringify(res.body),
+      contentType: 'application/json',
+    });
+  });
+}

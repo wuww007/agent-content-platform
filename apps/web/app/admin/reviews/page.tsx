@@ -102,6 +102,13 @@ export default function ReviewsPage() {
           {(["pending", "completed", "all"] as const).map((type) => (
             <Button
               key={type}
+              data-testid={
+                type === "pending"
+                  ? "filter-pending-btn"
+                  : type === "completed"
+                  ? "filter-completed-btn"
+                  : "filter-all-btn"
+              }
               variant={filter === type ? "primary" : "secondary"}
               size="sm"
               onClick={() => setFilter(type)}
@@ -126,7 +133,10 @@ export default function ReviewsPage() {
         <div className="space-y-4">
           {reviews.map((review) => (
             <Link key={review.id} href={`/admin/reviews/${review.id}`}>
-              <Card className="hover:shadow-md transition-shadow cursor-pointer">
+              <Card
+                data-testid={`review-item-${review.id}`}
+                className="hover:shadow-md transition-shadow cursor-pointer"
+              >
                 <div className="flex justify-between items-start">
                   <div className="flex-1">
                     <div className="flex items-center gap-3 mb-2">

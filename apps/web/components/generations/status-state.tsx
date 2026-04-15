@@ -13,6 +13,7 @@ export interface StatusStateProps extends React.HTMLAttributes<HTMLDivElement> {
     onClick?: () => void;
     href?: string;
     disabled?: boolean;
+    "data-testid"?: string;
   }[];
 }
 
@@ -55,6 +56,7 @@ export function StatusState({
               <Link
                 key={i}
                 href={action.href}
+                data-testid={action["data-testid"]}
                 className={cn(
                   "inline-flex items-center justify-center rounded-lg font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 px-4 py-2 text-sm",
                   linkVariantStyles[action.variant || "primary"]
@@ -68,6 +70,7 @@ export function StatusState({
                 variant={action.variant || "primary"}
                 onClick={action.onClick}
                 disabled={action.disabled}
+                data-testid={action["data-testid"]}
               >
                 {action.label}
               </Button>

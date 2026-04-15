@@ -38,3 +38,12 @@ test('home page - list state', async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveScreenshot('home-list.png');
 });
+
+test.describe('interactive', () => {
+  test('navigate to create course page', async ({ page }) => {
+    await mockGenerationsList(page, []);
+    await page.goto('/');
+    await page.getByTestId('create-course-link').click();
+    await expect(page).toHaveURL('/generations/new');
+  });
+});
