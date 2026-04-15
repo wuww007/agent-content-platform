@@ -6,6 +6,12 @@ export default tseslint.config(
   tseslint.configs.recommended,
   {
     ignores: ["dist/**", "node_modules/**"],
+    languageOptions: {
+      parserOptions: {
+        project: "./tsconfig.eslint.json",
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
   },
   {
     files: ["tests/**/*"],
