@@ -193,15 +193,123 @@ describe('humanReviewNode', () => {
       data: {
         content: '',
         codeBlocks: [],
-        status: expect.anything(),
+        status: 'OUTLINED',
       },
     });
     expect(prismaMock.chapter.update).toHaveBeenCalledWith({
       where: { id: 'ch-1' },
       data: {
         content: '',
-        aiGenerationStatus: expect.anything(),
+        aiGenerationStatus: 'GENERATING',
       },
+    });
+  });
+
+  it('should use chapter updateMany when chapter has no sections on CHAPTER_REVIEW REGENERATE', async () => {
+    prismaMock.generationReview.findUnique.mockResolvedValue({
+      id: 'review-1',
+      stage: ReviewStage.CHAPTER_REVIEW,
+      action: 'REGENERATE',
+      comment: '需要更多示例',
+      reviewData: {},
+      reviewedBy: 'admin',
+      reviewedAt: new Date(),
+      createdAt: new Date(),
+      generationId: 'gen-1',
+      parentReviewId: null,
+    } as any);
+
+    prismaMock.chapter.findFirst.mockResolvedValue({
+      id: 'ch-1',
+      generationId: 'gen-1',
+      order: 0,
+      courseId: 'course-1',
+    } as any);
+
+    prismaMock.section.findMany.mockResolvedValue([]);
+
+    prismaMock.chapter.updateMany.mockResolvedValue({ count: 1 } as any);
+    prismaMock.chapter.update.mockResolvedValue({ id: 'ch-1' } as any);
+    prismaMock.tutorialGeneration.update.mockResolvedValue({ id: 'gen-1' } as any);
+
+    const result = await humanReviewNode({
+      ...baseState,
+      currentChapterIndex: 0,
+    } as TutorialGenState);
+
+    expect(result.status).toBe(GenerationStatus.WRITING);
+    expect(result.writingPhase).toBe('expanding');
+    expect(result.currentSectionIndex).toBe(0);
+    expect(prismaMock.chapter.updateMany).toHaveBeenCalledWith({
+      where: { generationId: 'gen-1', order: 0 },
+      data: {
+        content: '',
+        aiGenerationStatus: 'OUTLINE',
+      },
+    });
+    expect(prismaMock.chapter.update).toHaveBeenCalledWith({
+      where: { id: 'ch-1' },
+      data: {
+        content: '',
+        aiGenerationStatus: 'GENERATING',
+      },
+    });
+  });
+
+  it('should approve chapter and move to next chapter', async () => {
+    prismaMock.generationReview.findUnique.mockResolvedValue({
+      id: 'review-1',
+      stage: ReviewStage.CHAPTER_REVIEW,
+      action: 'APPROVE',
+      comment: 'Good chapter',
+      reviewData: {},
+      reviewedBy: 'admin',
+      reviewedAt: new Date(),
+      createdAt: new Date(),
+      generationId: 'gen-1',
+      parentReviewId: null,
+    } as any);
+
+    prismaMock.chapter.findMany.mockResolvedValue([
+      { id: 'ch-1', generationId: 'gen-1', order: 0, courseId: 'course-1' },
+      { id: 'ch-2', generationId: 'gen-1', order: 1, courseId: 'course-1' },
+    ] as any);
+
+    prismaMock.tutorialGeneration.update.mockResolvedValue({ id: 'gen-1' } as any);
+
+    const result = await humanReviewNode({
+      ...baseState,
+      currentChapterIndex: 0,
+    } as TutorialGenState);
+
+    expect(result.status).toBe(GenerationStatus.WRITING);
+    expect(result.currentChapterIndex).toBe(1);
+  });
+
+  it('should return REJECTED for REJECT action', async () => {
+    prismaMock.generationReview.findUnique.mockResolvedValue({
+      id: 'review-1',
+      stage: ReviewStage.RESEARCH_REVIEW,
+      action: 'REJECT',
+      comment: 'Not good enough',
+      reviewData: {},
+      reviewedBy: 'admin',
+      reviewedAt: new Date(),
+      createdAt: new Date(),
+      generationId: 'gen-1',
+      parentReviewId: null,
+    } as any);
+
+    prismaMock.tutorialGeneration.update.mockResolvedValue({ id: 'gen-1' } as any);
+
+    const result = await humanReviewNode(baseState as TutorialGenState);
+
+    expect(result.status).toBe(GenerationStatus.REJECTED);
+    expect(prismaMock.tutorialGeneration.update).toHaveBeenCalledWith({
+      where: { id: 'gen-1' },
+      data: expect.objectContaining({
+        status: GenerationStatus.REJECTED,
+      }),
     });
   });
 });

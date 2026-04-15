@@ -223,8 +223,13 @@ async function handleApprove(
   const approvedFlags: Partial<TutorialGenState> = {};
   if (stage === ReviewStage.RESEARCH_REVIEW) approvedFlags.researchApproved = true;
   if (stage === ReviewStage.OUTLINE_REVIEW) approvedFlags.outlineApproved = true;
-  if (stage === ReviewStage.CHAPTER_REVIEW) approvedFlags.chaptersApproved = true;
+  if (stage === ReviewStage.CHAPTER_REVIEW && updateData.chaptersApproved === true) approvedFlags.chaptersApproved = true;
   if (stage === ReviewStage.EXERCISE_REVIEW) approvedFlags.exercisesApproved = true;
+
+  const chapterIndexFlag: Partial<TutorialGenState> = {};
+  if (stage === ReviewStage.CHAPTER_REVIEW && updateData.currentChapterIndex !== undefined) {
+    chapterIndexFlag.currentChapterIndex = updateData.currentChapterIndex;
+  }
 
   return {
     status: nextStatus,
@@ -232,6 +237,7 @@ async function handleApprove(
     pendingReviewId: undefined,
     reviewFeedback: undefined,
     ...approvedFlags,
+    ...chapterIndexFlag,
   };
 }
 
