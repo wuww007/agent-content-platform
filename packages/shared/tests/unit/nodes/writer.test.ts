@@ -97,6 +97,11 @@ describe('writerNode', () => {
   });
 
   describe('shouldContinueWriting', () => {
+    it('status=PLANNING 时应返回 plan', () => {
+      const state = { ...baseState, status: GenerationStatus.PLANNING };
+      expect(shouldContinueWriting(state)).toBe('plan');
+    });
+
     it('status=PENDING_REVIEW 时应返回 humanReview', () => {
       const state = { ...baseState, status: GenerationStatus.PENDING_REVIEW };
       expect(shouldContinueWriting(state)).toBe('humanReview');
@@ -158,10 +163,26 @@ describe('writerNode', () => {
       });
     });
 
-    it('无章节时应抛出错误', async () => {
+    it('无章节时应回退到 PLANNING 状态', async () => {
       prismaMock.chapter.findMany.mockResolvedValue([]);
 
-      await expect(writerNode(baseState)).rejects.toThrow('No chapters found');
+      const result = await writerNode(baseState);
+
+      expect(result.status).toBe(GenerationStatus.PLANNING);
+      expect(result.outlineApproved).toBe(false);
+      expect(result.chaptersApproved).toBe(false);
+      expect(result.writingPhase).toBeUndefined();
+      expect(result.currentSectionIndex).toBeUndefined();
+      expect(prismaMock.tutorialGeneration.update).toHaveBeenCalledWith({
+        where: { id: mockGenerationId },
+        data: {
+          status: GenerationStatus.PLANNING,
+          currentReviewStage: null,
+          currentReviewId: null,
+          outlineApproved: false,
+          chaptersApproved: false,
+        },
+      });
     });
 
     it('所有章节完成时应返回 VALIDATING 状态', async () => {

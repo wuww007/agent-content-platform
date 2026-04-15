@@ -133,7 +133,12 @@ function isContentTruncated(
  */
 export function shouldContinueWriting(
   state: TutorialGenState
-): 'outline' | 'expanding' | 'merging' | 'write' | 'validatingChapter' | 'validate' | 'humanReview' {
+): 'plan' | 'outline' | 'expanding' | 'merging' | 'write' | 'validatingChapter' | 'validate' | 'humanReview' {
+  // 如果章节丢失需要回退到 planner 重新生成大纲
+  if (state.status === GenerationStatus.PLANNING) {
+    return 'plan';
+  }
+
   // 如果正在等待人工审核，直接去 humanReview
   if (state.status === GenerationStatus.PENDING_REVIEW) {
     return 'humanReview';
@@ -200,7 +205,27 @@ export async function writerNode(
   });
 
   if (chapters.length === 0) {
-    throw new Error('No chapters found for this generation');
+    logger.warn(
+      { generationId: state.generationId },
+      'No chapters found, falling back to planner'
+    );
+    await getPrismaContext().tutorialGeneration.update({
+      where: { id: state.generationId },
+      data: {
+        status: GenerationStatus.PLANNING,
+        currentReviewStage: null,
+        currentReviewId: null,
+        outlineApproved: false,
+        chaptersApproved: false,
+      },
+    });
+    return {
+      status: GenerationStatus.PLANNING,
+      outlineApproved: false,
+      chaptersApproved: false,
+      writingPhase: undefined,
+      currentSectionIndex: undefined,
+    };
   }
 
   // 所有章节已完成

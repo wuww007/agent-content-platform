@@ -128,6 +128,10 @@ export class PrismaCheckpointer extends BaseCheckpointSaver {
         currentChapterIndex?: number;
         status?: GenerationStatus;
         revisionAttempts?: any;
+        researchApproved?: boolean;
+        outlineApproved?: boolean;
+        chaptersApproved?: boolean;
+        exercisesApproved?: boolean;
       } = {};
 
       if (typeof values.currentChapterIndex === 'number') {
@@ -140,6 +144,19 @@ export class PrismaCheckpointer extends BaseCheckpointSaver {
 
       if (values.revisionAttempts) {
         updateData.revisionAttempts = values.revisionAttempts;
+      }
+
+      if (typeof values.researchApproved === 'boolean') {
+        updateData.researchApproved = values.researchApproved;
+      }
+      if (typeof values.outlineApproved === 'boolean') {
+        updateData.outlineApproved = values.outlineApproved;
+      }
+      if (typeof values.chaptersApproved === 'boolean') {
+        updateData.chaptersApproved = values.chaptersApproved;
+      }
+      if (typeof values.exercisesApproved === 'boolean') {
+        updateData.exercisesApproved = values.exercisesApproved;
       }
 
       if (Object.keys(updateData).length > 0) {
@@ -189,6 +206,11 @@ export class PrismaCheckpointer extends BaseCheckpointSaver {
       // 审核相关字段
       currentReviewStage: values.currentReviewStage,
       pendingReviewId: values.pendingReviewId,
+      // 各阶段通过标记（用于幂等性检查）
+      researchApproved: values.researchApproved,
+      outlineApproved: values.outlineApproved,
+      chaptersApproved: values.chaptersApproved,
+      exercisesApproved: values.exercisesApproved,
     };
 
     // 返回完整的 checkpoint 结构，包含 LangGraph 所需的所有字段
