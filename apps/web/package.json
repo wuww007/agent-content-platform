@@ -12,7 +12,10 @@
     "e2e": "playwright test",
     "e2e:update": "playwright test --update-snapshots",
     "e2e:ui": "playwright test --ui",
-    "e2e:report": "playwright show-report"
+    "e2e:report": "playwright show-report",
+    "e2e:fullstack": "playwright test --config playwright.fullstack.config.ts",
+    "e2e:fullstack:ui": "playwright test --config playwright.fullstack.config.ts --ui",
+    "e2e:fullstack:report": "playwright show-report --config playwright.fullstack.config.ts"
   },
   "dependencies": {
     "@agent/shared": "*",

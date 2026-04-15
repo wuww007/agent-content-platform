@@ -66,7 +66,10 @@ export function initializeNodePrismaClients(customPrisma?: PrismaClient) {
   const client = customPrisma || prisma;
   setPrismaContext(client);
   // 重置 model factory，确保生产环境使用真实客户端
-  resetModelFactory();
+  // Skip reset when MOCK_LLM is set (e2e tests inject mock before worker starts)
+  if (!process.env.MOCK_LLM) {
+    resetModelFactory();
+  }
   logger.info("Prisma context initialized for all nodes");
 }
 

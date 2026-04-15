@@ -14,7 +14,7 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
   ]),
   {
-    files: ["test/**/*", "e2e/**/*", "**/*.d.ts"],
+    files: ["test/**/*", "e2e*/**/*", "**/*.d.ts"],
     rules: {
       "@typescript-eslint/no-explicit-any": "off",
       "@typescript-eslint/no-empty-object-type": "off",
