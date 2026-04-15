@@ -21,6 +21,34 @@ export function createGeneration(overrides: Partial<any> = {}): any {
   };
 }
 
+export function createReview(overrides: Partial<any> = {}): any {
+  return {
+    id: 'rev-1',
+    stage: 'CHAPTER_REVIEW',
+    reviewData: {
+      chapterIndex: 0,
+      chapterId: 'ch-1',
+      chapterTitle: '第一章：入门',
+      chapterContent: '# 简介\n\n这是第一章内容。',
+    },
+    action: null,
+    comment: null,
+    reviewedBy: null,
+    reviewedAt: null,
+    createdAt: '2024-01-15T08:00:00.000Z',
+    generation: {
+      id: 'gen-1',
+      topic: 'React 前端开发',
+      targetAudience: '前端初学者',
+      status: 'PENDING_REVIEW',
+      chapters: [
+        { id: 'ch-1', order: 1, title: '第一章：入门', content: '# 简介', description: '介绍', estimatedTime: 10 },
+      ],
+    },
+    ...overrides,
+  };
+}
+
 export function createClarificationQuestion(overrides: Partial<any> = {}): any {
   return {
     id: 'q1',

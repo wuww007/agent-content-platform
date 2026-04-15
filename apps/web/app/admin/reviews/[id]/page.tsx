@@ -326,22 +326,35 @@ export default function ReviewDetailPage() {
               >
                 {actionLoading ? "处理中..." : "通过"}
               </Button>
-              <Button
-                variant="primary"
-                className="flex-1 py-3"
-                onClick={() => handleAction("REGENERATE")}
-                disabled={actionLoading}
-              >
-                {actionLoading ? "处理中..." : "重新生成"}
-              </Button>
-              <Button
-                variant="danger"
-                className="flex-1 py-3"
-                onClick={() => handleAction("REJECT")}
-                disabled={actionLoading}
-              >
-                {actionLoading ? "处理中..." : "拒绝"}
-              </Button>
+              {review.stage === "CHAPTER_REVIEW" ? (
+                <Button
+                  variant="primary"
+                  className="flex-1 py-3"
+                  onClick={() => handleAction("REGENERATE")}
+                  disabled={actionLoading}
+                >
+                  {actionLoading ? "处理中..." : "重新生成内容"}
+                </Button>
+              ) : (
+                <>
+                  <Button
+                    variant="primary"
+                    className="flex-1 py-3"
+                    onClick={() => handleAction("REGENERATE")}
+                    disabled={actionLoading}
+                  >
+                    {actionLoading ? "处理中..." : "重新生成"}
+                  </Button>
+                  <Button
+                    variant="danger"
+                    className="flex-1 py-3"
+                    onClick={() => handleAction("REJECT")}
+                    disabled={actionLoading}
+                  >
+                    {actionLoading ? "处理中..." : "拒绝"}
+                  </Button>
+                </>
+              )}
             </div>
           </CardContent>
         </Card>

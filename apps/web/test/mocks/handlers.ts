@@ -4,6 +4,11 @@ import { createGeneration } from './factories';
 let statusResponse: any = createGeneration();
 let generationsResponse: any[] = [];
 let workerHealthy = true;
+let reviewResponse: any = null;
+
+export function setReviewResponse(data: any) {
+  reviewResponse = data;
+}
 
 export function setStatusResponse(data: any) {
   statusResponse = data;
@@ -59,5 +64,20 @@ export const handlers = [
 
   http.delete('/api/generations/:id', () => {
     return new HttpResponse(null, { status: 204 });
+  }),
+
+  http.get('/api/admin/reviews/:id', () => {
+    if (!reviewResponse) {
+      return new HttpResponse(null, { status: 404 });
+    }
+    return HttpResponse.json({ review: reviewResponse });
+  }),
+
+  http.get('/api/admin/reviews', () => {
+    return HttpResponse.json({ reviews: [] });
+  }),
+
+  http.post('/api/admin/reviews/:id/action', async () => {
+    return HttpResponse.json({ success: true });
   }),
 ];
