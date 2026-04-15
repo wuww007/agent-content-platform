@@ -6,6 +6,9 @@ export default tseslint.config(
   tseslint.configs.recommended,
   {
     ignores: ["dist/**", "node_modules/**", "prisma/generated/**"],
+  },
+  {
+    files: ["src/**/*.ts", "tests/**/*.ts", "*.mjs", "*.config.ts"],
     languageOptions: {
       parserOptions: {
         project: "./tsconfig.eslint.json",
