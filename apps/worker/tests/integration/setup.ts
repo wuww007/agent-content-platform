@@ -29,9 +29,6 @@ function parseDatabaseUrl(url: string) {
 
 const dbConfig = parseDatabaseUrl(TEST_DATABASE_URL);
 
-// 数据库可用性缓存
-let isDatabaseAvailable: boolean | null = null;
-
 // 创建测试用的 Prisma Client（延迟初始化）
 let testPrismaInstance: PrismaClient | null = null;
 let testPool: Pool | null = null;

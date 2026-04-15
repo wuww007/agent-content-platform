@@ -69,7 +69,6 @@ vi.mock('../../../src/agents/nodes/human-review.js', () => ({
 describe('writerNode', () => {
   const mockGenerationId = 'gen-123';
   const mockChapterId = 'chapter-456';
-  const mockCourseId = 'course-789';
 
   const baseState: TutorialGenState = {
     generationId: mockGenerationId,

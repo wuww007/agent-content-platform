@@ -1,6 +1,5 @@
 import { mockDeep, mockReset, DeepMockProxy } from 'vitest-mock-extended';
 import { PrismaClient } from '@prisma/client';
-import { vi } from 'vitest';
 
 // Deep mock for PrismaClient
 export const prismaMock = mockDeep<PrismaClient>();

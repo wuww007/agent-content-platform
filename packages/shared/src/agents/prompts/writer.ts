@@ -31,8 +31,8 @@ interface ContextSectionInput {
   content?: string;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 export function writeChapterPrompt(outline: OutlineInput, searchResults: SearchResultInput[]): string {
-  const sourcesText = searchResults.slice(0, 2).map(r => `- ${r.title}: ${r.url}`).join('\n');
   return `SUMMARY ONLY (MAX 50 words): ${outline.title}
 
 Points: ${outline.keyPoints.slice(0, 2).join(', ')}

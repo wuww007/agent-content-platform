@@ -1,4 +1,4 @@
-import { TutorialGenState, WritingPhase } from '../state.js';
+import { TutorialGenState } from '../state.js';
 import { logger } from '../../core/logger.js';
 import { ReviewStage, ReviewAction, GenerationStatus, ChapterAIGenerationStatus } from '@prisma/client';
 import { getPrismaContext, hasPrismaContext } from '../../core/prisma-context.js';
@@ -130,7 +130,7 @@ async function handleApprove(
   logger.info({ stage, generationId: state.generationId }, 'Review approved, proceeding to next stage');
 
   let nextStatus: GenerationStatus;
-  let updateData: any = {};
+  const updateData: any = {};
 
   switch (stage) {
     case ReviewStage.RESEARCH_REVIEW:
@@ -143,7 +143,7 @@ async function handleApprove(
       nextStatus = GenerationStatus.WRITING;
       break;
 
-    case ReviewStage.CHAPTER_REVIEW:
+    case ReviewStage.CHAPTER_REVIEW: {
       // 检查是否还有下一章需要写
       const chapters = await getPrismaContext().chapter.findMany({
         where: { generationId: state.generationId },
@@ -168,6 +168,7 @@ async function handleApprove(
         nextStatus = GenerationStatus.WRITING;
       }
       break;
+    }
 
     case ReviewStage.EXERCISE_REVIEW:
       updateData.exercisesApproved = true;
@@ -367,7 +368,7 @@ async function handleRegenerate(
       backToStatus = GenerationStatus.PLANNING;
       break;
 
-    case ReviewStage.CHAPTER_REVIEW:
+    case ReviewStage.CHAPTER_REVIEW: {
       backToStatus = GenerationStatus.WRITING;
 
       const chapter = await getPrismaContext().chapter.findFirst({
@@ -413,6 +414,7 @@ async function handleRegenerate(
         });
       }
       break;
+    }
 
     case ReviewStage.EXERCISE_REVIEW:
       backToStatus = GenerationStatus.GENERATING_EXERCISES;

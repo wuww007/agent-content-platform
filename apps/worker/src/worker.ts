@@ -1,5 +1,5 @@
 import { Worker, Job, Queue } from "bullmq";
-import { GenerationStatus, PrismaClient, ReviewStage } from "@prisma/client";
+import { GenerationStatus, PrismaClient, Prisma } from "@prisma/client";
 import { Command } from "@langchain/langgraph";
 import {
   createTutorialGraph,
@@ -169,16 +169,20 @@ export async function processJob(job: Job<GenerationJobData>) {
             await tx.chapter.updateMany({
               where: { courseId: generation.courseId! },
               data: {
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
                 aiGenerationStatus: "OUTLINE" as any,
                 content: "",
                 originalContent: null,
-                codeBlocks: null,
-                validationIssues: null,
+                codeBlocks: Prisma.JsonNull,
+                validationIssues: Prisma.JsonNull,
               },
             });
             await tx.course.update({
               where: { id: generation.courseId! },
-              data: { aiGenerationStatus: "OUTLINE" as any },
+              data: {
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                aiGenerationStatus: "OUTLINE" as any,
+              },
             });
           });
         }

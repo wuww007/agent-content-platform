@@ -19,6 +19,7 @@
     "db:push": {
       "cache": false
     },
-    "lint": {}
+    "lint": {},
+    "typecheck": {}
   }
 }

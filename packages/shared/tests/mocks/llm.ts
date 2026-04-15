@@ -18,7 +18,6 @@ export function createStructuredLLMMock<T>(response: T) {
 
 // Helper to create mock Anthropic client
 export function createMockAnthropicClient(responses: Record<string, unknown> = {}) {
-  let callIndex = 0;
   return {
     invoke: vi.fn().mockImplementation((prompt: string) => {
       // Simple pattern matching for different prompts

@@ -26,9 +26,6 @@ function parseDatabaseUrl(url: string) {
 
 const dbConfig = parseDatabaseUrl(TEST_DATABASE_URL);
 
-// 数据库可用性缓存
-let isDatabaseAvailable: boolean | null = null;
-
 // 创建测试用的 Prisma Client（延迟初始化）
 let testPrismaInstance: PrismaClient | null = null;
 let testPool: Pool | null = null;
@@ -139,26 +136,6 @@ function runMigrations(): void {
   }
 }
 
-// 检查数据库是否可用（包括表结构）
-async function checkDatabaseAvailable(): Promise<boolean> {
-  if (isDatabaseAvailable !== null) {
-    return isDatabaseAvailable;
-  }
-
-  try {
-    const prisma = getTestPrisma();
-    await prisma.$connect();
-    // 尝试查询一个表来验证迁移是否已应用
-    await prisma.$queryRaw`SELECT 1 FROM "TutorialGeneration" LIMIT 1`;
-    await prisma.$disconnect();
-    isDatabaseAvailable = true;
-    return true;
-  } catch {
-    isDatabaseAvailable = false;
-    return false;
-  }
-}
-
 // 清理数据库（按依赖顺序删除数据）
 export async function cleanDatabase() {
   const prisma = getTestPrisma();
@@ -197,11 +174,7 @@ export async function setupIntegrationTests() {
   }
 
   // 3. 自动运行迁移
-  try {
-    runMigrations();
-  } catch (error) {
-    throw error;
-  }
+  runMigrations();
 
   // 4. 连接到测试数据库
   try {

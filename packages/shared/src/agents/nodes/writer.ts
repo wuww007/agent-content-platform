@@ -1,5 +1,4 @@
 import {
-  createChapterLLM,
   createSectionsOutlineLLM,
   createSectionContentLLM,
   createSectionContinuationLLM,
@@ -18,8 +17,6 @@ import {
   SourceType,
   ReviewStage,
 } from '@prisma/client';
-import { calculateRelevance, selectDiverseResults } from '../../config/official-sources.js';
-import { createChapterReview } from './human-review.js';
 import {
   chapterSectionsOutlineSchema,
   sectionContentSchema,
@@ -30,7 +27,6 @@ import {
 import { getPrismaContext, hasPrismaContext } from '../../core/prisma-context.js';
 import { queryContext7Docs } from '../tools/context7-docs.js';
 
-const chapterLLM = createChapterLLM();
 const sectionsOutlineLLM = createSectionsOutlineLLM();
 const sectionContentLLM = createSectionContentLLM();
 const sectionContinuationLLM = createSectionContinuationLLM();
@@ -79,6 +75,7 @@ function getRelevantSourcesForSection(
   return withRelevance
     .sort((a, b) => b.compositeScore - a.compositeScore)
     .slice(0, maxResults)
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     .map(({ compositeScore, ...rest }) => rest);
 }
 

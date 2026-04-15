@@ -24,7 +24,7 @@ export interface SearchQuery {
 export async function webSearch(queries: SearchQuery[]): Promise<SearchResult[]> {
   const results: SearchResult[] = [];
 
-  for (const { query, category = 'general' } of queries) {
+  for (const { query } of queries) {
     try {
       const response = await fetch('https://google.serper.dev/search', {
         method: 'POST',

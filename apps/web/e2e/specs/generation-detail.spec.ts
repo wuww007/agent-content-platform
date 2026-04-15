@@ -4,7 +4,6 @@ import {
   createGeneration,
   createClarificationQuestion,
   createScheme,
-  createChapter,
   createSearchResult,
 } from '../fixtures/generation-factories';
 

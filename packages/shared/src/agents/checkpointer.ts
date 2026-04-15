@@ -78,7 +78,9 @@ export class PrismaCheckpointer extends BaseCheckpointSaver {
   async put(
     config: RunnableConfig,
     checkpoint: Checkpoint,
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     metadata: CheckpointMetadata,
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     newVersions: ChannelVersions
   ): Promise<RunnableConfig> {
     try {
@@ -213,7 +215,7 @@ export class PrismaCheckpointer extends BaseCheckpointSaver {
         where: { threadId },
       });
       logger.info({ threadId }, 'Deleted checkpoint thread');
-    } catch (error) {
+    } catch {
       // 如果记录不存在，忽略错误
       logger.debug({ threadId }, 'No checkpoint found to delete');
     }

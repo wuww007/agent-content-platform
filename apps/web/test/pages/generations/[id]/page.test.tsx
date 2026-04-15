@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import { render } from '../../../utils/render-page';
 import { setStatusResponse, setStatusResponseQueue } from '../../../mocks/handlers';
-import { mockPush, setMockParams, resetNavigationMocks } from '../../../mocks/navigation';
+import { setMockParams, resetNavigationMocks } from '../../../mocks/navigation';
 import { createGeneration, createClarificationQuestion } from '../../../mocks/factories';
 import GenerationDetailPage from '../../../../app/generations/[id]/page';
 

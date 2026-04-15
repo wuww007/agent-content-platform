@@ -502,7 +502,7 @@ describe('Tutorial Graph Workflow Integration', () => {
 
       // 创建 checkpoint 状态，模拟工作流运行到 research 完成后
       const threadId = `thread-${generation.id}`;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+
       const checkpointState: Record<string, any> = {
         ts: new Date().toISOString(),
         channel_values: {
@@ -554,7 +554,7 @@ describe('Tutorial Graph Workflow Integration', () => {
       });
 
       // 验证初始状态
-      let currentGen = await testPrisma.tutorialGeneration.findUnique({
+      const currentGen = await testPrisma.tutorialGeneration.findUnique({
         where: { id: generation.id },
       });
       expect(currentGen?.status).toBe(GenerationStatus.PENDING_REVIEW);

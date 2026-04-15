@@ -530,7 +530,7 @@ describe("Human Review Tests", () => {
         data: { courseId: course.id },
       });
 
-      const chapter = await testPrisma.chapter.create({
+      await testPrisma.chapter.create({
         data: {
           courseId: course.id,
           slug: "ch1",

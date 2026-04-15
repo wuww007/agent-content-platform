@@ -46,7 +46,6 @@ vi.mock('@agent/shared/db', () => {
   const mockPrismaFindUnique = vi.fn();
   const mockPrismaFindMany = vi.fn();
   const mockPrismaUpdate = vi.fn();
-  const mockPrismaUpsert = vi.fn();
   const mockPrismaCreate = vi.fn();
   const mockPrismaCount = vi.fn();
   const mockPrismaLangGraphCheckpointFindUnique = vi.fn();

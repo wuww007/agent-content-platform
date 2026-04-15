@@ -264,7 +264,7 @@ export async function plannerNode(
 
     const course = await getPrismaContext().$transaction(async (tx) => {
       // 查找或创建course
-      let course = await tx.course.findUnique({
+      const course = await tx.course.findUnique({
         where: { slug: courseSlug },
         include: { chapters: true },
       });
