@@ -19,9 +19,6 @@ const configSchema = z.object({
     baseUrl: z.string().optional(),
     headers: z.record(z.string(), z.string()).default({}),
   }),
-  serper: z.object({
-    apiKey: z.string().min(1, "SERPER_API_KEY is required"),
-  }),
   logLevel: z.enum(["trace", "debug", "info", "warn", "error"]).default("info"),
 });
 
@@ -52,11 +49,6 @@ function loadConfig(): Config {
             "User-Agent":
               "claude-cli/1.0.77 (external, agent content pipeline)",
           },
-    },
-    serper: {
-      apiKey:
-        process.env.SERPER_API_KEY ||
-        "22ac851c5a0c0e57868cf54c9b776d35820ee0be",
     },
     logLevel: process.env.LOG_LEVEL,
   });
