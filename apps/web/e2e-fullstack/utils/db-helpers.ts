@@ -1,15 +1,51 @@
 /**
- * Database helpers for fullstack e2e tests.
+ * E2E Fullstack Test Database Setup
  *
- * These helpers connect to the TEST_DATABASE_URL to:
- * - Set up preconditions (create generations directly in DB)
- * - Verify outcomes (check final DB state)
+ * Handles test database creation, migration, and cleanup for the
+ * fullstack e2e test suite. Adapted from worker integration test setup.
+ *
+ * Usage:
+ *   import { getTestPrisma, cleanDatabase } from './db-setup';
  */
 
-import { getTestPrisma } from './db-setup';
-import type { GenerationStatus, ReviewStage } from '@prisma/client';
+import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { Pool } from 'pg';
 
-export type { GenerationStatus, ReviewStage };
+// Use the same TEST_DATABASE_URL as global-setup.mts
+const TEST_DATABASE_URL =
+  process.env.TEST_DATABASE_URL ||
+  'postgresql://user:password@localhost:5432/agent_content_platform_fullstack_e2e';
+
+// Singleton test Prisma client
+let testPrismaInstance: PrismaClient | null = null;
+let testPool: Pool | null = null;
+
+export function getTestPrisma(): PrismaClient {
+  if (!testPrismaInstance) {
+    testPool = new Pool({ connectionString: TEST_DATABASE_URL });
+    const testAdapter = new PrismaPg(testPool);
+    testPrismaInstance = new PrismaClient({ adapter: testAdapter } as any);
+  }
+  return testPrismaInstance;
+}
+
+/**
+ * Clean all tables in dependency order (respecting foreign keys).
+ * Called by global-setup.mts — here for use by test helpers.
+ */
+export async function cleanDatabase(): Promise<void> {
+  const prisma = getTestPrisma();
+  await prisma.$transaction([
+    prisma.section.deleteMany(),
+    prisma.searchResult.deleteMany(),
+    prisma.generationReview.deleteMany(),
+    prisma.chapter.deleteMany(),
+    prisma.course.deleteMany(),
+    prisma.langGraphCheckpoint.deleteMany(),
+    prisma.tutorialGeneration.deleteMany(),
+  ]);
+}
 
 /**
  * Create a generation record directly in the test DB.
@@ -20,8 +56,8 @@ export async function createGenerationInDb(data: {
   topic?: string;
   targetAudience?: string;
   skillDescription?: string;
-  status?: GenerationStatus;
-  currentReviewStage?: ReviewStage | null;
+  status?: string;
+  currentReviewStage?: string | null;
   clarificationQuestions?: unknown | null;
   clarificationAnswers?: Record<string, string> | null;
   proposedSchemes?: unknown | null;
@@ -35,11 +71,9 @@ export async function createGenerationInDb(data: {
       id,
       topic: data.topic || 'Test React Course',
       targetAudience: data.targetAudience || 'beginner developers',
-      skillDescription:
-        data.skillDescription ||
-        'Learn React from scratch and build real applications',
-      status: data.status || 'RESEARCHING',
-      currentReviewStage: data.currentReviewStage,
+      skillDescription: data.skillDescription || 'Learn React from scratch',
+      status: (data.status as any) || 'RESEARCHING',
+      currentReviewStage: data.currentReviewStage as any,
       clarificationQuestions: data.clarificationQuestions as any,
       clarificationAnswers: data.clarificationAnswers as any,
       proposedSchemes: data.proposedSchemes as any,
@@ -55,53 +89,38 @@ export async function getGenerationFromDb(id: string) {
   const prisma = getTestPrisma();
   return prisma.tutorialGeneration.findUnique({
     where: { id },
-    include: {
-      chapters: true,
-      reviews: true,
-    },
+    include: { chapters: true, reviews: true },
   });
 }
 
 /**
  * Poll until a generation reaches a target status or times out.
- * Used to wait for the async worker to process a job.
  */
 export async function waitForGenerationStatus(
   id: string,
-  targetStatus: GenerationStatus,
+  targetStatus: string,
   { timeoutMs = 60000, intervalMs = 2000 } = {}
-): Promise<{ status: GenerationStatus; reachedTarget: boolean }> {
+): Promise<{ status: string; reachedTarget: boolean }> {
   const deadline = Date.now() + timeoutMs;
 
   while (Date.now() < deadline) {
     const generation = await getGenerationFromDb(id);
-    if (!generation) {
-      throw new Error(`Generation ${id} not found`);
-    }
+    if (!generation) throw new Error(`Generation ${id} not found`);
 
     if (generation.status === targetStatus) {
-      return { status: generation.status, reachedTarget: true };
+      return { status: generation.status as string, reachedTarget: true };
     }
 
-    // If we've reached a terminal state that isn't our target, fail
-    const terminalStatuses: GenerationStatus[] = [
-      'APPROVED',
-      'REJECTED',
-      'FAILED',
-    ];
+    const terminalStatuses = ['APPROVED', 'REJECTED', 'FAILED'];
     if (terminalStatuses.includes(generation.status)) {
-      return { status: generation.status, reachedTarget: false };
+      return { status: generation.status as string, reachedTarget: false };
     }
 
-    await sleep(intervalMs);
+    await new Promise(resolve => setTimeout(resolve, intervalMs));
   }
 
   const finalGen = await getGenerationFromDb(id);
-  return { status: finalGen?.status || ('UNKNOWN' as GenerationStatus), reachedTarget: false };
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+  return { status: finalGen?.status as string || 'UNKNOWN', reachedTarget: false };
 }
 
 /**
