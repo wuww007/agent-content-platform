@@ -647,7 +647,7 @@ export default function GenerationDetailPage() {
             title={statusMap[status]?.label || "处理中"}
             description="AI 正在生成课程内容..."
           />
-          {generation!.totalChapterCount && generation!.totalChapterCount > 0 && (
+          {!!generation!.totalChapterCount && generation!.totalChapterCount > 0 && (
             <div className="px-6 pb-6">
               <ProgressBar
                 value={generation!.readyChapterCount || 0}
