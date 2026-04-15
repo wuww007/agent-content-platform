@@ -50,4 +50,4 @@ dist/
 .claude/settings.local.json
 
 # Playwright MCP artifacts
-.playwright-mcp/
+.playwright-mcp/.worktrees/
