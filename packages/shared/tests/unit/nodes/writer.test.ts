@@ -135,6 +135,30 @@ describe('writerNode', () => {
       prismaMock.section.findMany.mockResolvedValue([]);
     });
 
+    it('PENDING_REVIEW/OUTLINE_REVIEW 进入时应先过渡为 WRITING', async () => {
+      prismaMock.tutorialGeneration.update.mockResolvedValue({ id: mockGenerationId } as any);
+      prismaMock.section.findMany.mockResolvedValue([]);
+      prismaMock.section.createMany.mockResolvedValue({ count: 3 } as any);
+      prismaMock.searchResult.findMany.mockResolvedValue([]);
+
+      const state = {
+        ...baseState,
+        status: GenerationStatus.PENDING_REVIEW,
+        currentReviewStage: ReviewStage.OUTLINE_REVIEW,
+      };
+
+      await writerNode(state as any);
+
+      expect(prismaMock.tutorialGeneration.update).toHaveBeenCalledWith({
+        where: { id: mockGenerationId },
+        data: {
+          status: GenerationStatus.WRITING,
+          currentReviewStage: null,
+          currentReviewId: null,
+        },
+      });
+    });
+
     it('无章节时应抛出错误', async () => {
       prismaMock.chapter.findMany.mockResolvedValue([]);
 

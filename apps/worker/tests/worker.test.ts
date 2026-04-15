@@ -52,6 +52,8 @@ vi.mock('@agent/shared/db', () => {
   const mockPrismaLangGraphCheckpointFindUnique = vi.fn();
   const mockPrismaLangGraphCheckpointUpsert = vi.fn();
   const mockPrismaGenerationReviewFindUnique = vi.fn();
+  const mockCourseFindUnique = vi.fn();
+  const mockChapterUpdateMany = vi.fn();
 
   return {
     prisma: {
@@ -69,7 +71,17 @@ vi.mock('@agent/shared/db', () => {
       generationReview: {
         findUnique: mockPrismaGenerationReviewFindUnique,
       },
-      $transaction: vi.fn(),
+      course: {
+        findUnique: mockCourseFindUnique,
+        update: mockPrismaUpdate,
+      },
+      chapter: {
+        updateMany: mockChapterUpdateMany,
+      },
+      $transaction: vi.fn((fn) => fn({
+        chapter: { updateMany: mockChapterUpdateMany },
+        course: { update: mockPrismaUpdate },
+      })),
       $disconnect: vi.fn().mockResolvedValue(undefined),
     },
   };
@@ -217,7 +229,7 @@ describe('processJob', () => {
 
     expect(prisma.tutorialGeneration.findUnique).toHaveBeenCalledWith({
       where: { id: 'gen-123' },
-      select: { id: true, status: true },
+      select: { id: true, status: true, courseId: true },
     });
     expect(mockRefs.createTutorialGraph).not.toHaveBeenCalled();
   });
@@ -266,6 +278,63 @@ describe('processJob', () => {
         status: 'WRITING',
       }),
     });
+  });
+
+  it('should reset course and chapters when checkpoint is PENDING_REVIEW but course is GENERATING', async () => {
+    const savedState = { channel_values: { status: 'PENDING_REVIEW', currentReviewStage: 'OUTLINE_REVIEW' } };
+    (prisma.tutorialGeneration.findUnique as any).mockResolvedValue({
+      id: 'gen-123',
+      status: 'PENDING_REVIEW',
+      courseId: 'course-456',
+    });
+    (prisma.langGraphCheckpoint.findUnique as any).mockResolvedValue({
+      state: JSON.stringify(savedState),
+    });
+    (prisma.course.findUnique as any).mockResolvedValue({
+      aiGenerationStatus: 'GENERATING',
+    });
+    mockRefs.createTutorialGraph.mockReturnValue({
+      invoke: vi.fn().mockResolvedValue({
+        status: 'PENDING_REVIEW',
+        currentChapterIndex: 0,
+      }),
+    });
+
+    const job = createMockJob();
+    await processJob(job);
+
+    expect(prisma.course.findUnique).toHaveBeenCalledWith({
+      where: { id: 'course-456' },
+      select: { aiGenerationStatus: true },
+    });
+    expect(prisma.$transaction).toHaveBeenCalled();
+
+    const job2 = createMockJob();
+    await processJob(job2);
+  });
+
+  it('should not reset course when checkpoint and course statuses are consistent', async () => {
+    const savedState = { channel_values: { status: 'WRITING' } };
+    (prisma.tutorialGeneration.findUnique as any).mockResolvedValue({
+      id: 'gen-123',
+      status: 'WRITING',
+      courseId: 'course-456',
+    });
+    (prisma.langGraphCheckpoint.findUnique as any).mockResolvedValue({
+      state: JSON.stringify(savedState),
+    });
+    mockRefs.createTutorialGraph.mockReturnValue({
+      invoke: vi.fn().mockResolvedValue({
+        status: 'COMPLETED',
+        currentChapterIndex: 0,
+      }),
+    });
+
+    const job = createMockJob();
+    await processJob(job);
+
+    expect(prisma.course.findUnique).not.toHaveBeenCalled();
+    expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
   it('should update FAILED status on error', async () => {

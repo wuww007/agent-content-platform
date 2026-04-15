@@ -5,6 +5,7 @@ import { logger } from '../../core/logger.js';
 import { outlineReviewSchema, OutlineReviewResult } from '../schemas/reviewer.js';
 import { getPrismaContext, hasPrismaContext } from '../../core/prisma-context.js';
 import { extractTextFromContent } from '../utils.js';
+import { GenerationStatus } from '@prisma/client';
 
 // 最大重试次数（仅用于统计，不再用于强制通过）
 const MAX_REVIEW_ATTEMPTS = 3;
@@ -143,6 +144,23 @@ export async function plannerReviewerNode(
       },
       'Outline review completed'
     );
+
+    // 如果审阅通过，提前将 generation 状态推进到 WRITING，避免 writerNode 中断后
+    // checkpoint 回滚到 PENDING_REVIEW/OUTLINE_REVIEW 而数据库 course/chapter 已被标记为 GENERATING
+    if (reviewResult.isValid) {
+      await getPrismaContext().tutorialGeneration.update({
+        where: { id: state.generationId },
+        data: {
+          status: GenerationStatus.WRITING,
+          currentReviewStage: null,
+          currentReviewId: null,
+        },
+      });
+      logger.info(
+        { generationId: state.generationId },
+        'Outline valid: advancing generation status to WRITING before writer node'
+      );
+    }
 
     // 更新重试次数（如果需要重新设计）
     const newRevisionAttempts = { ...state.revisionAttempts };

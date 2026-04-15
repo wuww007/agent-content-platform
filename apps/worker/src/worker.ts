@@ -103,7 +103,7 @@ export async function processJob(job: Job<GenerationJobData>) {
   // 首先检查 generation 记录是否存在
   const generation = await prisma.tutorialGeneration.findUnique({
     where: { id: generationId },
-    select: { id: true, status: true },
+    select: { id: true, status: true, courseId: true },
   });
 
   if (!generation) {
@@ -148,6 +148,41 @@ export async function processJob(job: Job<GenerationJobData>) {
         { generationId, status: restoredStatus },
         "Resumed job with status",
       );
+
+      // 一致性修复：如果 checkpoint 显示还在 review/planning 阶段，
+      // 但数据库中 course/chapter 已被标记为 GENERATING，说明之前 writerNode 中断导致了状态分叉
+      if (
+        generation?.courseId &&
+        (restoredStatus === GenerationStatus.PENDING_REVIEW ||
+          restoredStatus === GenerationStatus.PLANNING)
+      ) {
+        const course = await prisma.course.findUnique({
+          where: { id: generation.courseId },
+          select: { aiGenerationStatus: true },
+        });
+        if (course?.aiGenerationStatus === "GENERATING") {
+          logger.warn(
+            { generationId, restoredStatus, courseStatus: course.aiGenerationStatus },
+            "Inconsistency detected: checkpoint is review/planning but course is GENERATING. Resetting course and chapters.",
+          );
+          await prisma.$transaction(async (tx) => {
+            await tx.chapter.updateMany({
+              where: { courseId: generation.courseId! },
+              data: {
+                aiGenerationStatus: "OUTLINE" as any,
+                content: "",
+                originalContent: null,
+                codeBlocks: null,
+                validationIssues: null,
+              },
+            });
+            await tx.course.update({
+              where: { id: generation.courseId! },
+              data: { aiGenerationStatus: "OUTLINE" as any },
+            });
+          });
+        }
+      }
     }
 
     const result = await graph.invoke(initialState, {

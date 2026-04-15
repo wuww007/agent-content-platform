@@ -177,6 +177,26 @@ export async function writerNode(
     );
   }
 
+  // 防御性状态过渡：如果直接从 plannerReviewer 进入 writer，
+  // 确保 generation 状态已从 PENDING_REVIEW/OUTLINE_REVIEW 推进到 WRITING
+  if (
+    state.status === GenerationStatus.PENDING_REVIEW &&
+    state.currentReviewStage === ReviewStage.OUTLINE_REVIEW
+  ) {
+    logger.info(
+      { generationId: state.generationId },
+      'Defensive state transition: PENDING_REVIEW/OUTLINE_REVIEW -> WRITING'
+    );
+    await getPrismaContext().tutorialGeneration.update({
+      where: { id: state.generationId },
+      data: {
+        status: GenerationStatus.WRITING,
+        currentReviewStage: null,
+        currentReviewId: null,
+      },
+    });
+  }
+
   const chapters = await getPrismaContext().chapter.findMany({
     where: { generationId: state.generationId },
     orderBy: { order: 'asc' },
