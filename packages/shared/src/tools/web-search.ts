@@ -1,5 +1,4 @@
 import { logger } from '../core/logger.js';
-import * as cheerio from 'cheerio';
 
 export interface SearchResult {
   title: string;
@@ -12,43 +11,22 @@ export interface SearchQuery {
   category?: 'general' | 'scholar' | 'news' | 'official' | 'community';
 }
 
-function parseDuckDuckGoHtml(html: string): SearchResult[] {
-  const $ = cheerio.load(html);
-  const results: SearchResult[] = [];
-
-  // DuckDuckGo HTML results are in .result elements
-  $('.result').each((_i, elem) => {
-    const $el = $(elem);
-    const titleEl = $el.find('.result__a').first();
-    const snippetEl = $el.find('.result__snippet').first();
-
-    const title = titleEl.text().trim();
-    const rawHref = titleEl.attr('href') || '';
-    const snippet = snippetEl.text().trim();
-
-    // DuckDuckGo sometimes uses a redirect URL
-    let url = rawHref;
-    if (rawHref.startsWith('//duckduckgo.com/l/')) {
-      try {
-        const parsed = new URL('https:' + rawHref);
-        const ud = parsed.searchParams.get('uddg');
-        if (ud) {
-          url = decodeURIComponent(ud);
-        }
-      } catch {
-        // ignore parsing errors
-      }
-    }
-
-    if (title && url) {
-      results.push({ title, url, snippet });
-    }
-  });
-
-  return results;
+interface BingSearchResponse {
+  webPages?: {
+    value: Array<{
+      name: string;
+      url: string;
+      snippet: string;
+    }>;
+  };
+  webSearchUrl?: string;
 }
 
-async function fetchWithRetry(query: string, maxRetries = 2): Promise<Response> {
+async function fetchBingWithRetry(
+  query: string,
+  apiKey: string,
+  maxRetries = 2
+): Promise<BingSearchResponse | null> {
   let lastError: Error | undefined;
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -58,67 +36,82 @@ async function fetchWithRetry(query: string, maxRetries = 2): Promise<Response> 
         await new Promise((resolve) => setTimeout(resolve, delay));
       }
 
-      const response = await fetch(
-        `https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`,
-        {
-          method: 'GET',
-          headers: {
-            'User-Agent':
-              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-            Accept: 'text/html',
-          },
-        },
-      );
+      const url = new URL('https://api.bing.microsoft.com/v7.0/search');
+      url.searchParams.set('q', query);
+      url.searchParams.set('mkt', 'zh-CN');
+      url.searchParams.set('count', '10');
 
-      return response;
+      const response = await fetch(url.toString(), {
+        method: 'GET',
+        headers: {
+          'Ocp-Apim-Subscription-Key': apiKey,
+          'Accept': 'application/json',
+        },
+      });
+
+      if (response.status === 401) {
+        throw new Error('Bing API authentication failed. Check your API key.');
+      }
+
+      if (response.status === 429) {
+        throw new Error('Bing API rate limit exceeded.');
+      }
+
+      if (!response.ok) {
+        logger.warn({ query, status: response.status }, 'Bing API request failed');
+        continue;
+      }
+
+      return await response.json() as BingSearchResponse;
     } catch (error) {
       lastError = error instanceof Error ? error : new Error(String(error));
-      logger.warn({ query, attempt, err: lastError }, 'Search fetch attempt failed');
+      logger.warn({ query, attempt, err: lastError }, 'Bing search attempt failed');
     }
   }
 
-  throw lastError || new Error('Search fetch failed after retries');
+  logger.error({ query, err: lastError }, 'Bing search failed after retries');
+  return null;
 }
 
 export async function webSearch(queries: SearchQuery[]): Promise<SearchResult[]> {
+  const apiKey = process.env.BING_API_KEY;
+
+  if (!apiKey) {
+    logger.error('BING_API_KEY environment variable is not set');
+    return [];
+  }
+
   const results: SearchResult[] = [];
 
   for (const { query } of queries) {
     try {
-      const response = await fetchWithRetry(query);
+      const data = await fetchBingWithRetry(query, apiKey);
 
-      if (!response.ok) {
-        logger.warn({ query, status: response.status }, 'Search request failed');
+      if (!data || !data.webPages?.value) {
+        logger.warn({ query }, 'Bing search returned no results');
         continue;
       }
 
-      const html = await response.text();
-
-      // Basic detection of verification / no results pages
-      if (
-        html.includes('verify') &&
-        (html.includes('captcha') || html.includes('robot') || html.includes('challenge'))
-      ) {
-        logger.warn({ query }, 'Search returned a verification page');
-        continue;
+      for (const item of data.webPages.value.slice(0, 5)) {
+        if (item.url && item.name) {
+          results.push({
+            title: item.name,
+            url: item.url,
+            snippet: item.snippet || '',
+          });
+        }
       }
 
-      const parsed = parseDuckDuckGoHtml(html);
-
-      if (parsed.length === 0) {
-        logger.warn({ query }, 'Search returned no parseable results');
-        continue;
-      }
-
-      for (const item of parsed.slice(0, 5)) {
-        results.push(item);
-      }
+      logger.info(
+        { query, resultCount: data.webPages.value.length },
+        'Bing search completed'
+      );
     } catch (error) {
-      logger.error({ err: error, query }, 'Search error');
+      logger.error({ err: error, query }, 'Bing search error');
     }
   }
 
-  // deduplicate
+  // deduplicate by URL
   const seen = new Set<string>();
   return results.filter((r) => {
     if (seen.has(r.url)) return false;
