@@ -369,6 +369,7 @@ export default function GenerationDetailPage() {
       if (res.ok) {
         showToast("方案已选择", "success");
         setSelectedSchemeId(null);
+        setProcessingAfterClarification(true);
         fetchGeneration();
       } else {
         const data = await res.json();

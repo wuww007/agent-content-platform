@@ -217,6 +217,7 @@ async function handleApprove(
       pendingReviewId: undefined,
       reviewFeedback: undefined,
       clarificationAnswers: state.clarificationAnswers,
+      selectedScheme: updateData.selectedScheme,
     };
   }
 

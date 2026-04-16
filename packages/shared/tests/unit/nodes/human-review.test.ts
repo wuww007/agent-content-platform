@@ -119,6 +119,56 @@ describe('humanReviewNode', () => {
     });
   });
 
+  it('should return selectedScheme for SCHEME_SELECTED action on REQUIREMENT_CLARIFICATION', async () => {
+    const selectedScheme = {
+      id: 'scheme-1',
+      title: '基础方案',
+      description: '适合初学者',
+      targetAudience: '初学者',
+      learningObjectives: ['掌握基础'],
+      estimatedDuration: '2小时',
+      prerequisites: [],
+      searchKeywords: ['React', '前端'],
+    };
+
+    prismaMock.generationReview.findUnique.mockResolvedValue({
+      id: 'review-1',
+      stage: ReviewStage.REQUIREMENT_CLARIFICATION,
+      action: 'APPROVE',
+      comment: null,
+      reviewData: {
+        clarificationAction: 'SCHEME_SELECTED',
+        selectedScheme,
+      },
+      reviewedBy: null,
+      reviewedAt: null,
+      createdAt: new Date(),
+      generationId: 'gen-1',
+      parentReviewId: null,
+    } as any);
+
+    prismaMock.tutorialGeneration.update.mockResolvedValue({ id: 'gen-1' } as any);
+
+    const result = await humanReviewNode({
+      ...baseState,
+      clarificationAnswers: { q1: 'a1' },
+    } as TutorialGenState);
+
+    expect(result.status).toBe(GenerationStatus.RESEARCHING);
+    expect(result.currentReviewStage).toBeUndefined();
+    expect(result.pendingReviewId).toBeUndefined();
+    expect(result.selectedScheme).toEqual(selectedScheme);
+    expect(prismaMock.tutorialGeneration.update).toHaveBeenCalledWith({
+      where: { id: 'gen-1' },
+      data: expect.objectContaining({
+        status: GenerationStatus.RESEARCHING,
+        currentReviewStage: null,
+        currentReviewId: null,
+        selectedScheme,
+      }),
+    });
+  });
+
   it('should handle standard APPROVE action on RESEARCH_REVIEW', async () => {
     prismaMock.generationReview.findUnique.mockResolvedValue({
       id: 'review-1',

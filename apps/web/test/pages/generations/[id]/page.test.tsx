@@ -163,6 +163,52 @@ describe('GenerationDetail Page', () => {
     });
   });
 
+  it('shows loading state immediately after selecting a scheme', async () => {
+    setStatusResponse(
+      createGeneration({
+        status: 'PENDING_REVIEW',
+        currentReviewStage: 'REQUIREMENT_CLARIFICATION',
+        pendingReview: {
+          id: 'rev-1',
+          stage: 'REQUIREMENT_CLARIFICATION',
+          reviewData: {
+            type: 'schemes',
+            schemes: [
+              {
+                id: 'scheme-1',
+                title: '基础方案',
+                description: '适合初学者',
+                targetAudience: '初学者',
+                learningObjectives: ['掌握基础'],
+                estimatedDuration: '2小时',
+                prerequisites: [],
+                searchKeywords: ['React', '前端'],
+              },
+            ],
+          },
+          createdAt: '2024-01-15T08:00:00.000Z',
+        },
+      })
+    );
+    const { user } = render(<GenerationDetailPage />);
+    await waitFor(() => {
+      expect(screen.getByText('请选择一个最符合您需求的教程方案')).toBeInTheDocument();
+    });
+
+    // Select the scheme by clicking on the radio input
+    await user.click(screen.getByRole('radio'));
+    // Click confirm selection
+    await user.click(screen.getByRole('button', { name: '确认选择' }));
+    // Should show loading state
+    await waitFor(() => {
+      expect(screen.getByText('AI 正在根据您的回答生成教程方案，请稍候...')).toBeInTheDocument();
+    });
+  });
+
+  // This test verifies the loading state appears immediately after scheme selection
+  // Note: The transition out of loading state depends on backend processing,
+  // which is tested in integration tests rather than unit tests
+
   it('shows outline review with chapters and review actions', async () => {
     setStatusResponse(
       createGeneration({
