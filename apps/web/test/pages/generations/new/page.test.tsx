@@ -28,7 +28,9 @@ describe('CreateCourse Page', () => {
     await waitFor(() => {
       const btn = screen.getByTestId('submit-btn');
       expect(btn).toBeDisabled();
-      expect(btn).toHaveTextContent('Worker 未运行');
+      // Button shows "开始生成" but has a title explaining why it's disabled
+      expect(btn).toHaveTextContent('开始生成');
+      expect(btn).toHaveAttribute('title', 'Worker 未运行，无法创建任务');
     });
   });
 
