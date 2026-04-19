@@ -741,10 +741,10 @@ export default function GenerationDetailPage() {
       [
         "RESEARCHING",
         "PLANNING",
-        "WRITING",
         "VALIDATING",
         "GENERATING_EXERCISES",
-      ].includes(status)
+      ].includes(status) ||
+      (status === "WRITING" && !generation!.chapters?.length)
     ) {
       return (
         <Card>
