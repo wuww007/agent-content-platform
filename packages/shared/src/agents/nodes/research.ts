@@ -11,6 +11,7 @@ import {
 } from '@agent/shared/config';
 import { getPrismaContext, hasPrismaContext } from '../../core/prisma-context.js';
 import { extractTextFromContent } from '../utils.js';
+import { getCacheHit, saveToSharedCache } from '../tools/material-cache.js';
 
 export async function researchNode(
   state: TutorialGenState
@@ -95,14 +96,65 @@ export async function researchNode(
       searchQueries = queries.map((q) => ({ query: q, category: 'general' }));
     }
 
-    // 执行搜索
-    const searchResults = await webSearch(searchQueries);
+    // ========== 共享素材库缓存查询 ==========
+    const cachedUrls = new Set<string>();
+    const cachedResults: Array<{ title: string; url: string; snippet: string }> = [];
+
+    for (const sq of searchQueries) {
+      const cacheHit = await getCacheHit(sq.query);
+      if (cacheHit && !cachedUrls.has(cacheHit.material.url)) {
+        cachedResults.push({
+          title: cacheHit.material.title,
+          url: cacheHit.material.url,
+          snippet: cacheHit.material.snippet,
+        });
+        cachedUrls.add(cacheHit.material.url);
+
+        await getPrismaContext().sharedMaterial.update({
+          where: { id: cacheHit.material.id },
+          data: {
+            lastUsedAt: new Date(),
+            useCount: { increment: 1 },
+          },
+        });
+      }
+    }
+
+    // 仅对未命中缓存的查询调Bing（此处仍调用所有查询，由URL去重保证不重复）
+    const freshResults = searchQueries.length > 0
+      ? await webSearch(searchQueries)
+      : [];
+
+    // 合并结果（按URL去重）
+    const allResults = [
+      ...cachedResults,
+      ...freshResults.filter((r) => !cachedUrls.has(r.url)),
+    ];
+    // ========== 缓存查询结束 ==========
 
     // 对结果进行可信度评分和相关性计算
     const scoredResults = scoreSearchResults(
-      searchResults.map((r) => ({ title: r.title, url: r.url, snippet: r.snippet })),
+      allResults.map((r) => ({ title: r.title, url: r.url, snippet: r.snippet })),
       state.topic
     );
+
+    // Bing结果写入共享缓存（评分之后）
+    if (freshResults.length > 0) {
+      const scoredForCache = scoredResults.filter((r) =>
+        freshResults.some((fr) => fr.url === r.url)
+      );
+      await saveToSharedCache(
+        searchQueries[0]?.query ?? state.topic,
+        scoredForCache.map((r) => ({
+          title: r.title,
+          url: r.url,
+          snippet: r.snippet,
+          sourceType: r.sourceType,
+          domainScore: r.domainScore,
+          isOfficial: r.isOfficial,
+        }))
+      );
+    }
 
     // 分层过滤，选择最优质的结果
     const selectedResults = selectDiverseResults(scoredResults, {
@@ -112,7 +164,9 @@ export async function researchNode(
 
     logger.info(
       {
-        totalResults: searchResults.length,
+        totalResults: allResults.length,
+        fromCache: cachedResults.length,
+        fresh: freshResults.length,
         selectedResults: selectedResults.length,
         officialCount: selectedResults.filter((r) => r.isOfficial).length,
         educationalCount: selectedResults.filter((r) => r.sourceType === SourceType.EDUCATIONAL).length,
@@ -159,7 +213,7 @@ export async function researchNode(
             sourceType: r.sourceType,
             matchedSource: r.matchedSource,
           })),
-          totalFound: searchResults.length,
+          totalFound: allResults.length,
           selectedCount: selectedResults.length,
           officialCount: selectedResults.filter((r) => r.isOfficial).length,
         },
