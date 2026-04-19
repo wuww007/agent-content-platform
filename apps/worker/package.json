@@ -14,6 +14,9 @@
     "typecheck": "tsc -p tsconfig.check.json",
     "check": "npm run typecheck && npm run lint"
   },
+  "lint-staged": {
+    "*.{js,ts}": "eslint --fix"
+  },
   "dependencies": {
     "@agent/shared": "*",
     "bullmq": "^5.0.0",

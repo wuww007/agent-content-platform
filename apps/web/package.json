@@ -17,6 +17,9 @@
     "e2e:fullstack:ui": "playwright test --config playwright.fullstack.config.ts --ui",
     "e2e:fullstack:report": "playwright show-report --config playwright.fullstack.config.ts"
   },
+  "lint-staged": {
+    "*.{js,jsx,ts,tsx}": "eslint --fix"
+  },
   "dependencies": {
     "@agent/shared": "*",
     "bullmq": "^5.0.0",
