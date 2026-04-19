@@ -8,25 +8,27 @@ export interface SearchResult {
 
 export interface SearchQuery {
   query: string;
+  /**
+   * Search category hint. Note: not yet wired to Serper params (Serper does not
+   * expose category filtering natively). Accepted for interface compatibility.
+   */
   category?: 'general' | 'scholar' | 'news' | 'official' | 'community';
 }
 
-interface BingSearchResponse {
-  webPages?: {
-    value: Array<{
-      name: string;
-      url: string;
-      snippet: string;
-    }>;
-  };
-  webSearchUrl?: string;
+interface SerperSearchResponse {
+  searchParameters?: { q: string };
+  organic?: Array<{
+    title: string;
+    link: string;
+    snippet: string;
+  }>;
 }
 
-async function fetchBingWithRetry(
+async function fetchSerperWithRetry(
   query: string,
   apiKey: string,
   maxRetries = 2
-): Promise<BingSearchResponse | null> {
+): Promise<SerperSearchResponse | null> {
   let lastError: Error | undefined;
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -36,48 +38,46 @@ async function fetchBingWithRetry(
         await new Promise((resolve) => setTimeout(resolve, delay));
       }
 
-      const url = new URL('https://api.bing.microsoft.com/v7.0/search');
-      url.searchParams.set('q', query);
-      url.searchParams.set('mkt', 'zh-CN');
-      url.searchParams.set('count', '10');
-
-      const response = await fetch(url.toString(), {
-        method: 'GET',
+      const response = await fetch('https://google.serper.dev/search', {
+        method: 'POST',
         headers: {
-          'Ocp-Apim-Subscription-Key': apiKey,
-          'Accept': 'application/json',
+          'X-API-KEY': apiKey,
+          'Content-Type': 'application/json',
         },
+        body: JSON.stringify({ q: query, num: 10 }),
       });
 
       if (response.status === 401) {
-        throw new Error('Bing API authentication failed. Check your API key.');
+        logger.error({ query }, 'Serper API authentication failed. Check your API key.');
+        return null;
       }
 
       if (response.status === 429) {
-        throw new Error('Bing API rate limit exceeded.');
-      }
-
-      if (!response.ok) {
-        logger.warn({ query, status: response.status }, 'Bing API request failed');
+        logger.warn({ query }, 'Serper API rate limit exceeded.');
         continue;
       }
 
-      return await response.json() as BingSearchResponse;
+      if (!response.ok) {
+        logger.warn({ query, status: response.status }, 'Serper API request failed');
+        continue;
+      }
+
+      return await response.json() as SerperSearchResponse;
     } catch (error) {
       lastError = error instanceof Error ? error : new Error(String(error));
-      logger.warn({ query, attempt, err: lastError }, 'Bing search attempt failed');
+      logger.warn({ query, attempt, err: lastError }, 'Serper search attempt failed');
     }
   }
 
-  logger.error({ query, err: lastError }, 'Bing search failed after retries');
+  logger.error({ query, err: lastError }, 'Serper search failed after retries');
   return null;
 }
 
 export async function webSearch(queries: SearchQuery[]): Promise<SearchResult[]> {
-  const apiKey = process.env.BING_API_KEY;
+  const apiKey = process.env.SERPER_API_KEY;
 
   if (!apiKey) {
-    logger.error('BING_API_KEY environment variable is not set');
+    logger.error('SERPER_API_KEY environment variable is not set');
     return [];
   }
 
@@ -85,29 +85,29 @@ export async function webSearch(queries: SearchQuery[]): Promise<SearchResult[]>
 
   for (const { query } of queries) {
     try {
-      const data = await fetchBingWithRetry(query, apiKey);
+      const data = await fetchSerperWithRetry(query, apiKey);
 
-      if (!data || !data.webPages?.value) {
-        logger.warn({ query }, 'Bing search returned no results');
+      if (!data || !data.organic) {
+        logger.warn({ query }, 'Serper search returned no results');
         continue;
       }
 
-      for (const item of data.webPages.value.slice(0, 5)) {
-        if (item.url && item.name) {
+      for (const item of data.organic.slice(0, 5)) {
+        if (item.link && item.title) {
           results.push({
-            title: item.name,
-            url: item.url,
+            title: item.title,
+            url: item.link,
             snippet: item.snippet || '',
           });
         }
       }
 
       logger.info(
-        { query, resultCount: data.webPages.value.length },
-        'Bing search completed'
+        { query, resultCount: data.organic.length },
+        'Serper search completed'
       );
     } catch (error) {
-      logger.error({ err: error, query }, 'Bing search error');
+      logger.error({ err: error, query }, 'Serper search error');
     }
   }
 
