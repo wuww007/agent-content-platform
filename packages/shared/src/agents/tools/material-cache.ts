@@ -23,7 +23,7 @@ export interface ScoredCacheEntry {
   tagOverlap: number;
 }
 
-const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+const CACHE_TTL_MS = 2 * 24 * 60 * 60 * 1000; // 2 days — fast-moving topics (Next.js, Docker) shift faster
 
 /**
  * Look up SharedMaterial entries that share tags with the given query.
@@ -164,11 +164,14 @@ export async function saveToSharedCache(
     sourceType?: SourceType;
     domainScore?: number;
     isOfficial?: boolean;
-  }>
+  }>,
+  /** Pre-extracted tags — avoids a duplicate LLM call when caller already extracted them */
+  tags?: string[]
 ): Promise<void> {
   if (results.length === 0) return;
 
-  const tags = await extractTagsFromQuery(query);
+  // Skip LLM call if tags already provided
+  tags ??= await extractTagsFromQuery(query);
   const now = new Date();
   const urls = results.map((r) => r.url);
 
@@ -203,6 +206,7 @@ export async function saveToSharedCache(
         update: {
           tags: mergedTags,
           lastUsedAt: now,
+          useCount: { increment: 1 },
         },
       });
     })

@@ -12,6 +12,7 @@ import {
 import { getPrismaContext, hasPrismaContext } from '../../core/prisma-context.js';
 import { extractTextFromContent } from '../utils.js';
 import { getCacheHit, saveToSharedCache } from '../tools/material-cache.js';
+import { extractTagsFromQuery } from '../tools/tag-extractor.js';
 
 export async function researchNode(
   state: TutorialGenState
@@ -101,10 +102,11 @@ export async function researchNode(
     const cachedResults: Array<{ title: string; url: string; snippet: string }> = [];
     const cacheHitUpdates: Array<{ id: string }> = [];
 
-    // 并行查询缓存
-    const cacheHits = await Promise.all(
-      searchQueries.map((sq) => getCacheHit(sq.query))
-    );
+    // 并行预取 tags（避免 saveToSharedCache 重复调用 LLM）+ 并行查缓存
+    const [tagsResults, cacheHits] = await Promise.all([
+      Promise.all(searchQueries.map((sq) => extractTagsFromQuery(sq.query))),
+      Promise.all(searchQueries.map((sq) => getCacheHit(sq.query))),
+    ]);
 
     for (const cacheHit of cacheHits) {
       if (cacheHit && !cachedUrls.has(cacheHit.material.url)) {
@@ -148,10 +150,12 @@ export async function researchNode(
       state.topic
     );
 
-    // Bing结果写入共享缓存（评分之后）
+    // Bing结果写入共享缓存（评分之后）—— 使用预取的 tags 避免重复 LLM 调用
     if (freshResults.length > 0) {
       const freshUrls = new Set(freshResults.map((r) => r.url));
       const scoredForCache = scoredResults.filter((r) => freshUrls.has(r.url));
+      // 合并所有查询的 tags（去重）
+      const allTags = [...new Set(tagsResults.flat())];
       await saveToSharedCache(
         searchQueries[0]?.query ?? state.topic,
         scoredForCache.map((r) => ({
@@ -161,7 +165,8 @@ export async function researchNode(
           sourceType: r.sourceType,
           domainScore: r.domainScore,
           isOfficial: r.isOfficial,
-        }))
+        })),
+        allTags
       );
     }
 
