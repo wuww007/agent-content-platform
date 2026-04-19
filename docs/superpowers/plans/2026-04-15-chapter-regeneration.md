@@ -28,7 +28,7 @@
 
 目标：在 `CHAPTER_REVIEW` 阶段，审核操作区域只显示「通过」和「重新生成内容」，隐藏「拒绝」和原来的「重新生成」按钮。
 
-- [ ] **Step 1: 修改 Action 按钮渲染逻辑**
+- [x] **Step 1: 修改 Action 按钮渲染逻辑**
 
 在 `!isProcessed` 的分支中，将按钮区域改为条件渲染。非 `CHAPTER_REVIEW` 阶段保持原样，`CHAPTER_REVIEW` 阶段只显示两个按钮。
 
@@ -86,7 +86,7 @@
 </div>
 ```
 
-- [ ] **Step 2: 验证修改后的页面能正常编译**
+- [x] **Step 2: 验证修改后的页面能正常编译**
 
 Run:
 ```bash
@@ -104,7 +104,7 @@ Expected: 编译通过，无类型错误。
 - Modify: `apps/web/test/mocks/handlers.ts`
 - Create: `apps/web/test/pages/admin/reviews/[id]/page.test.tsx`
 
-- [ ] **Step 1: 在 factories.ts 增加 review 工厂函数**
+- [x] **Step 1: 在 factories.ts 增加 review 工厂函数**
 
 ```typescript
 export function createReview(overrides: Partial<any> = {}): any {
@@ -136,7 +136,7 @@ export function createReview(overrides: Partial<any> = {}): any {
 }
 ```
 
-- [ ] **Step 2: 在 handlers.ts 增加 admin review mock**
+- [x] **Step 2: 在 handlers.ts 增加 admin review mock**
 
 在文件顶部增加：
 
@@ -167,7 +167,7 @@ http.post('/api/admin/reviews/:id/action', async () => {
 }),
 ```
 
-- [ ] **Step 3: 新建 admin review page 测试文件**
+- [x] **Step 3: 新建 admin review page 测试文件**
 
 创建 `apps/web/test/pages/admin/reviews/[id]/page.test.tsx`：
 
@@ -209,7 +209,7 @@ describe('Admin ReviewDetail Page', () => {
 });
 ```
 
-- [ ] **Step 4: 运行前端测试**
+- [x] **Step 4: 运行前端测试**
 
 Run:
 ```bash
@@ -227,7 +227,7 @@ Expected: 测试通过。
 
 目标：在 `CHAPTER_REVIEW` 阶段，保留 sections 记录，仅清空其 content，然后回到 `WRITING`。
 
-- [ ] **Step 1: 修改 handleRegenerate 的 CHAPTER_REVIEW 分支**
+- [x] **Step 1: 修改 handleRegenerate 的 CHAPTER_REVIEW 分支**
 
 找到 `handleRegenerate` 函数中 `case ReviewStage.CHAPTER_REVIEW:` 部分，替换为以下逻辑：
 
@@ -287,7 +287,7 @@ case ReviewStage.CHAPTER_REVIEW:
 
 注意：上述代码使用了 `as any` 是因为 Prisma 生成的 client 中 enum 字面量可能有类型限制。请根据实际编译情况，如果类型通过可去掉 `as any`。
 
-- [ ] **Step 2: 显式返回 writingPhase 为 expanding**
+- [x] **Step 2: 显式返回 writingPhase 为 expanding**
 
 在 `handleRegenerate` 函数的返回值中，对于 `CHAPTER_REVIEW` 阶段需要携带 `writingPhase` 和 `currentSectionIndex`：
 
@@ -315,7 +315,7 @@ import { TutorialGenState, WritingPhase } from '../state.js';
 
 文件顶部已经有 `import { TutorialGenState } from '../state.js';`，追加 `WritingPhase` 即可。
 
-- [ ] **Step 3: 编译检查**
+- [x] **Step 3: 编译检查**
 
 Run:
 ```bash
@@ -331,7 +331,7 @@ Expected: 无类型错误。
 **Files:**
 - Modify: `packages/shared/tests/unit/nodes/human-review.test.ts`
 
-- [ ] **Step 1: 新增 CHAPTER_REVIEW REGENERATE 测试**
+- [x] **Step 1: 新增 CHAPTER_REVIEW REGENERATE 测试**
 
 在 `human-review.test.ts` 末尾（在 `describe('humanReviewNode', () => { ... })` 内）增加：
 
@@ -391,7 +391,7 @@ it('should preserve sections and reset to expanding for CHAPTER_REVIEW REGENERAT
 });
 ```
 
-- [ ] **Step 2: 运行后端测试**
+- [x] **Step 2: 运行后端测试**
 
 Run:
 ```bash
@@ -437,7 +437,7 @@ npx turbo run dev --filter=web --filter=worker
 
 ### Task 6: 提交代码
 
-- [ ] **Step 1: 提交所有变更**
+- [x] **Step 1: 提交所有变更**
 
 ```bash
 git add apps/web/app/admin/reviews/\[id\]/page.tsx
