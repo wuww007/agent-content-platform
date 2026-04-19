@@ -68,6 +68,7 @@ describe('Shared Materials Cache Flow', () => {
     // Lookup by tag should find the cached results
     const cached = await lookupCacheByTags('React hooks tutorial', 5);
     expect(cached.length).toBeGreaterThan(0);
+    expect(cached.some((c) => c.material.url === 'https://react.dev/reference/hooks')).toBe(true);
   });
 
   it('returns cache hit for a similar query', async () => {
