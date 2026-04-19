@@ -1,6 +1,6 @@
 import { getModel } from '../../core/model-factory.js';
 import { extractTextFromContent } from '../utils.js';
-import { EXTRACT_TAGS_PROMPT } from '../prompts/material-cache.js';
+import { EXTRACT_TAGS_PROMPT, EXTRACT_TAGS_FROM_CONTENT_PROMPT } from '../prompts/material-cache.js';
 import { logger } from '../../core/logger.js';
 
 const MAX_TAGS = 5;
@@ -16,7 +16,10 @@ const STOP_WORDS = new Set([
  * Extract 3-5 searchable tags from a search query string using LLM.
  */
 export async function extractTagsFromQuery(query: string): Promise<string[]> {
-  const prompt = EXTRACT_TAGS_PROMPT.replace('{query}', query);
+  // Defensive: ensure query is always a string before any processing
+  const queryStr = typeof query === 'string' ? query : String(query);
+
+  const prompt = EXTRACT_TAGS_PROMPT.replace('{query}', queryStr);
 
   try {
     const response = await (await getModel({ temperature: 0 })).invoke(prompt);
@@ -24,8 +27,8 @@ export async function extractTagsFromQuery(query: string): Promise<string[]> {
 
     const jsonMatch = content.match(/\[[\s\S]*?\]/);
     if (!jsonMatch) {
-      logger.warn({ query, content }, 'Failed to parse tags, using fallback');
-      return fallbackTags(query);
+      logger.warn({ query: queryStr, content }, 'Failed to parse tags, using fallback');
+      return fallbackTags(queryStr);
     }
 
     const tags: unknown[] = JSON.parse(jsonMatch[0]);
@@ -35,16 +38,61 @@ export async function extractTagsFromQuery(query: string): Promise<string[]> {
       .slice(0, MAX_TAGS);
 
     if (validTags.length < MIN_TAGS) {
-      const fallback = fallbackTags(query);
+      const fallback = fallbackTags(queryStr);
       const combined = deduplicateTags([...validTags, ...fallback]).slice(0, MAX_TAGS);
       return combined.length > 0 ? combined : validTags;
     }
 
-    logger.debug({ query, tags: validTags }, 'Extracted tags from query');
+    logger.debug({ query: queryStr, tags: validTags }, 'Extracted tags from query');
     return validTags;
   } catch (err) {
-    logger.warn({ err, query }, 'Tag extraction failed, using fallback');
-    return fallbackTags(query);
+    logger.warn({ err, query: queryStr }, 'Tag extraction failed, using fallback');
+    return fallbackTags(queryStr);
+  }
+}
+
+/**
+ * Extract 3-5 searchable tags from actual material content (title + snippet).
+ * Tags reflect what the material actually covers, enabling accurate cache matching.
+ */
+export async function extractTagsFromContent(
+  title: string,
+  snippet: string
+): Promise<string[]> {
+  const titleStr = typeof title === 'string' ? title.trim() : String(title);
+  const snippetStr = typeof snippet === 'string' ? snippet.trim() : String(snippet);
+
+  const prompt = EXTRACT_TAGS_FROM_CONTENT_PROMPT
+    .replace('{title}', titleStr)
+    .replace('{snippet}', snippetStr.slice(0, 500)); // truncate snippet to avoid excessive token usage
+
+  try {
+    const response = await (await getModel({ temperature: 0 })).invoke(prompt);
+    const content = extractTextFromContent(response.content);
+
+    const jsonMatch = content.match(/\[[\s\S]*?\]/);
+    if (!jsonMatch) {
+      logger.warn({ title: titleStr }, 'Failed to parse content tags, using fallback');
+      return fallbackTags(`${titleStr} ${snippetStr}`);
+    }
+
+    const tags: unknown[] = JSON.parse(jsonMatch[0]);
+    const validTags = tags
+      .filter((t): t is string => typeof t === 'string' && t.length > 0 && t.length <= 40)
+      .map((t) => t.toLowerCase().trim().replace(/\s+/g, '-'))
+      .slice(0, MAX_TAGS);
+
+    if (validTags.length < MIN_TAGS) {
+      const fallback = fallbackTags(`${titleStr} ${snippetStr}`);
+      const combined = deduplicateTags([...validTags, ...fallback]).slice(0, MAX_TAGS);
+      return combined.length > 0 ? combined : validTags;
+    }
+
+    logger.debug({ title: titleStr, tags: validTags }, 'Extracted tags from content');
+    return validTags;
+  } catch (err) {
+    logger.warn({ err, title: titleStr }, 'Content tag extraction failed, using fallback');
+    return fallbackTags(`${titleStr} ${snippetStr}`);
   }
 }
 
@@ -65,7 +113,8 @@ function deduplicateTags(tags: string[]): string[] {
  * Simple keyword-based fallback when LLM extraction fails.
  */
 export function fallbackTags(query: string): string[] {
-  const normalized = query.toLowerCase().replace(/\./g, '');
+  const queryStr = typeof query === 'string' ? query : String(query);
+  const normalized = queryStr.toLowerCase().replace(/\./g, '');
 
   const knownTech = [
     'react', 'vue', 'angular', 'typescript', 'javascript', 'nodejs',
@@ -76,7 +125,7 @@ export function fallbackTags(query: string): string[] {
   const matched = knownTech.filter((tech) => normalized.includes(tech));
   if (matched.length >= 2) return matched.slice(0, MAX_TAGS);
 
-  const words = query.match(/\b[a-zA-Z][a-zA-Z0-9.-]{2,}\b/g) || [];
+  const words = queryStr.match(/\b[a-zA-Z][a-zA-Z0-9.-]{2,}\b/g) || [];
   const significant = deduplicateTags(
     words.filter((w) => !STOP_WORDS.has(w.toLowerCase()))
   ).slice(0, MAX_TAGS);

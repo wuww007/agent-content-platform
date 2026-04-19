@@ -128,10 +128,33 @@ describe("Node Flow Tests", () => {
       },
     ]);
     // Configure mockInvoke for LLM calls
-    mockInvoke.mockResolvedValue({
-      content: JSON.stringify([
-        { id: "q1", text: "What is your experience?", type: "text" },
-      ]),
+    mockInvoke.mockImplementation((prompt: string) => {
+      if (prompt.startsWith('Given a search query for an AI tutorial generation system')) {
+        // extractTagsFromQuery → return tags array
+        return Promise.resolve({
+          content: JSON.stringify(['react', 'javascript', 'frontend', 'web-development', 'hooks']),
+        });
+      }
+      if (prompt.startsWith('You are a research assistant helping to create a comprehensive tutorial')) {
+        // generateSearchQueriesPrompt → return string array of search queries
+        return Promise.resolve({
+          content: JSON.stringify([
+            'React tutorial guide',
+            'React best practices',
+            'React examples',
+          ]),
+        });
+      }
+      if (prompt.startsWith('You are judging whether cached')) {
+        // checkCacheRelevance → return relevance object
+        return Promise.resolve({
+          content: JSON.stringify({ relevant: true, reason: 'mock cached' }),
+        });
+      }
+      // Fallback: return tags format for any other LLM calls
+      return Promise.resolve({
+        content: JSON.stringify(['react', 'javascript', 'frontend']),
+      });
     });
   });
 
