@@ -337,14 +337,14 @@ model SearchResult {
 model SharedMaterial {
   id              String      @id @default(cuid())
   // 搜索Query原文
-  query           String
+  query           String      @db.Text
   // LLM提取的标签（交集匹配用）
   tags            String[]    // e.g. ["react-hooks", "state-management", "性能优化"]
 
   // Bing搜索原始结果
-  title           String
+  title           String      @db.Text
   url             String      @unique  // URL去重
-  snippet         String
+  snippet         String      @db.Text
   sourceType      SourceType  @default(UNKNOWN)
   domainScore     Int         @default(0)
   isOfficial      Boolean     @default(false)
@@ -352,7 +352,7 @@ model SharedMaterial {
   // 缓存元数据
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
-  lastUsedAt      DateTime    @default(now())  // 追踪使用频率
+  lastUsedAt      DateTime    @default(now())  // 显式更新于material-cache.ts; @default仅作初始值
   useCount        Int         @default(0)      // 被复用次数
 
   // relevance check结果缓存（避免每次都调LLM）
