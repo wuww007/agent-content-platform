@@ -6,6 +6,16 @@ import { extractTextFromContent } from '../utils.js';
 import { CHECK_RELEVANCE_PROMPT } from '../prompts/material-cache.js';
 import { logger } from '../../core/logger.js';
 
+interface CacheResultEntry {
+  title: string;
+  url: string;
+  snippet: string;
+  sourceType?: SourceType;
+  domainScore?: number;
+  isOfficial?: boolean;
+  tags?: string[];
+}
+
 export interface ScoredCacheEntry {
   material: {
     id: string;
@@ -152,26 +162,16 @@ export async function getCacheHit(query: string): Promise<CacheHit | null> {
 }
 
 /**
- * Save Bing search results to the shared cache, tagged with query tags.
+ * Save Bing search results to the shared cache, tagged with content-extracted tags.
+ * Each result carries its own tags inferred from its title + snippet.
  * Called after every Bing API call so the cache grows over time.
  */
 export async function saveToSharedCache(
   query: string,
-  results: Array<{
-    title: string;
-    url: string;
-    snippet: string;
-    sourceType?: SourceType;
-    domainScore?: number;
-    isOfficial?: boolean;
-  }>,
-  /** Pre-extracted tags — avoids a duplicate LLM call when caller already extracted them */
-  tags?: string[]
+  results: CacheResultEntry[]
 ): Promise<void> {
   if (results.length === 0) return;
 
-  // Skip LLM call if tags already provided
-  tags ??= await extractTagsFromQuery(query);
   const now = new Date();
   const urls = results.map((r) => r.url);
 
@@ -185,9 +185,10 @@ export async function saveToSharedCache(
   await getPrismaContext().$transaction(
     results.map((result) => {
       const existingTags = existingMap.get(result.url);
+      const resultTags = result.tags ?? [];
       const mergedTags = existingTags
-        ? [...new Set([...existingTags, ...tags])]
-        : tags;
+        ? [...new Set([...existingTags, ...resultTags])]
+        : resultTags;
 
       return getPrismaContext().sharedMaterial.upsert({
         where: { url: result.url },

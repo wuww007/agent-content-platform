@@ -289,7 +289,6 @@ describe('getCacheHit', () => {
 describe('saveToSharedCache', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(extractTagsFromQuery).mockResolvedValue(['react', 'hooks']);
   });
 
   it('does nothing when results array is empty', async () => {
@@ -315,25 +314,26 @@ describe('saveToSharedCache', () => {
     expect(vi.mocked(mockPrismaClient.$transaction)).toHaveBeenCalled();
   });
 
-  it('merges tags with existing entry (union, no duplicates)', async () => {
+  it('merges per-result tags with existing tags (union, no duplicates)', async () => {
     vi.mocked(mockPrismaClient.sharedMaterial.findMany).mockResolvedValue([
       { url: 'https://react.dev', tags: ['react', 'typescript'] },
     ]);
-    // $transaction executes the ops array and returns results
     vi.mocked(mockPrismaClient.$transaction).mockImplementation(async (ops: any[]) =>
       Promise.all(ops.map((op) => mockPrismaClient.sharedMaterial.upsert(op)))
     );
 
     await saveToSharedCache('react hooks', [
-      { title: 'React Guide', url: 'https://react.dev', snippet: 'snippet' },
+      { title: 'React Guide', url: 'https://react.dev', snippet: 'snippet', tags: ['react-hooks', 'state-management'] },
     ]);
 
+    // update path: existing entry exists → tags merged
     const upsertArgs = vi.mocked(mockPrismaClient.sharedMaterial.upsert).mock.calls[0][0] as any;
-    const mergedTags = upsertArgs.create.tags;
+    const mergedTags = upsertArgs.update.tags;
+    expect(mergedTags).toContain('react-hooks');
+    expect(mergedTags).toContain('state-management');
     expect(mergedTags).toContain('react');
     expect(mergedTags).toContain('typescript');
-    expect(mergedTags).toContain('hooks');
-    expect(new Set(mergedTags).size).toBe(mergedTags.length);
+    expect(new Set(mergedTags.map((t: string) => t.toLowerCase())).size).toBe(mergedTags.length);
   });
 
   it('uses provided sourceType, domainScore, and isOfficial when supplied', async () => {
@@ -357,6 +357,42 @@ describe('saveToSharedCache', () => {
     expect(upsertArgs.create.sourceType).toBe(SourceType.OFFICIAL);
     expect(upsertArgs.create.domainScore).toBe(10);
     expect(upsertArgs.create.isOfficial).toBe(true);
+  });
+
+  it('uses per-result tags from CacheResultEntry and merges with existing tags', async () => {
+    vi.mocked(mockPrismaClient.sharedMaterial.findMany).mockResolvedValue([
+      { url: 'https://react.dev', tags: ['react', 'typescript'] },
+    ]);
+    vi.mocked(mockPrismaClient.$transaction).mockImplementation(async (ops: any[]) =>
+      Promise.all(ops.map((op) => mockPrismaClient.sharedMaterial.upsert(op)))
+    );
+
+    await saveToSharedCache('react hooks', [
+      { title: 'React Guide', url: 'https://react.dev', snippet: 'snippet', tags: ['react-hooks', 'state'] },
+    ]);
+
+    const upsertArgs = vi.mocked(mockPrismaClient.sharedMaterial.upsert).mock.calls[0][0] as any;
+    // update path: existing entry exists → tags merged
+    expect(upsertArgs.update.tags).toContain('react-hooks');
+    expect(upsertArgs.update.tags).toContain('react');
+    expect(upsertArgs.update.tags).toContain('typescript');
+    expect(upsertArgs.update.tags).toContain('state');
+    const uniqueTags = upsertArgs.update.tags;
+    expect(new Set(uniqueTags.map((t: string) => t.toLowerCase())).size).toBe(uniqueTags.length);
+  });
+
+  it('creates entry with per-result tags when URL is new (no existing entry)', async () => {
+    vi.mocked(mockPrismaClient.sharedMaterial.findMany).mockResolvedValue([]);
+    vi.mocked(mockPrismaClient.$transaction).mockImplementation(async (ops: any[]) =>
+      Promise.all(ops.map((op) => mockPrismaClient.sharedMaterial.upsert(op)))
+    );
+
+    await saveToSharedCache('docker compose', [
+      { title: 'Docker Docs', url: 'https://docs.docker.com', snippet: 'Docker docs', tags: ['docker', 'containers'] },
+    ]);
+
+    const upsertArgs = vi.mocked(mockPrismaClient.sharedMaterial.upsert).mock.calls[0][0] as any;
+    expect(upsertArgs.create.tags).toEqual(['docker', 'containers']);
   });
 
   it('handles multiple results, one upsert per result', async () => {

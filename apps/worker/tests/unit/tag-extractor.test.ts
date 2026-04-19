@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-// Mock before importing the module under test — must match exact import specifiers
 vi.mock('@agent/shared/core/model-factory', () => ({
   getModel: vi.fn(),
 }));
@@ -9,8 +8,8 @@ vi.mock('@agent/shared/core/logger', () => ({
   logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
 }));
 
-import { extractTagsFromQuery, fallbackTags } from '@agent/shared/agents/tools/tag-extractor';
-import { EXTRACT_TAGS_PROMPT } from '@agent/shared/agents/prompts/material-cache';
+import { extractTagsFromQuery, extractTagsFromContent, fallbackTags } from '@agent/shared/agents/tools/tag-extractor';
+import { EXTRACT_TAGS_PROMPT, EXTRACT_TAGS_FROM_CONTENT_PROMPT } from '@agent/shared/agents/prompts/material-cache';
 import { getModel } from '@agent/shared/core/model-factory';
 
 function mockModelResponse(text: string) {
@@ -22,7 +21,6 @@ function mockModelResponse(text: string) {
 describe('extractTagsFromQuery', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    // Reset to default mock
     mockModelResponse('["react-hooks", "state-management"]');
   });
 
@@ -39,21 +37,17 @@ describe('extractTagsFromQuery', () => {
 
     const tags = await extractTagsFromQuery('How to use React hooks for state management?');
 
-    // Should fall back to keyword extraction since JSON parse fails
     expect(Array.isArray(tags)).toBe(true);
     expect(tags.length).toBeGreaterThan(0);
   });
 
   it('merges with fallback when LLM returns fewer than MIN_TAGS', async () => {
-    // Only 2 tags from LLM, need 3 minimum
     mockModelResponse('["react", "vue"]');
 
-    // Use a richer query so fallback can supplement
     const tags = await extractTagsFromQuery('React hooks with TypeScript and Docker Compose tutorial');
 
     expect(Array.isArray(tags)).toBe(true);
     expect(tags.length).toBeGreaterThanOrEqual(3);
-    // No duplicates after merge
     const lowerTags = tags.map((t) => t.toLowerCase());
     expect(new Set(lowerTags).size).toBe(lowerTags.length);
   });
@@ -79,7 +73,6 @@ describe('fallbackTags', () => {
   it('extracts significant words filtering out stop words', () => {
     const tags = fallbackTags('Best practices for authentication in web development using official docs');
 
-    // Should not include stop words like 'tutorial', 'guide', 'best', 'practice', 'using', 'for'
     const stopWordPresent = tags.some((t) =>
       ['tutorial', 'guide', 'best', 'practice', 'using', 'for', 'official', 'documentation'].includes(t.toLowerCase())
     );
@@ -109,5 +102,86 @@ describe('EXTRACT_TAGS_PROMPT', () => {
 
   it('instructs to return JSON array only', () => {
     expect(EXTRACT_TAGS_PROMPT.toLowerCase()).toContain('json array');
+  });
+});
+
+describe('extractTagsFromContent', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockModelResponse('["react-hooks", "state-management", "tutorial"]');
+  });
+
+  it('parses valid JSON array from LLM correctly', async () => {
+    mockModelResponse('["react-hooks", "state-management", "tutorial"]');
+
+    const tags = await extractTagsFromContent(
+      'React Hooks Guide',
+      'A comprehensive guide to React hooks for state management.'
+    );
+
+    expect(tags).toEqual(['react-hooks', 'state-management', 'tutorial']);
+  });
+
+  it('uses fallback when LLM returns non-JSON', async () => {
+    mockModelResponse('Tags: react, hooks, tutorial');
+
+    const tags = await extractTagsFromContent(
+      'React Hooks Guide',
+      'A comprehensive guide to React hooks.'
+    );
+
+    expect(Array.isArray(tags)).toBe(true);
+    expect(tags.length).toBeGreaterThan(0);
+  });
+
+  it('merges with fallback when LLM returns fewer than MIN_TAGS', async () => {
+    mockModelResponse('["react"]');
+
+    const tags = await extractTagsFromContent(
+      'React Hooks with TypeScript and Docker',
+      'Learn React hooks with TypeScript and deploy with Docker Compose.'
+    );
+
+    expect(Array.isArray(tags)).toBe(true);
+    expect(tags.length).toBeGreaterThanOrEqual(3);
+    const lowerTags = tags.map((t) => t.toLowerCase());
+    expect(new Set(lowerTags).size).toBe(lowerTags.length);
+  });
+
+  it('uses fallback when LLM throws an error', async () => {
+    vi.mocked(getModel).mockRejectedValue(new Error('Model unavailable'));
+
+    const tags = await extractTagsFromContent(
+      'Docker Compose Deployment',
+      'Deploy with Docker Compose and Kubernetes.'
+    );
+
+    expect(Array.isArray(tags)).toBe(true);
+    expect(tags.length).toBeGreaterThan(0);
+  });
+
+  it('deduplicates tags case-insensitively', async () => {
+    // LLM returns tags with no semantic duplicates
+    mockModelResponse('["react-hooks", "state-management", "tutorial", "web-dev"]');
+
+    const tags = await extractTagsFromContent(
+      'React Hooks',
+      'Learn React hooks.'
+    );
+
+    // All returned tags are unique after lowercasing
+    const lowerTags = tags.map((t) => t.toLowerCase());
+    expect(new Set(lowerTags).size).toBe(lowerTags.length);
+  });
+});
+
+describe('EXTRACT_TAGS_FROM_CONTENT_PROMPT', () => {
+  it('contains title and snippet placeholders', () => {
+    expect(EXTRACT_TAGS_FROM_CONTENT_PROMPT).toContain('{title}');
+    expect(EXTRACT_TAGS_FROM_CONTENT_PROMPT).toContain('{snippet}');
+  });
+
+  it('instructs to base tags on provided content only', () => {
+    expect(EXTRACT_TAGS_FROM_CONTENT_PROMPT.toLowerCase()).toContain('base tags only on the provided');
   });
 });

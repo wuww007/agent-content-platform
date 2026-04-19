@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 import { setPrismaContext } from '@agent/shared/core/prisma-context';
 import { getCacheHit, saveToSharedCache, lookupCacheByTags } from '@agent/shared/agents/tools/material-cache';
 import { SourceType } from '@prisma/client';
@@ -6,6 +6,32 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
 } from './setup.js';
+
+// Mock both tag-extractor and model-factory so the full cache pipeline is deterministic.
+// extractTagsFromQuery uses query-derived tags so save+lookup share the same tags.
+// getModel is mocked so checkCacheRelevance doesn't hit the real LLM.
+vi.mock('@agent/shared/agents/tools/tag-extractor', () => {
+  function tagsFromQuery(query: string): string[] {
+    const stop = new Set(['a', 'an', 'the', 'for', 'and', 'or', 'to', 'of', 'in', 'on']);
+    return query
+      .toLowerCase()
+      .split(/\s+/)
+      .map((w) => w.replace(/[^a-z0-9]/g, ''))
+      .filter((w) => w.length > 2 && !stop.has(w))
+      .slice(0, 5);
+  }
+  return { extractTagsFromQuery: (q: string) => Promise.resolve(tagsFromQuery(q)) };
+});
+
+vi.mock('@agent/shared/core/model-factory', () => ({
+  getModel: vi.fn().mockResolvedValue({
+    invoke: vi.fn().mockResolvedValue({ content: JSON.stringify({ relevant: true, reason: 'mocked relevant' }) }),
+  }),
+}));
+
+vi.mock('@agent/shared/core/logger', () => ({
+  logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
+}));
 
 describe('Shared Materials Cache Flow', () => {
   beforeAll(async () => {

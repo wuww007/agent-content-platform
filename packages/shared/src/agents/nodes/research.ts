@@ -12,7 +12,7 @@ import {
 import { getPrismaContext, hasPrismaContext } from '../../core/prisma-context.js';
 import { extractTextFromContent } from '../utils.js';
 import { getCacheHit, saveToSharedCache } from '../tools/material-cache.js';
-import { extractTagsFromQuery } from '../tools/tag-extractor.js';
+import { extractTagsFromContent } from '../tools/tag-extractor.js';
 
 export async function researchNode(
   state: TutorialGenState
@@ -102,11 +102,10 @@ export async function researchNode(
     const cachedResults: Array<{ title: string; url: string; snippet: string }> = [];
     const cacheHitUpdates: Array<{ id: string }> = [];
 
-    // 并行预取 tags（避免 saveToSharedCache 重复调用 LLM）+ 并行查缓存
-    const [tagsResults, cacheHits] = await Promise.all([
-      Promise.all(searchQueries.map((sq) => extractTagsFromQuery(sq.query))),
-      Promise.all(searchQueries.map((sq) => getCacheHit(sq.query))),
-    ]);
+    // 并行查缓存（lookupCacheByTags 内部用 query 提取 tags）
+    const cacheHits = await Promise.all(
+      searchQueries.map((sq) => getCacheHit(sq.query))
+    );
 
     for (const cacheHit of cacheHits) {
       if (cacheHit && !cachedUrls.has(cacheHit.material.url)) {
@@ -150,23 +149,25 @@ export async function researchNode(
       state.topic
     );
 
-    // Bing结果写入共享缓存（评分之后）—— 使用预取的 tags 避免重复 LLM 调用
+    // Bing结果写入共享缓存（评分之后）—— 每条结果从内容提取 tags
     if (freshResults.length > 0) {
       const freshUrls = new Set(freshResults.map((r) => r.url));
       const scoredForCache = scoredResults.filter((r) => freshUrls.has(r.url));
-      // 合并所有查询的 tags（去重）
-      const allTags = [...new Set(tagsResults.flat())];
+      // 并行对每条结果提取 tags（基于 title + snippet）
+      const perResultTags = await Promise.all(
+        scoredForCache.map((r) => extractTagsFromContent(r.title, r.snippet))
+      );
       await saveToSharedCache(
         searchQueries[0]?.query ?? state.topic,
-        scoredForCache.map((r) => ({
+        scoredForCache.map((r, i) => ({
           title: r.title,
           url: r.url,
           snippet: r.snippet,
           sourceType: r.sourceType,
           domainScore: r.domainScore,
           isOfficial: r.isOfficial,
-        })),
-        allTags
+          tags: perResultTags[i],
+        }))
       );
     }
 
