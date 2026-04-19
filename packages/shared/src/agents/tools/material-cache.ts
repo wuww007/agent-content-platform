@@ -59,7 +59,7 @@ export async function lookupCacheByTags(
     },
   });
 
-  if (materials.length === 0) return [];
+  if (!materials || materials.length === 0) return [];
 
   const scored = materials
     .map((m) => ({
@@ -180,7 +180,7 @@ export async function saveToSharedCache(
     where: { url: { in: urls } },
     select: { url: true, tags: true },
   });
-  const existingMap = new Map(existing.map((e) => [e.url, e.tags]));
+  const existingMap = new Map((existing || []).map((e) => [e.url, e.tags]));
 
   await getPrismaContext().$transaction(
     results.map((result) => {

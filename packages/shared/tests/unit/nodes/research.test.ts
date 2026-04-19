@@ -12,18 +12,22 @@ vi.mock('@agent/shared/tools', () => ({
   ]),
 }));
 
-// Mock anthropic-client
-vi.mock('../../../src/core/anthropic-client.js', () => ({
-  createAnthropicClient: vi.fn().mockReturnValue({
-    invoke: vi.fn().mockResolvedValue({
-      content: JSON.stringify([
-        'React tutorial guide',
-        'React best practices',
-        'React examples',
-      ]),
+// Mock model-factory to inject a mock LLM without hitting the network
+vi.mock('../../../src/core/model-factory.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../src/core/model-factory.js')>();
+  return {
+    ...actual,
+    getModel: vi.fn().mockResolvedValue({
+      invoke: vi.fn().mockResolvedValue({
+        content: JSON.stringify([
+          'React tutorial guide',
+          'React best practices',
+          'React examples',
+        ]),
+      }),
     }),
-  }),
-}));
+  };
+});
 
 // Mock official-sources
 vi.mock('@agent/shared/config', async (importOriginal) => {
