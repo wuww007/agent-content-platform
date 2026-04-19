@@ -12,6 +12,7 @@
     "./agents/prompts/*": "./dist/agents/prompts/*.js",
     "./config": "./dist/config/index.js",
     "./core": "./dist/core/index.js",
+    "./core/prisma-context": "./dist/core/prisma-context.js",
     "./core/model-factory": "./dist/core/model-factory.js",
     "./core/logger": "./dist/core/logger.js",
     "./db": "./dist/db/index.js",
