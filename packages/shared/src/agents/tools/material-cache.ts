@@ -198,7 +198,7 @@ export async function saveToSharedCache(
         },
         update: {
           tags: mergedTags,
-          updatedAt: now,
+          lastUsedAt: now,  // refresh for secondary sort in lookupCacheByTags
         },
       });
     } catch (err) {
