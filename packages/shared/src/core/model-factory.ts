@@ -1,4 +1,4 @@
-import type { ChatAnthropic } from '@langchain/anthropic';
+import type { ChatOpenAI } from '@langchain/openai';
 import type { BaseLanguageModel } from '@langchain/core/language_models/base';
 
 export interface ModelConfig {
@@ -10,9 +10,9 @@ export interface ModelConfig {
 // 简化的模型接口，用于测试注入 mock
 export type SimpleModel = BaseLanguageModel;
 
-export type ModelFactory = (config: ModelConfig) => ChatAnthropic | SimpleModel;
+export type ModelFactory = (config: ModelConfig) => ChatOpenAI | SimpleModel;
 
-// 默认工厂：使用真实的 Anthropic 客户端
+// 默认工厂：使用真实的 OpenAI 兼容客户端
 let defaultFactory: ModelFactory | undefined;
 
 async function getDefaultFactory(): Promise<ModelFactory> {
@@ -30,7 +30,7 @@ let currentFactory: ModelFactory | undefined;
  * 获取模型实例
  * 使用当前配置的工厂创建模型
  */
-export async function getModel(config: ModelConfig): Promise<ChatAnthropic | SimpleModel> {
+export async function getModel(config: ModelConfig): Promise<ChatOpenAI | SimpleModel> {
   const factory = currentFactory || await getDefaultFactory();
   return factory(config);
 }

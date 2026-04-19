@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Badge, BadgeProps } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { ProgressBar } from "@/components/ui/progress-bar";
+import { cn } from "@/lib/utils";
 import { GenerationLayout } from "@/components/generations/generation-layout";
 import { QuestionCard } from "@/components/generations/question-card";
 import { SchemeCard } from "@/components/generations/scheme-card";
@@ -822,16 +823,25 @@ export default function GenerationDetailPage() {
           </Card>
         )}
 
-        {/* Chapter List */}
+        {/* Chapter List or Current Chapter Sections */}
         {showInfoCard && generation!.chapters?.length > 0 && (
-          <Card>
-            <CardHeader>
-              <CardTitle>章节列表</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <ChapterList chapters={generation!.chapters} />
-            </CardContent>
-          </Card>
+          status === "WRITING" && generation!.currentChapterSections?.length ? (
+            <WritingSectionsPanel
+              chapterIndex={generation!.currentChapterIndex ?? 0}
+              chapterTitle={generation!.chapters[generation!.currentChapterIndex ?? 0]?.title || ""}
+              sections={generation!.currentChapterSections}
+              totalChapters={generation!.totalChapterCount ?? 0}
+            />
+          ) : (
+            <Card>
+              <CardHeader>
+                <CardTitle>章节列表</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ChapterList chapters={generation!.chapters} />
+              </CardContent>
+            </Card>
+          )
         )}
 
         {/* Pending Review or Stage-specific Content */}
@@ -1332,4 +1342,154 @@ function renderMarkdown(markdown: string): string {
   });
 
   return html;
+}
+
+interface WritingSectionsPanelProps {
+  chapterIndex: number;
+  chapterTitle: string;
+  sections: Section[];
+  totalChapters: number;
+}
+
+const sectionStatusLabels: Record<string, { label: string; variant: "green" | "yellow" | "blue" | "gray" }> = {
+  PENDING: { label: "待生成", variant: "gray" },
+  OUTLINED: { label: "已生成大纲", variant: "blue" },
+  EXPANDING: { label: "生成中", variant: "yellow" },
+  COMPLETED: { label: "已完成", variant: "green" },
+};
+
+function WritingSectionsPanel({
+  chapterIndex,
+  chapterTitle,
+  sections,
+  totalChapters,
+}: WritingSectionsPanelProps) {
+  const completedCount = sections.filter((s) => s.status === "COMPLETED").length;
+  const progress = sections.length > 0 ? (completedCount / sections.length) * 100 : 0;
+
+  return (
+    <div className="space-y-4">
+      <Card>
+        <CardContent className="pt-6">
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-3">
+              <div className="flex items-center justify-center w-10 h-10 rounded-full bg-blue-100 text-blue-600 font-semibold text-sm">
+                {chapterIndex + 1}
+              </div>
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900">{chapterTitle}</h2>
+                <p className="text-sm text-gray-500">
+                  第 {chapterIndex + 1} / {totalChapters} 章
+                </p>
+              </div>
+            </div>
+            <div className="text-right">
+              <p className="text-sm font-medium text-gray-700">
+                {completedCount} / {sections.length} 小节
+              </p>
+              <p className="text-xs text-gray-500">已完成</p>
+            </div>
+          </div>
+          <div className="w-full bg-gray-100 rounded-full h-1.5">
+            <div
+              className="bg-blue-500 h-1.5 rounded-full transition-all duration-300"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>小节内容</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          {sections.map((section) => (
+            <WritingSectionItem key={section.id} section={section} />
+          ))}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function WritingSectionItem({ section }: { section: Section }) {
+  const [expanded, setExpanded] = useState(false);
+  const status = sectionStatusLabels[section.status] || { label: section.status, variant: "gray" as const };
+  const isCompleted = section.status === "COMPLETED";
+
+  return (
+    <div className="border border-gray-200 rounded-lg overflow-hidden bg-white">
+      <button
+        type="button"
+        aria-expanded={expanded}
+        aria-controls={`section-content-${section.id}`}
+        className="w-full px-4 py-3 flex items-center gap-3 hover:bg-gray-50 transition-colors text-left"
+        onClick={() => setExpanded(!expanded)}
+      >
+        <div className="flex items-center gap-1.5 shrink-0">
+          <div
+            className={cn(
+              "w-2 h-2 rounded-full",
+              status.variant === "green" && "bg-green-500",
+              status.variant === "yellow" && "bg-yellow-500 animate-pulse",
+              status.variant === "blue" && "bg-blue-500",
+              status.variant === "gray" && "bg-gray-400"
+            )}
+          />
+          <span className="text-xs text-gray-500">{section.order + 1}</span>
+        </div>
+        <span className="flex-1 font-medium text-gray-900 text-sm">{section.title}</span>
+        <Badge variant={status.variant} className="shrink-0 text-xs">
+          {status.label}
+        </Badge>
+        <svg
+          className={cn(
+            "w-4 h-4 text-gray-400 shrink-0 transition-transform",
+            expanded && "rotate-180"
+          )}
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+        </svg>
+      </button>
+
+      {expanded && (
+        <div id={`section-content-${section.id}`} className="border-t border-gray-100 px-4 py-4 space-y-4">
+          {section.keyPoints && section.keyPoints.length > 0 && (
+            <div>
+              <h5 className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
+                关键要点
+              </h5>
+              <ul className="space-y-1">
+                {section.keyPoints.map((point, i) => (
+                  <li key={i} className="flex items-start gap-2 text-sm text-gray-700">
+                    <span className="text-blue-500 mt-0.5 shrink-0">•</span>
+                    <span>{point}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {isCompleted && section.content ? (
+            <div>
+              <h5 className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
+                内容预览
+              </h5>
+              <div className="text-sm text-gray-700 bg-gray-50 rounded-lg p-4 max-h-48 overflow-y-auto whitespace-pre-wrap">
+                {section.content}
+              </div>
+            </div>
+          ) : (
+            <div className="text-sm text-gray-400 italic py-2">
+              内容 {section.status === "EXPANDING" ? "生成中..." : "尚未生成"}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
 }

@@ -128,15 +128,18 @@ export async function processJob(job: Job<GenerationJobData>) {
     createInitialState(generationId, topic, targetAudience, skillDescription);
 
   try {
-    // 只有在没有保存状态时才更新为 RESEARCHING
     if (!savedState) {
+      // 没有 checkpoint 时不强制重置 status，避免把 WRITING/PLANNING 的任务踢回 RESEARCHING
       await prisma.tutorialGeneration.update({
         where: { id: generationId },
         data: {
-          status: GenerationStatus.RESEARCHING,
           threadId: generationId,
         },
       });
+      logger.info(
+        { generationId, currentStatus: generation.status },
+        "No checkpoint found, proceeding without state restoration",
+      );
     } else {
       // 根据恢复的状态设置正确的 status
       const restoredStatus = determineStatusFromState(savedState);

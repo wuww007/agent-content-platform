@@ -44,10 +44,10 @@ export async function GET(
       },
     });
 
-    // 获取当前章节的 sections（仅在 CHAPTER_REVIEW 阶段）
+    // 获取当前章节的 sections（在 WRITING 或 CHAPTER_REVIEW 阶段）
     let currentChapterSections = null;
     const currentChapter = generation?.course?.chapters[generation.currentChapterIndex];
-    if (currentChapter && generation?.currentReviewStage === 'CHAPTER_REVIEW') {
+    if (currentChapter && (generation?.status === 'WRITING' || generation?.currentReviewStage === 'CHAPTER_REVIEW')) {
       currentChapterSections = await prisma.section.findMany({
         where: { chapterId: currentChapter.id },
         orderBy: { order: 'asc' },

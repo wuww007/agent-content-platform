@@ -38,11 +38,9 @@ function loadConfig(): Config {
         : undefined,
     },
     anthropic: {
-      apiKey:
-        process.env.ANTHROPIC_API_KEY ||
-        "sk-kimi-oMNL2wFon2KDYwOVQ9t2tmvtDOftacTI6eIDtAjBE0PGU3kOjGXlObVnpVMInAHj",
-      model: process.env.ANTHROPIC_MODEL || "kimi-for-coding",
-      baseUrl: process.env.ANTHROPIC_BASE_URL || "https://api.kimi.com/coding/",
+      apiKey: process.env.ANTHROPIC_API_KEY,
+      model: process.env.ANTHROPIC_MODEL,
+      baseUrl: process.env.ANTHROPIC_BASE_URL,
       headers: process.env.ANTHROPIC_HEADERS
         ? JSON.parse(process.env.ANTHROPIC_HEADERS)
         : {
