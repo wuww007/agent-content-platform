@@ -333,6 +333,37 @@ model SearchResult {
   @@index([generationId])
 }
 
+// 共享素材库：跨 generation 复用的搜索结果
+model SharedMaterial {
+  id              String      @id @default(cuid())
+  // 搜索Query原文
+  query           String
+  // LLM提取的标签（交集匹配用）
+  tags            String[]    // e.g. ["react-hooks", "state-management", "性能优化"]
+
+  // Bing搜索原始结果
+  title           String
+  url             String      @unique  // URL去重
+  snippet         String
+  sourceType      SourceType  @default(UNKNOWN)
+  domainScore     Int         @default(0)
+  isOfficial      Boolean     @default(false)
+
+  // 缓存元数据
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  lastUsedAt      DateTime    @default(now())  // 追踪使用频率
+  useCount        Int         @default(0)      // 被复用次数
+
+  // relevance check结果缓存（避免每次都调LLM）
+  lastRelevanceCheckAt  DateTime?
+  lastRelevanceResult   Boolean?       // true=仍relevant
+
+  @@index([tags])
+  @@index([lastUsedAt])
+  @@index([url])
+}
+
 model LangGraphCheckpoint {
   id        String   @id @default(cuid())
   threadId  String   @unique
