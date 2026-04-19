@@ -2,7 +2,6 @@ interface ChapterInput {
   order: number;
   title: string;
   content: string;
-  codeBlocks: { language: string; code: string; description?: string }[];
 }
 
 interface SearchResultInput {

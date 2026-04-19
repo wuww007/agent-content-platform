@@ -107,7 +107,6 @@ model Chapter {
   slug          String
   title         String
   description   String?
-  content       String   // 当前展示内容（可编辑）
   difficulty    String
   estimatedTime Int
   order         Int
@@ -123,8 +122,6 @@ model Chapter {
   // AI生成相关字段
   generationId       String?
   generation         TutorialGeneration? @relation(fields: [generationId], references: [id])
-  originalContent    String?  // AI生成的原始内容（保留用于对比）
-  codeBlocks         Json?    // 代码块
   validationIssues   Json?    // 验证问题
   revisionCount      Int      @default(0)
   aiGenerationStatus ChapterAIGenerationStatus @default(MANUAL)
@@ -439,9 +436,9 @@ model Section {
   title        String        // 小节标题
   keyPoints    Json          // 要点列表
   targetLength Int           // 目标字数
-  content      String?       @db.Text  // 生成的内容
-  codeBlocks   Json?         // 代码块
-  status       SectionStatus @default(PENDING)
+  content          String?       @db.Text  // 草稿内容
+  publishedContent String?       @db.Text  // 正式发布内容
+  status           SectionStatus @default(PENDING)
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 

@@ -57,9 +57,6 @@ async function main() {
       where: { courseId: generation.course!.id },
       data: {
         aiGenerationStatus: "OUTLINE",
-        content: "",
-        originalContent: null,
-        codeBlocks: null,
         validationIssues: null,
       },
     });

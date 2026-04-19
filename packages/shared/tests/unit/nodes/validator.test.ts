@@ -40,8 +40,6 @@ describe('validatorNode', () => {
       id: mockChapterId,
       order: 1,
       title: 'Chapter 1',
-      content: 'Chapter content here',
-      codeBlocks: [],
       validationIssues: [],
       generationId: mockGenerationId,
     },
@@ -74,10 +72,12 @@ describe('validatorNode', () => {
       await expect(validatorNode(baseState)).rejects.toThrow('No chapters found for validation');
     });
 
-    it('应该跳过空章节', async () => {
+    it('应该跳过无已完成 sections 的章节', async () => {
       prismaMock.chapter.findMany.mockResolvedValue([
-        { ...mockChapters[0], content: null },
+        { ...mockChapters[0], id: 'ch-no-sections' },
       ] as any);
+      // 无 completed sections
+      prismaMock.section.findMany.mockResolvedValue([]);
       prismaMock.searchResult.findMany.mockResolvedValue([]);
 
       const result = await validatorNode(baseState);
@@ -87,6 +87,9 @@ describe('validatorNode', () => {
 
     it('应该获取搜索结果用于验证上下文', async () => {
       prismaMock.chapter.findMany.mockResolvedValue(mockChapters as any);
+      prismaMock.section.findMany.mockResolvedValue([
+        { id: 'sec-1', chapterId: mockChapterId, order: 1, title: 'Section 1', content: 'Content', codeBlocks: [], status: 'COMPLETED', keyPoints: [] },
+      ] as any);
       prismaMock.searchResult.findMany.mockResolvedValue([
         { title: 'React Docs', url: 'http://react.dev', snippet: 'Official docs' },
       ] as any);
@@ -103,9 +106,13 @@ describe('validatorNode', () => {
   describe('AI 验证', () => {
     beforeEach(async () => {
       prismaMock.chapter.findMany.mockResolvedValue(mockChapters as any);
+      // Section content must be >= 300 chars (60% of targetLength 500)
+      const sufficientContent = 'This is valid section content with enough length to pass the minimum content length check in the validator.';
+      prismaMock.section.findMany.mockResolvedValue([
+        { id: 's1', chapterId: mockChapterId, order: 0, title: 'Intro', targetLength: 500, content: sufficientContent, codeBlocks: [], status: 'COMPLETED', keyPoints: [] },
+      ] as any);
       prismaMock.searchResult.findMany.mockResolvedValue([]);
       prismaMock.chapter.update.mockResolvedValue({} as any);
-      prismaMock.section.findMany.mockResolvedValue([]);
 
       // Reset anthropic client mock to default behavior to prevent pollution from other tests
       const { createAnthropicClient } = await import('../../../src/core/anthropic-client.js');
@@ -153,7 +160,7 @@ describe('validatorNode', () => {
         { ...mockChapters[0], validationIssues: [] },
       ] as any);
       prismaMock.section.findMany.mockResolvedValue([
-        { id: 's1', order: 0, title: 'Intro', targetLength: 1000, content: 'short', status: 'COMPLETED' },
+        { id: 's1', chapterId: mockChapterId, order: 0, title: 'Intro', targetLength: 1000, content: 'short', status: 'COMPLETED', keyPoints: [] },
       ] as any);
       prismaMock.chapter.update.mockResolvedValue({} as any);
 
@@ -166,6 +173,11 @@ describe('validatorNode', () => {
     it('应该解析 AI 验证结果中的 issues', async () => {
       // Reset to clean state for this test
       prismaMock.chapter.findMany.mockResolvedValue(mockChapters as any);
+      // Section content must be >= 300 chars (60% of targetLength 500)
+      const sufficientContent = 'This is a valid section with sufficient content to pass the minimum length check for the validator and proceed to AI validation. This is a valid section with sufficient content to pass the minimum length check for the validator and proceed to AI validation. This is a valid section with sufficient content to pass the minimum length check for the validator and proceed to AI validation.';
+      prismaMock.section.findMany.mockResolvedValue([
+        { id: 's1', chapterId: mockChapterId, order: 0, title: 'Intro', targetLength: 500, content: sufficientContent, codeBlocks: [], status: 'COMPLETED', keyPoints: [] },
+      ] as any);
 
       prismaMock.chapter.update.mockResolvedValue({} as any);
 
@@ -178,6 +190,12 @@ describe('validatorNode', () => {
     });
 
     it('解析失败时应使用空 issues 继续', async () => {
+      // Ensure sections are mocked with sufficient content
+      const sufficientContent = 'This is a valid section with sufficient content to pass the minimum length check for the validator and proceed to AI validation. This is a valid section with sufficient content to pass the minimum length check for the validator and proceed to AI validation. This is a valid section with sufficient content to pass the minimum length check for the validator and proceed to AI validation.';
+      prismaMock.section.findMany.mockResolvedValue([
+        { id: 's1', chapterId: mockChapterId, order: 0, title: 'Intro', targetLength: 500, content: sufficientContent, codeBlocks: [], status: 'COMPLETED', keyPoints: [] },
+      ] as any);
+
       const { createAnthropicClient } = await import('../../../src/core/anthropic-client.js');
       vi.mocked(createAnthropicClient).mockReturnValue({
         invoke: vi.fn().mockResolvedValue({
@@ -191,85 +209,15 @@ describe('validatorNode', () => {
     });
   });
 
-  describe('代码语法检查', () => {
-    beforeEach(() => {
-      prismaMock.chapter.findMany.mockResolvedValue(mockChapters as any);
-      prismaMock.searchResult.findMany.mockResolvedValue([]);
-    });
-
-    it('应该检查 TypeScript 代码块', async () => {
-      prismaMock.chapter.findMany.mockResolvedValue([
-        {
-          ...mockChapters[0],
-          codeBlocks: [
-            { language: 'typescript', code: 'const x: number = 1;' },
-          ],
-        },
-      ] as any);
-
-      const { lintTypeScript } = await import('../../../src/tools/code-linter.js');
-
-      await validatorNode(baseState);
-
-      expect(lintTypeScript).toHaveBeenCalledWith('const x: number = 1;');
-    });
-
-    it('应该检查 Python 代码块', async () => {
-      prismaMock.chapter.findMany.mockResolvedValue([
-        {
-          ...mockChapters[0],
-          codeBlocks: [
-            { language: 'python', code: 'print("hello")' },
-          ],
-        },
-      ] as any);
-
-      const { lintPython } = await import('../../../src/tools/code-linter.js');
-
-      await validatorNode(baseState);
-
-      expect(lintPython).toHaveBeenCalledWith('print("hello")');
-    });
-
-    it('发现代码语法错误时应添加到 issues', async () => {
-      const { lintTypeScript } = await import('../../../src/tools/code-linter.js');
-      vi.mocked(lintTypeScript).mockReturnValue({
-        isValid: false,
-        errors: ['Syntax error: Unexpected token'],
-      });
-
-      prismaMock.chapter.findMany.mockResolvedValue([
-        {
-          ...mockChapters[0],
-          codeBlocks: [
-            { language: 'typescript', code: 'const x = ;' },
-          ],
-        },
-      ] as any);
-      prismaMock.chapter.update.mockResolvedValue({} as any);
-
-      const result = await validatorNode(baseState);
-
-      expect(prismaMock.chapter.update).toHaveBeenCalledWith({
-        where: { id: mockChapterId },
-        data: expect.objectContaining({
-          validationIssues: expect.arrayContaining([
-            expect.objectContaining({
-              type: 'code_quality',
-              severity: 'error',
-              description: 'Syntax error: Unexpected token',
-            }),
-          ]),
-        }),
-      });
-
-      expect(result.status).toBe(GenerationStatus.WRITING);
-    });
-  });
-
   describe('修订决策', () => {
+    // Section content must be >= 300 chars (60% of targetLength 500)
+    const sufficientContent = 'This is a valid section with sufficient content to pass the minimum length check for the validator and proceed to AI validation. This is a valid section with sufficient content to pass the minimum length check for the validator and proceed to AI validation. This is a valid section with sufficient content to pass the minimum length check for the validator and proceed to AI validation.';
+
     beforeEach(() => {
       prismaMock.chapter.findMany.mockResolvedValue(mockChapters as any);
+      prismaMock.section.findMany.mockResolvedValue([
+        { id: 's1', chapterId: mockChapterId, order: 0, title: 'Intro', targetLength: 500, content: sufficientContent, codeBlocks: [], status: 'COMPLETED', keyPoints: [] },
+      ] as any);
       prismaMock.searchResult.findMany.mockResolvedValue([]);
       prismaMock.chapter.update.mockResolvedValue({} as any);
     });
@@ -362,6 +310,12 @@ describe('validatorNode', () => {
 
     beforeEach(() => {
       prismaMock.chapter.findMany.mockResolvedValue(mockMultiChapters as any);
+      // Section content must be >= 300 chars (60% of targetLength 500) to pass completeness check
+      const sufficientContent = 'This is a valid section with sufficient content to pass the minimum length check for the validator and proceed to AI validation. This is a valid section with sufficient content to pass the minimum length check for the validator and proceed to AI validation. This is a valid section with sufficient content to pass the minimum length check for the validator and proceed to AI validation.';
+      prismaMock.section.findMany.mockResolvedValue([
+        { id: 'sec-1', chapterId: 'ch-1', order: 1, title: 'Section 1', content: sufficientContent, codeBlocks: [], status: 'COMPLETED', keyPoints: [] },
+        { id: 'sec-2', chapterId: 'ch-2', order: 1, title: 'Section 2', content: sufficientContent, codeBlocks: [], status: 'COMPLETED', keyPoints: [] },
+      ] as any);
       prismaMock.searchResult.findMany.mockResolvedValue([]);
       prismaMock.chapter.update.mockResolvedValue({} as any);
       prismaMock.course.update.mockResolvedValue({} as any);
@@ -427,6 +381,10 @@ describe('validatorNode', () => {
 
     beforeEach(() => {
       prismaMock.chapter.findMany.mockResolvedValue(mockMultiChapters as any);
+      prismaMock.section.findMany.mockResolvedValue([
+        { id: 'sec-1', chapterId: 'ch-1', order: 1, title: 'Section 1', content: 'Content', codeBlocks: [], status: 'COMPLETED', keyPoints: [] },
+        { id: 'sec-2', chapterId: 'ch-2', order: 1, title: 'Section 2', content: 'Content', codeBlocks: [], status: 'COMPLETED', keyPoints: [] },
+      ] as any);
       prismaMock.searchResult.findMany.mockResolvedValue([]);
       prismaMock.chapter.update.mockResolvedValue({} as any);
     });

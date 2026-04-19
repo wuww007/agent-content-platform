@@ -1,7 +1,6 @@
 import { getModel } from '../../core/model-factory.js';
 import { validateChapterPrompt } from '../prompts/validator.js';
 import { TutorialGenState, ValidationIssueData } from '../state.js';
-import { lintTypeScript, lintPython } from '../../tools/code-linter.js';
 import { logger } from '../../core/logger.js';
 import { GenerationStatus, ReviewStage, ChapterAIGenerationStatus, SectionStatus } from '@prisma/client';
 import { getPrismaContext, hasPrismaContext } from '../../core/prisma-context.js';
@@ -17,9 +16,6 @@ async function resetChapterForRewrite(chapterId: string): Promise<void> {
   await getPrismaContext().chapter.update({
     where: { id: chapterId },
     data: {
-      content: '',
-      originalContent: null,
-      codeBlocks: [],
       validationIssues: [],
       aiGenerationStatus: ChapterAIGenerationStatus.GENERATING,
     },
@@ -29,10 +25,33 @@ async function resetChapterForRewrite(chapterId: string): Promise<void> {
     where: { chapterId },
     data: {
       content: null,
-      codeBlocks: [],
       status: SectionStatus.OUTLINED,
     },
   });
+}
+
+/**
+ * 实时合并指定章节的所有 Section 内容（作为章节内容唯一真实数据源）
+ */
+async function mergeSectionsContent(chapterId: string): Promise<{
+  mergedContent: string;
+}> {
+  const sections = await getPrismaContext().section.findMany({
+    where: { chapterId },
+    orderBy: { order: 'asc' },
+  });
+
+  const sectionContents: string[] = [];
+
+  for (const section of sections) {
+    if (section.content?.trim()) {
+      sectionContents.push(`## ${section.title}\n\n${section.content}`);
+    }
+  }
+
+  return {
+    mergedContent: sectionContents.join('\n\n'),
+  };
 }
 
 /**
@@ -122,8 +141,11 @@ async function validateSingleChapter(
   let issues: ValidationIssueData[] = [...existingIssues];
   let isPass = issues.length === 0;
 
+  // 实时从 Section 表合并内容（Chapter.content 已废弃）
+  const { mergedContent } = await mergeSectionsContent(chapter.id);
+
   // 先执行轻量的内容完整性检查，失败则跳过昂贵的 AI 校验
-  const completenessIssues = await checkContentCompleteness(chapter.id, chapter.content || '');
+  const completenessIssues = await checkContentCompleteness(chapter.id, mergedContent);
   if (completenessIssues.length > 0) {
     issues.push(...completenessIssues);
     isPass = false;
@@ -136,18 +158,17 @@ async function validateSingleChapter(
       {
         order: chapter.order,
         title: chapter.title,
-        content: chapter.content || '',
-        codeBlocks: (chapter.codeBlocks as any) || [],
+        content: mergedContent,
       },
       searchResults.map((r) => ({ title: r.title, url: r.url, snippet: r.snippet }))
     );
 
     const response = await (await getModel({ temperature: 0.2 })).invoke(prompt);
-    const content = extractTextFromContent(response.content);
+    const responseContent = extractTextFromContent(response.content);
 
     try {
-      const codeBlockMatch = content.match(/```(?:json)?\s*([\s\S]*?)```/);
-      const jsonContent = codeBlockMatch ? codeBlockMatch[1].trim() : content;
+      const codeBlockMatch = responseContent.match(/```(?:json)?\s*([\s\S]*?)```/);
+      const jsonContent = codeBlockMatch ? codeBlockMatch[1].trim() : responseContent;
       const jsonMatch = jsonContent.match(/\{[\s\S]*\}/);
       if (jsonMatch) {
         const parsed = JSON.parse(jsonMatch[0]);
@@ -155,33 +176,13 @@ async function validateSingleChapter(
         isPass = parsed.isPass ?? true;
       }
     } catch (e) {
-      logger.warn({ err: e, content }, 'Failed to parse validation report');
+      logger.warn({ err: e, content: responseContent }, 'Failed to parse validation report');
     }
   } else {
     logger.info(
       { chapter: chapter.title, issueCount: existingIssues.length },
       'Using existing validation results for chapter'
     );
-  }
-
-  // 代码语法检查
-  const codeBlocks = (chapter.codeBlocks as any) || [];
-  for (const codeBlock of codeBlocks) {
-    const linter = codeBlock.language === 'typescript' ? lintTypeScript : lintPython;
-    const lintResult = linter(codeBlock.code);
-
-    if (!lintResult.isValid) {
-      for (const error of lintResult.errors) {
-        const issue: ValidationIssueData = {
-          type: 'code_quality',
-          severity: 'error',
-          description: error,
-          suggestion: 'Fix the syntax error in the code block',
-        };
-        issues.push(issue);
-      }
-      isPass = false;
-    }
   }
 
   // 更新章节验证状态
@@ -240,8 +241,12 @@ export async function validatorNode(
   // 单章校验模式
   if (isChapterMode) {
     const currentChapter = chapters[state.currentChapterIndex];
-    if (!currentChapter || !currentChapter.content) {
-      throw new Error(`No content found for chapter at index ${state.currentChapterIndex}`);
+    // 检查章节是否有已完成的 sections（章节内容真实来源）
+    const completedSections = await getPrismaContext().section.findMany({
+      where: { chapterId: currentChapter.id, status: SectionStatus.COMPLETED },
+    });
+    if (!currentChapter || completedSections.length === 0) {
+      throw new Error(`No completed sections found for chapter at index ${state.currentChapterIndex}`);
     }
 
     logger.info(
@@ -276,11 +281,12 @@ export async function validatorNode(
     }
 
     // 校验通过或超次数，创建审核记录并进入人工审核
+    const { mergedContent } = await mergeSectionsContent(currentChapter.id);
     const review = await createChapterReview(
       state.generationId,
       state.currentChapterIndex,
       currentChapter.title,
-      currentChapter.content,
+      mergedContent,
       currentChapter.id
     );
 
@@ -325,8 +331,12 @@ export async function validatorNode(
   let hasErrorsToRevise = false;
 
   for (const chapter of chapters) {
-    if (!chapter.content) {
-      logger.warn({ chapterId: chapter.id }, 'Skipping validation for empty chapter');
+    // 检查章节是否有已完成的 sections（Chapter.content 已废弃）
+    const completedSections = await getPrismaContext().section.findMany({
+      where: { chapterId: chapter.id, status: SectionStatus.COMPLETED },
+    });
+    if (completedSections.length === 0) {
+      logger.warn({ chapterId: chapter.id }, 'Skipping validation: no completed sections');
       continue;
     }
 

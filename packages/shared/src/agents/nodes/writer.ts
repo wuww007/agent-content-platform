@@ -22,7 +22,6 @@ import {
   sectionContentSchema,
   ChapterSectionsOutline,
   SectionContent,
-  CodeBlock,
 } from '../schemas/index.js';
 import { getPrismaContext, hasPrismaContext } from '../../core/prisma-context.js';
 import { queryContext7Docs } from '../tools/context7-docs.js';
@@ -89,7 +88,6 @@ function getMinSectionLength(targetLength: number | null | undefined): number {
 
 function isContentTruncated(
   content: string,
-  codeBlocks: CodeBlock[] | undefined,
   targetLength: number | null | undefined
 ): { truncated: boolean; reason?: string } {
   // 1. 检查字数是否达到目标长度的 60%
@@ -104,14 +102,6 @@ function isContentTruncated(
   for (const ending of incompleteEndings) {
     if (trimmed.endsWith(ending)) {
       return { truncated: true, reason: `内容结尾不完整，以 "${ending}" 结束` };
-    }
-  }
-
-  // 3. 检查最后一个代码块是否有空内容
-  if (codeBlocks && codeBlocks.length > 0) {
-    const lastBlock = codeBlocks[codeBlocks.length - 1];
-    if (!lastBlock.code || lastBlock.code.trim().length === 0) {
-      return { truncated: true, reason: '最后一个代码块内容为空' };
     }
   }
 
@@ -252,11 +242,7 @@ export async function writerNode(
   );
 
   // 幂等性检查：如果本章已就绪（READY），跳过；否则需要重新生成
-  if (
-    currentChapter.content &&
-    currentChapter.content.length > 0 &&
-    currentChapter.aiGenerationStatus === ChapterAIGenerationStatus.READY
-  ) {
+  if (currentChapter.aiGenerationStatus === ChapterAIGenerationStatus.READY) {
     logger.info(
       {
         chapter: currentChapter.title,
@@ -612,10 +598,10 @@ export async function expandSection(
       throw new Error(`Invalid section format: ${parsed.error.message}`);
     }
 
-    let { content, codeBlocks } = parsed.data;
+    let { content } = parsed.data;
 
     // 检测内容是否被截断，如果被截断则调用续写 LLM
-    const truncationCheck = isContentTruncated(content, codeBlocks, currentSection.targetLength);
+    const truncationCheck = isContentTruncated(content, currentSection.targetLength);
     if (truncationCheck.truncated) {
       logger.warn(
         {
@@ -635,7 +621,6 @@ export async function expandSection(
           targetLength: currentSection.targetLength,
         },
         content,
-        codeBlocks as { language: string; code: string; description: string }[] | undefined,
         truncationCheck.reason || '输出被截断',
         contextSections,
         combinedResults.map((r) => ({
@@ -662,11 +647,9 @@ export async function expandSection(
 
       // 合并内容：直接追加续写内容
       content = content.trim() + '\n\n' + continuationParsed.data.content.trim();
-      // 用续写返回的完整 codeBlocks 列表替换旧列表（按 prompt 约定）
-      codeBlocks = continuationParsed.data.codeBlocks || [];
 
       // 续写后再次检查是否仍然截断
-      const postCheck = isContentTruncated(content, codeBlocks, currentSection.targetLength);
+      const postCheck = isContentTruncated(content, currentSection.targetLength);
       if (postCheck.truncated) {
         logger.error(
           {
@@ -683,7 +666,6 @@ export async function expandSection(
         {
           section: currentSection.title,
           newContentLength: content.length,
-          codeBlockCount: codeBlocks.length,
         },
         'Section continuation applied'
       );
@@ -702,7 +684,6 @@ export async function expandSection(
       where: { id: currentSection.id },
       data: {
         content,
-        codeBlocks: codeBlocks || [],
         status: SectionStatus.COMPLETED,
       },
     });
@@ -811,15 +792,11 @@ export async function mergeSections(
 
     // 合并所有 sections 的内容
     const sectionContents: string[] = [];
-    const allCodeBlocks: CodeBlock[] = [];
 
     for (const section of allSections) {
       if (section.content) {
         // 添加 section 标题和内容
         sectionContents.push(`## ${section.title}\n\n${section.content}`);
-      }
-      if (section.codeBlocks && (section.codeBlocks as CodeBlock[]).length > 0) {
-        allCodeBlocks.push(...(section.codeBlocks as CodeBlock[]));
       }
     }
 
@@ -837,9 +814,6 @@ export async function mergeSections(
     await getPrismaContext().chapter.update({
       where: { id: currentChapter.id },
       data: {
-        content: mergedContent,
-        originalContent: mergedContent,
-        codeBlocks: allCodeBlocks as any,
         aiGenerationStatus: ChapterAIGenerationStatus.VALIDATING,
       },
     });
@@ -850,13 +824,12 @@ export async function mergeSections(
     logger.info(
       {
         chapter: currentChapter.title,
-        contentLength: mergedContent.length,
-        codeBlockCount: allCodeBlocks.length,
+        mergedContentLength: mergedContent.length,
         nextChapterIndex,
         isLastChapter,
         generationId: state.generationId,
       },
-      'Chapter merged and saved, moving to auto-validation'
+      'Sections merged, chapter status set to VALIDATING, moving to auto-validation'
     );
 
     // 返回自动校验阶段，由 validatorNode 进行单章校验后再进入人工审核

@@ -393,11 +393,9 @@ describe('writerNode', () => {
 
       expect(prismaMock.chapter.update).toHaveBeenCalledWith({
         where: { id: mockChapterId },
-        data: expect.objectContaining({
-          content: expect.stringContaining('## Section 1'),
-          originalContent: expect.any(String),
+        data: {
           aiGenerationStatus: ChapterAIGenerationStatus.VALIDATING,
-        }),
+        },
       });
 
       expect(result.status).toBe(GenerationStatus.VALIDATING);

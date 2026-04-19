@@ -242,14 +242,12 @@ describe('humanReviewNode', () => {
       where: { chapterId: 'ch-1' },
       data: {
         content: '',
-        codeBlocks: [],
         status: 'OUTLINED',
       },
     });
     expect(prismaMock.chapter.update).toHaveBeenCalledWith({
       where: { id: 'ch-1' },
       data: {
-        content: '',
         aiGenerationStatus: 'GENERATING',
       },
     });
@@ -293,14 +291,12 @@ describe('humanReviewNode', () => {
     expect(prismaMock.chapter.updateMany).toHaveBeenCalledWith({
       where: { generationId: 'gen-1', order: 0 },
       data: {
-        content: '',
         aiGenerationStatus: 'OUTLINE',
       },
     });
     expect(prismaMock.chapter.update).toHaveBeenCalledWith({
       where: { id: 'ch-1' },
       data: {
-        content: '',
         aiGenerationStatus: 'GENERATING',
       },
     });

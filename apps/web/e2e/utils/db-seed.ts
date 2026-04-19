@@ -192,7 +192,6 @@ export async function seedAdminData() {
           {
             slug: 'hooks-intro',
             title: 'React 基础与 JSX',
-            content: '介绍 React 核心概念',
             difficulty: 'medium',
             estimatedTime: 45,
             order: 1,
@@ -201,7 +200,6 @@ export async function seedAdminData() {
           {
             slug: 'components-props',
             title: '组件与 Props',
-            content: '深入理解组件复用',
             difficulty: 'medium',
             estimatedTime: 50,
             order: 2,
@@ -210,7 +208,6 @@ export async function seedAdminData() {
           {
             slug: 'state-lifecycle',
             title: 'React Hooks 详解',
-            content: chapterContentLong,
             difficulty: 'medium',
             estimatedTime: 55,
             order: 3,
@@ -219,7 +216,6 @@ export async function seedAdminData() {
           {
             slug: 'hooks-detail',
             title: 'React Hooks 详解',
-            content: chapterContentLong,
             difficulty: 'hard',
             estimatedTime: 60,
             order: 4,
@@ -228,7 +224,6 @@ export async function seedAdminData() {
           {
             slug: 'performance',
             title: '性能优化与最佳实践',
-            content: '学习性能优化技巧',
             difficulty: 'hard',
             estimatedTime: 50,
             order: 5,
@@ -237,7 +232,6 @@ export async function seedAdminData() {
           {
             slug: 'testing-debugging',
             title: '组件测试与调试',
-            content: '掌握 React 组件的单元测试和调试技巧',
             difficulty: 'medium',
             estimatedTime: 55,
             order: 6,
@@ -246,7 +240,6 @@ export async function seedAdminData() {
           {
             slug: 'router-state',
             title: '路由与状态管理',
-            content: '学习 React Router 和 Redux 状态管理',
             difficulty: 'hard',
             estimatedTime: 60,
             order: 7,
@@ -255,7 +248,6 @@ export async function seedAdminData() {
           {
             slug: 'ssr-deployment',
             title: '服务端渲染与部署',
-            content: '了解 Next.js SSR 及生产环境部署',
             difficulty: 'hard',
             estimatedTime: 50,
             order: 8,

@@ -196,14 +196,11 @@ ${sourcesText || '无'}
 export function continueSectionPrompt(
   section: SectionInput,
   existingContent: string,
-  existingCodeBlocks: { language: string; code: string; description: string }[] | undefined,
   reason: string,
   contextSections: ContextSectionInput[] = [],
   searchResults: SearchResultInput[] = []
 ): string {
-  const codeBlocksText = existingCodeBlocks && existingCodeBlocks.length > 0
-    ? existingCodeBlocks.map((cb, i) => `${i + 1}. [${cb.language}] ${cb.description}`).join('\n')
-    : '无';
+  const codeBlocksText = '无';
 
   const contextText = contextSections.length > 0
     ? contextSections.map((s) => `- ${s.title}: ${s.keyPoints.join(', ')}${s.content ? `\n  已生成内容摘要: ${s.content.slice(0, 200)}...` : ''}`).join('\n')

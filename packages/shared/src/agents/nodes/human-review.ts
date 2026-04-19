@@ -121,6 +121,31 @@ export async function humanReviewNode(
 }
 
 /**
+ * 将所有章节的草稿内容发布到 publishedContent
+ */
+async function publishAllSections(generationId: string): Promise<void> {
+  const prisma = getPrismaContext();
+  const sections = await prisma.section.findMany({
+    where: { chapter: { generationId } },
+    select: { id: true, content: true },
+  });
+
+  // 包装在事务中保证原子性
+  await prisma.$transaction(
+    sections
+      .filter((s) => s.content)
+      .map((s) =>
+        prisma.section.update({
+          where: { id: s.id },
+          data: { publishedContent: s.content },
+        })
+      )
+  );
+
+  logger.info({ generationId, count: sections.filter((s) => s.content).length }, 'All sections published');
+}
+
+/**
  * 审核通过，进入下一阶段
  */
 async function handleApprove(
@@ -153,7 +178,8 @@ async function handleApprove(
       const nextChapterIndex = (state.currentChapterIndex || 0) + 1;
 
       if (nextChapterIndex >= chapters.length) {
-        // 所有章节完成
+        // 所有章节完成：将草稿内容发布到 publishedContent
+        await publishAllSections(state.generationId);
         updateData.chaptersApproved = true;
         nextStatus = GenerationStatus.GENERATING_EXERCISES;
         if (chapters.length > 0) {
@@ -389,7 +415,6 @@ async function handleRegenerate(
             where: { chapterId: chapter.id },
             data: {
               content: '',
-              codeBlocks: [],
               status: 'OUTLINED' as any,
             },
           });
@@ -400,7 +425,6 @@ async function handleRegenerate(
               order: state.currentChapterIndex,
             },
             data: {
-              content: '',
               aiGenerationStatus: 'OUTLINE' as any,
             },
           });
@@ -409,7 +433,6 @@ async function handleRegenerate(
         await getPrismaContext().chapter.update({
           where: { id: chapter.id },
           data: {
-            content: '',
             aiGenerationStatus: 'GENERATING' as any,
           },
         });

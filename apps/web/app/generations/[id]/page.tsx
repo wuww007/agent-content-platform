@@ -934,7 +934,8 @@ export default function GenerationDetailPage() {
           )}
 
         {status === "PENDING_REVIEW" &&
-          currentReviewStage === "RESEARCH_REVIEW" && (
+          currentReviewStage === "RESEARCH_REVIEW" &&
+          generation?.pendingReview && (
             <>
               <Card data-testid="research-review-card">
                 <CardHeader>
@@ -982,7 +983,33 @@ export default function GenerationDetailPage() {
           )}
 
         {status === "PENDING_REVIEW" &&
-          currentReviewStage === "OUTLINE_REVIEW" && (
+          !generation?.pendingReview && (
+            <Card>
+              <StatusState
+                icon={
+                  <svg
+                    className="w-8 h-8 animate-spin"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                    />
+                  </svg>
+                }
+                title="等待审核内容"
+                description="AI 正在准备审核内容，请稍候..."
+              />
+            </Card>
+          )}
+
+        {status === "PENDING_REVIEW" &&
+          currentReviewStage === "OUTLINE_REVIEW" &&
+          generation?.pendingReview && (
             <>
               <Card data-testid="outline-review-card">
                 <CardHeader>
@@ -1032,7 +1059,8 @@ export default function GenerationDetailPage() {
           )}
 
         {status === "PENDING_REVIEW" &&
-          currentReviewStage === "CHAPTER_REVIEW" && (
+          currentReviewStage === "CHAPTER_REVIEW" &&
+          generation?.pendingReview && (
             <>
               <Card data-testid="chapter-review-card">
                 <CardHeader>
@@ -1080,7 +1108,8 @@ export default function GenerationDetailPage() {
           )}
 
         {status === "PENDING_REVIEW" &&
-          currentReviewStage === "EXERCISE_REVIEW" && (
+          currentReviewStage === "EXERCISE_REVIEW" &&
+          generation?.pendingReview && (
             <>
               <Card data-testid="exercise-review-card">
                 <CardHeader>

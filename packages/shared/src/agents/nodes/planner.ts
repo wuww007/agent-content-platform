@@ -315,7 +315,6 @@ export async function plannerNode(
             slug: chapterSlug,
             title: chapterOutline.title,
             description: chapterOutline.description,
-            content: "",
             difficulty: "intermediate",
             estimatedTime: chapterOutline.estimatedReadTime,
             order: chapterOutline.order,

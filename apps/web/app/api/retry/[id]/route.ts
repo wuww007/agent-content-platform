@@ -116,9 +116,6 @@ export async function POST(
         await tx.chapter.updateMany({
           where: { courseId: generation.course.id },
           data: {
-            content: '',
-            originalContent: null as unknown as undefined,
-            codeBlocks: null as unknown as undefined,
             aiGenerationStatus: 'OUTLINE' as const,
           },
         });

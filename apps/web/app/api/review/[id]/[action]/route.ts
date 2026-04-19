@@ -338,7 +338,6 @@ async function cleanupDataByRestartPoint(
       await prisma.chapter.updateMany({
         where: { generationId },
         data: {
-          content: '',
           aiGenerationStatus: 'OUTLINE',
         },
       });

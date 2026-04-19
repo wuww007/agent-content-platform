@@ -65,7 +65,6 @@ describe('Course Database Operations', () => {
               {
                 title: 'Introduction',
                 slug: 'intro',
-                content: 'Welcome to the course',
                 difficulty: 'beginner',
                 estimatedTime: 15,
                 order: 1,
@@ -74,7 +73,6 @@ describe('Course Database Operations', () => {
               {
                 title: 'Getting Started',
                 slug: 'getting-started',
-                content: 'Setting up your environment',
                 difficulty: 'beginner',
                 estimatedTime: 30,
                 order: 2,
@@ -108,7 +106,6 @@ describe('Course Database Operations', () => {
             create: {
               title: 'Chapter 1',
               slug: 'chapter-slug',
-              content: 'Content',
               difficulty: 'beginner',
               estimatedTime: 10,
               order: 1,
@@ -125,7 +122,6 @@ describe('Course Database Operations', () => {
             courseId: course.id,
             title: 'Chapter 2',
             slug: 'chapter-slug',
-            content: 'Content',
             difficulty: 'beginner',
             estimatedTime: 10,
             order: 2,
@@ -143,7 +139,6 @@ describe('Course Database Operations', () => {
             create: {
               title: 'Chapter 1',
               slug: 'chapter-slug',
-              content: 'Content',
               difficulty: 'beginner',
               estimatedTime: 10,
               order: 1,
@@ -180,7 +175,6 @@ describe('Course Database Operations', () => {
               {
                 title: 'useState Hook',
                 slug: 'usestate-hook',
-                content: 'The useState hook lets you add state...',
                 difficulty: 'beginner',
                 estimatedTime: 20,
                 order: 1,
@@ -219,7 +213,6 @@ describe('Course Database Operations', () => {
               {
                 title: 'Chapter 1',
                 slug: 'ch-1',
-                content: '',
                 difficulty: 'intermediate',
                 estimatedTime: 30,
                 order: 1,
@@ -229,7 +222,6 @@ describe('Course Database Operations', () => {
               {
                 title: 'Chapter 2',
                 slug: 'ch-2',
-                content: '',
                 difficulty: 'intermediate',
                 estimatedTime: 30,
                 order: 2,
@@ -272,7 +264,6 @@ describe('Course Database Operations', () => {
             create: {
               title: 'Chapter with Sections',
               slug: 'ch-sections',
-              content: '',
               difficulty: 'intermediate',
               estimatedTime: 45,
               order: 1,
@@ -331,7 +322,6 @@ describe('Course Database Operations', () => {
             create: {
               title: 'Chapter',
               slug: 'ch-update',
-              content: '',
               difficulty: 'beginner',
               estimatedTime: 20,
               order: 1,

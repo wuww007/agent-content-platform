@@ -165,7 +165,7 @@ export interface SectionData {
   keyPoints: string[];
   targetLength: number;
   content?: string;
-  codeBlocks?: CodeBlockData[];
+  publishedContent?: string;
 }
 
 export interface ValidationIssueData {

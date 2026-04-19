@@ -249,7 +249,6 @@ describe('Tutorial Graph Workflow Integration', () => {
               {
                 title: 'Introduction to Hooks',
                 slug: 'intro-to-hooks',
-                content: 'Hooks are a new addition to React...',
                 difficulty: 'beginner',
                 estimatedTime: 15,
                 order: 1,
@@ -261,7 +260,6 @@ describe('Tutorial Graph Workflow Integration', () => {
               {
                 title: 'useState Hook',
                 slug: 'usestate-hook',
-                content: 'The useState hook lets you add state to functional components...',
                 difficulty: 'beginner',
                 estimatedTime: 20,
                 order: 2,
@@ -351,7 +349,6 @@ describe('Tutorial Graph Workflow Integration', () => {
             create: {
               title: 'Introduction to Hooks',
               slug: 'intro-to-hooks',
-              content: '',
               difficulty: 'beginner',
               estimatedTime: 15,
               order: 1,
@@ -672,7 +669,7 @@ describe('Tutorial Graph Workflow Integration', () => {
         },
       });
 
-      // 创建课程和章节
+      // 创建课程和章节（Chapter.content 已废弃，内容存于 Section 表）
       const course = await testPrisma.course.create({
         data: {
           title: 'React Hooks',
@@ -684,21 +681,30 @@ describe('Tutorial Graph Workflow Integration', () => {
             create: {
               title: 'Chapter 1: Introduction',
               slug: 'ch-1-intro',
-              content: 'Introduction to React Hooks...',
               difficulty: 'beginner',
               estimatedTime: 15,
               order: 1,
               generationId: generation.id,
               aiGenerationStatus: 'READY',
+              sections: {
+                create: {
+                  title: 'Introduction',
+                  order: 1,
+                  targetLength: 500,
+                  content: 'Introduction to React Hooks content...',
+                  status: 'COMPLETED',
+                  keyPoints: [],
+                },
+              },
             },
           },
         },
-        include: { chapters: true },
+        include: { chapters: { include: { sections: true } } },
       });
 
       const chapter = course.chapters[0];
 
-      // 创建章节审核记录
+      // 创建章节审核记录（内容从 Section 实时合并）
       const review = await testPrisma.generationReview.create({
         data: {
           generationId: generation.id,
@@ -706,7 +712,7 @@ describe('Tutorial Graph Workflow Integration', () => {
           reviewData: {
             chapterIndex: 1,
             chapterTitle: chapter.title,
-            chapterContent: chapter.content,
+            chapterContent: chapter.sections[0]?.content?.slice(0, 5000) ?? '',
             chapterId: chapter.id,
           },
         },
