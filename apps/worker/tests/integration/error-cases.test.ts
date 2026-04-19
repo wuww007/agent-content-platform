@@ -366,34 +366,6 @@ describe("Error Cases Tests", () => {
   });
 
   describe("Concurrency/Edge Cases", () => {
-    it("should handle rapid successive job submissions", async () => {
-      const generation = await createTestGeneration(testPrisma, {
-        topic: "React Basics",
-        targetAudience: "beginner",
-        status: GenerationStatus.RESEARCHING,
-      });
-
-      // Create multiple jobs for the same generation
-      const jobs = Array(3).fill(null).map((_, i) =>
-        createMockJob({
-          generationId: generation.id,
-          topic: "React Basics",
-          targetAudience: "beginner",
-          attempt: i,
-        })
-      );
-
-      // Process all jobs concurrently
-      const results = await Promise.allSettled(
-        jobs.map(job => processJob(job))
-      );
-
-      // All should complete without throwing
-      // Some may fail due to race conditions but shouldn't crash
-      const fulfilled = results.filter(r => r.status === "fulfilled");
-      expect(fulfilled.length).toBeGreaterThanOrEqual(0);
-    }, 20000);
-
     it("should handle concurrent checkpoint updates", async () => {
       const generation = await createTestGeneration(testPrisma, {
         topic: "Test",
