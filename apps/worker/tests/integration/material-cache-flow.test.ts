@@ -69,7 +69,7 @@ describe('Shared Materials Cache Flow', () => {
     }
   });
 
-  it('saves Bing results to shared cache and retrieves them', async () => {
+  it('saves web search results to shared cache and retrieves them', async () => {
     const results = [
       {
         title: 'React Hooks Guide',
@@ -78,6 +78,7 @@ describe('Shared Materials Cache Flow', () => {
         sourceType: SourceType.OFFICIAL,
         domainScore: 95,
         isOfficial: true,
+        tags: ['react', 'hooks', 'tutorial'],
       },
       {
         title: 'React useState Tutorial',
@@ -86,6 +87,7 @@ describe('Shared Materials Cache Flow', () => {
         sourceType: SourceType.EDUCATIONAL,
         domainScore: 80,
         isOfficial: false,
+        tags: ['react', 'hooks', 'state'],
       },
     ];
 
@@ -98,7 +100,7 @@ describe('Shared Materials Cache Flow', () => {
   });
 
   it('returns cache hit for a similar query', async () => {
-    // Pre-populate cache
+    // Pre-populate cache with shared tags between saved query and lookup query
     await saveToSharedCache('Docker Compose deployment', [
       {
         title: 'Docker Compose Docs',
@@ -107,10 +109,12 @@ describe('Shared Materials Cache Flow', () => {
         sourceType: SourceType.OFFICIAL,
         domainScore: 95,
         isOfficial: true,
+        tags: ['docker', 'compose', 'deployment'],
       },
     ]);
 
-    // A similar query should hit the cache
+    // 'Docker Compose best practices' extracts to ['docker', 'compose', 'best', 'practices']
+    // which overlaps with ['docker', 'compose', 'deployment'] via 'docker' and 'compose'
     const hit = await getCacheHit('Docker Compose best practices');
     expect(hit).not.toBeNull();
     expect(hit!.material.url).toBe('https://docs.docker.com/compose/');

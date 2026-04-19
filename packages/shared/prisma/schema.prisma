@@ -338,7 +338,7 @@ model SharedMaterial {
   // LLM提取的标签（交集匹配用）
   tags            String[]    // e.g. ["react-hooks", "state-management", "性能优化"]
 
-  // Bing搜索原始结果
+  // web search 原始结果
   title           String      @db.Text
   url             String      @unique  // URL去重
   snippet         String      @db.Text
@@ -439,6 +439,7 @@ model Section {
   content          String?       @db.Text  // 草稿内容
   publishedContent String?       @db.Text  // 正式发布内容
   status           SectionStatus @default(PENDING)
+  revisionFeedback String?                  // 审核反馈，用于 section 重新生成
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 

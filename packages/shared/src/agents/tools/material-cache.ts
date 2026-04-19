@@ -162,9 +162,9 @@ export async function getCacheHit(query: string): Promise<CacheHit | null> {
 }
 
 /**
- * Save Bing search results to the shared cache, tagged with content-extracted tags.
+ * Save web search results to the shared cache, tagged with content-extracted tags.
  * Each result carries its own tags inferred from its title + snippet.
- * Called after every Bing API call so the cache grows over time.
+ * Called after every search API call so the cache grows over time.
  */
 export async function saveToSharedCache(
   query: string,

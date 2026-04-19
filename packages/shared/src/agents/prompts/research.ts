@@ -1,6 +1,6 @@
 /**
  * Prompt templates for the research phase.
- * Note: Search results may be served from shared materials cache before Bing is called.
+ * Note: Search results may be served from shared materials cache before web search is called.
  * See: material-cache.ts (cache lookup) and tag-extractor.ts (tag extraction).
  */
 export function generateSearchQueriesPrompt(topic: string, targetAudience: string): string {

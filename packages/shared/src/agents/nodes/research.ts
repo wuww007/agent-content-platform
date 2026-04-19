@@ -131,7 +131,7 @@ export async function researchNode(
       );
     }
 
-    // Bing 调用所有查询，由 URL 去重保证不重复存储
+    // webSearch 调用所有查询，由 URL 去重保证不重复存储
     const freshResults = searchQueries.length > 0
       ? await webSearch(searchQueries)
       : [];
@@ -149,7 +149,7 @@ export async function researchNode(
       state.topic
     );
 
-    // Bing结果写入共享缓存（评分之后）—— 每条结果从内容提取 tags
+    // 搜索结果写入共享缓存（评分之后）—— 每条结果从内容提取 tags
     if (freshResults.length > 0) {
       const freshUrls = new Set(freshResults.map((r) => r.url));
       const scoredForCache = scoredResults.filter((r) => freshUrls.has(r.url));
