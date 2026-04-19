@@ -484,6 +484,24 @@ export async function expandSection(
 
   const currentSection = sections[state.currentSectionIndex];
 
+  // 幂等性检查：如果 section 已完成且没有 revisionFeedback，跳过
+  if (currentSection.status === SectionStatus.COMPLETED && !currentSection.revisionFeedback) {
+    logger.info(
+      {
+        chapter: currentChapter.title,
+        section: currentSection.title,
+        sectionIndex: state.currentSectionIndex,
+        generationId: state.generationId,
+      },
+      'Section already completed and no revision feedback, skipping'
+    );
+    const nextSectionIndex = state.currentSectionIndex + 1;
+    if (nextSectionIndex >= sections.length) {
+      return { writingPhase: 'merging' as WritingPhase };
+    }
+    return { currentSectionIndex: nextSectionIndex };
+  }
+
   logger.info(
     {
       chapter: currentChapter.title,
@@ -491,6 +509,7 @@ export async function expandSection(
       sectionIndex: state.currentSectionIndex,
       totalSections: sections.length,
       generationId: state.generationId,
+      hasRevisionFeedback: !!currentSection.revisionFeedback,
     },
     'Expanding section'
   );
@@ -566,7 +585,7 @@ export async function expandSection(
   }));
 
   try {
-    const prompt = expandSectionPrompt(
+    let prompt = expandSectionPrompt(
       {
         id: currentSection.id,
         title: currentSection.title,
@@ -585,6 +604,11 @@ export async function expandSection(
         fromContext7: r.fromContext7,
       }))
     );
+
+    // 如果有 revisionFeedback，追加修改要求到 prompt
+    if (currentSection.revisionFeedback) {
+      prompt += `\n\n## 修改要求\n请根据以下反馈修改内容：${currentSection.revisionFeedback}`;
+    }
 
     // 调用 LLM 展开 section
     const result = (await sectionContentLLM.invoke(prompt)) as SectionContent;
@@ -679,12 +703,13 @@ export async function expandSection(
       throw new Error('Generated section content is too short');
     }
 
-    // 更新数据库中的section内容
+    // 更新数据库中的section内容，并清除 revisionFeedback
     await getPrismaContext().section.update({
       where: { id: currentSection.id },
       data: {
         content,
         status: SectionStatus.COMPLETED,
+        revisionFeedback: null,
       },
     });
 

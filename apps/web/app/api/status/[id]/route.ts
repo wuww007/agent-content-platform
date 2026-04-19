@@ -44,6 +44,25 @@ export async function GET(
       },
     });
 
+    // 获取当前章节的 sections（仅在 CHAPTER_REVIEW 阶段）
+    let currentChapterSections = null;
+    const currentChapter = generation?.course?.chapters[generation.currentChapterIndex];
+    if (currentChapter && generation?.currentReviewStage === 'CHAPTER_REVIEW') {
+      currentChapterSections = await prisma.section.findMany({
+        where: { chapterId: currentChapter.id },
+        orderBy: { order: 'asc' },
+        select: {
+          id: true,
+          order: true,
+          title: true,
+          keyPoints: true,
+          status: true,
+          targetLength: true,
+          content: true,
+        },
+      });
+    }
+
     if (!generation) {
       return NextResponse.json(
         { error: 'Generation not found' },
@@ -66,7 +85,9 @@ export async function GET(
       // 审核相关状态
       currentReviewStage: generation.currentReviewStage,
       currentReviewId: generation.currentReviewId,
+      currentChapterIndex: generation.currentChapterIndex,
       reviewFeedback: generation.reviewFeedback,
+      currentChapterSections,
       // 各阶段通过标记
       researchApproved: generation.researchApproved,
       outlineApproved: generation.outlineApproved,

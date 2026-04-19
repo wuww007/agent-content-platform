@@ -20,6 +20,7 @@ import { SchemeCard } from "@/components/generations/scheme-card";
 import { ResearchResultCard } from "@/components/generations/research-result-card";
 import { ChapterList } from "@/components/generations/chapter-list";
 import { StatusState } from "@/components/generations/status-state";
+import { ChapterReviewPanel } from "@/components/generations/chapter-review-panel";
 
 interface Chapter {
   id: string;
@@ -37,6 +38,16 @@ interface SearchResult {
   domainScore: number;
   sourceType: string;
   matchedSource?: string;
+}
+
+interface Section {
+  id: string;
+  order: number;
+  title: string;
+  keyPoints: string[];
+  status: string;
+  targetLength: number | null;
+  content?: string | null;
 }
 
 interface ReviewData {
@@ -59,6 +70,7 @@ interface ReviewData {
   chapterId?: string;
   chapterTitle?: string;
   chapterContent?: string;
+  sections?: Section[];
 }
 
 interface ClarificationQuestion {
@@ -92,6 +104,8 @@ interface GenerationDetail {
   readyChapterCount?: number;
   totalChapterCount?: number;
   isCourseGenerating?: boolean;
+  currentChapterIndex?: number;
+  currentChapterSections?: Section[] | null;
   chapters: Chapter[];
   skillDescription?: string;
   pendingReview?: {
@@ -459,6 +473,34 @@ export default function GenerationDetailPage() {
       } else {
         const data = await res.json();
         showToast(data.error || "删除失败", "error");
+      }
+    } catch {
+      showToast("网络错误", "error");
+    }
+  };
+
+  const handleRegenerateSection = async (sectionId: string, feedback: string) => {
+    if (!generation) return;
+
+    try {
+      const res = await fetch(
+        `/api/generations/${generation.id}/sections/${sectionId}/regenerate`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ feedback }),
+        }
+      );
+
+      if (res.ok) {
+        showToast("小节重新生成已提交", "success");
+        fetchGeneration();
+      } else if (res.status === 409) {
+        const data = await res.json();
+        showToast(data.error || "任务正在处理中，请稍后再试", "error");
+      } else {
+        const data = await res.json();
+        showToast(data.error || "重新生成失败", "error");
       }
     } catch {
       showToast("网络错误", "error");
@@ -1062,45 +1104,55 @@ export default function GenerationDetailPage() {
           currentReviewStage === "CHAPTER_REVIEW" &&
           generation?.pendingReview && (
             <>
-              <Card data-testid="chapter-review-card">
-                <CardHeader>
-                  <CardTitle>审核内容</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  {generation!.pendingReview?.action === "APPROVE" && (
-                    <div className="p-3 bg-orange-50 border border-orange-200 rounded-lg">
-                      <p className="text-sm text-orange-700 mb-2">
-                        该审核已通过，但流程可能未继续
-                      </p>
-                      <Button
-                        data-testid="force-resume-btn"
-                        variant="primary"
-                        size="sm"
-                        onClick={handleForceResume}
-                        disabled={generation!.isCourseGenerating}
-                      >
-                        强制继续流程
-                      </Button>
-                    </div>
-                  )}
-                  <div className="space-y-2">
-                    <h3 className="font-medium text-gray-900">
-                      {`第${(generation!.pendingReview?.reviewData?.chapterIndex ?? 0) + 1}章：${generation!.pendingReview?.reviewData?.chapterTitle || ""}`}
-                    </h3>
-                    <div className="prose prose-sm max-w-none bg-gray-50 rounded-lg border p-6 overflow-auto max-h-96">
-                      <div
-                        dangerouslySetInnerHTML={{
-                          __html: renderMarkdown(
-                            generation!.pendingReview?.reviewData
-                              ?.chapterContent || "",
-                          ),
-                        }}
-                      />
-                    </div>
+              {/* Resume warning */}
+              {generation!.pendingReview?.action === "APPROVE" && (
+                <div className="p-3 bg-orange-50 border border-orange-200 rounded-lg flex items-center gap-3">
+                  <div className="flex-1">
+                    <p className="text-sm text-orange-700">
+                      该审核已通过，但流程可能未继续
+                    </p>
                   </div>
-                </CardContent>
-              </Card>
-              {renderReviewActions()}
+                  <Button
+                    data-testid="force-resume-btn"
+                    variant="primary"
+                    size="sm"
+                    onClick={handleForceResume}
+                    disabled={generation!.isCourseGenerating}
+                  >
+                    强制继续流程
+                  </Button>
+                </div>
+              )}
+
+              {/* Chapter review panel */}
+              <ChapterReviewPanel
+                chapterIndex={
+                  generation!.currentChapterIndex ??
+                  generation!.pendingReview?.reviewData?.chapterIndex ??
+                  0
+                }
+                chapterTitle={
+                  generation!.pendingReview?.reviewData?.chapterTitle || ""
+                }
+                chapterContent={
+                  generation!.pendingReview?.reviewData?.chapterContent
+                }
+                sections={
+                  (generation!.currentChapterSections ||
+                    generation!.pendingReview?.reviewData?.sections ||
+                    []) as Section[]
+                }
+                totalChapters={generation!.totalChapterCount ?? 0}
+                onApprove={(comment) => handleReview("approve")}
+                onRegenerateChapter={(feedback) => {
+                  setReviewComment(feedback);
+                  handleReview("revise");
+                }}
+                onRegenerateSection={handleRegenerateSection}
+                isProcessing={actionLoading}
+                reviewAction={generation!.pendingReview?.action}
+              />
+
               <div className="flex justify-end">
                 <p className="text-sm text-gray-500">审核结果将以邮件通知</p>
               </div>

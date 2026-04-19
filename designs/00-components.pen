@@ -32,8 +32,7 @@
           "fill": "#64748B",
           "content": "AI 课程生成平台",
           "fontFamily": "Inter",
-          "fontSize": 16,
-          "fontWeight": "400"
+          "fontSize": 16
         }
       ]
     },
@@ -589,8 +588,7 @@
                       "fill": "#64748B",
                       "content": "请输入内容...",
                       "fontFamily": "Inter",
-                      "fontSize": 14,
-                      "fontWeight": "400"
+                      "fontSize": 14
                     }
                   ]
                 },
@@ -600,8 +598,7 @@
                   "fill": "#64748B",
                   "content": "辅助说明文字",
                   "fontFamily": "Inter",
-                  "fontSize": 12,
-                  "fontWeight": "400"
+                  "fontSize": 12
                 }
               ]
             },
@@ -647,8 +644,7 @@
                       "fill": "#64748B",
                       "content": "请输入多行文本...",
                       "fontFamily": "Inter",
-                      "fontSize": 14,
-                      "fontWeight": "400"
+                      "fontSize": 14
                     }
                   ]
                 },
@@ -658,8 +654,7 @@
                   "fill": "#64748B",
                   "content": "支持多行输入",
                   "fontFamily": "Inter",
-                  "fontSize": 12,
-                  "fontWeight": "400"
+                  "fontSize": 12
                 }
               ]
             }
@@ -792,8 +787,7 @@
                   "content": "这是章节内容的预览文字，展示了生成后的内容片段，包含关键信息和主要观点...",
                   "lineHeight": 1.5,
                   "fontFamily": "Inter",
-                  "fontSize": 14,
-                  "fontWeight": "400"
+                  "fontSize": 14
                 },
                 {
                   "type": "text",
@@ -828,8 +822,7 @@
                       "fill": "#64748B",
                       "content": "输入反馈内容...",
                       "fontFamily": "Inter",
-                      "fontSize": 12,
-                      "fontWeight": "400"
+                      "fontSize": 12
                     }
                   ]
                 },
@@ -939,8 +932,7 @@
                   "fill": "#64748B",
                   "content": "生成进度",
                   "fontFamily": "Inter",
-                  "fontSize": 14,
-                  "fontWeight": "400"
+                  "fontSize": 14
                 },
                 {
                   "type": "frame",
@@ -970,8 +962,7 @@
                   "fill": "#64748B",
                   "content": "创建于 2026-04-19  ·  预计 5 分钟",
                   "fontFamily": "Inter",
-                  "fontSize": 12,
-                  "fontWeight": "400"
+                  "fontSize": 12
                 }
               ]
             }
@@ -1079,8 +1070,7 @@
                   "fill": "#64748B",
                   "content": "首页",
                   "fontFamily": "Inter",
-                  "fontSize": 14,
-                  "fontWeight": "400"
+                  "fontSize": 14
                 },
                 {
                   "type": "icon_font",
@@ -1098,8 +1088,7 @@
                   "fill": "#64748B",
                   "content": "任务详情",
                   "fontFamily": "Inter",
-                  "fontSize": 14,
-                  "fontWeight": "400"
+                  "fontSize": 14
                 },
                 {
                   "type": "icon_font",

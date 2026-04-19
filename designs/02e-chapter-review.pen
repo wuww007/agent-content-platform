@@ -57,7 +57,6 @@
               "id": "XABky",
               "name": "status",
               "fill": "#FEF3C7",
-              "cornerRadius": "full",
               "padding": [
                 6,
                 12
@@ -69,8 +68,7 @@
                   "fill": "#D97706",
                   "content": "章节审核中",
                   "fontFamily": "Inter",
-                  "fontSize": 12,
-                  "fontWeight": "400"
+                  "fontSize": 12
                 }
               ]
             }
@@ -161,8 +159,7 @@
                           "fill": "#166534",
                           "content": "已生成",
                           "fontFamily": "Inter",
-                          "fontSize": 12,
-                          "fontWeight": "400"
+                          "fontSize": 12
                         }
                       ]
                     }
@@ -177,8 +174,7 @@
                   "content": "Hooks 是 React 16.8 引入的新特性，它允许你在不编写 class 的情况下使用 state 和其他 React 特性。",
                   "lineHeight": 1.6,
                   "fontFamily": "Inter",
-                  "fontSize": 14,
-                  "fontWeight": "400"
+                  "fontSize": 14
                 },
                 {
                   "type": "frame",
@@ -194,8 +190,7 @@
                       "fill": "#64748B",
                       "content": "修改意见（可选）",
                       "fontFamily": "Inter",
-                      "fontSize": 12,
-                      "fontWeight": "400"
+                      "fontSize": 12
                     },
                     {
                       "type": "frame",
@@ -289,8 +284,7 @@
                           "fill": "#166534",
                           "content": "已生成",
                           "fontFamily": "Inter",
-                          "fontSize": 12,
-                          "fontWeight": "400"
+                          "fontSize": 12
                         }
                       ]
                     }
@@ -305,8 +299,7 @@
                   "content": "useState 是最常用的 Hook，用于在函数组件中添加状态。",
                   "lineHeight": 1.6,
                   "fontFamily": "Inter",
-                  "fontSize": 14,
-                  "fontWeight": "400"
+                  "fontSize": 14
                 },
                 {
                   "type": "frame",
@@ -322,8 +315,7 @@
                       "fill": "#64748B",
                       "content": "修改意见（可选）",
                       "fontFamily": "Inter",
-                      "fontSize": 12,
-                      "fontWeight": "400"
+                      "fontSize": 12
                     },
                     {
                       "type": "frame",

@@ -282,12 +282,24 @@ export async function validatorNode(
 
     // 校验通过或超次数，创建审核记录并进入人工审核
     const { mergedContent } = await mergeSectionsContent(currentChapter.id);
+    const sections = await getPrismaContext().section.findMany({
+      where: { chapterId: currentChapter.id },
+      orderBy: { order: 'asc' },
+    });
     const review = await createChapterReview(
       state.generationId,
       state.currentChapterIndex,
       currentChapter.title,
       mergedContent,
-      currentChapter.id
+      currentChapter.id,
+      sections.map((s) => ({
+        id: s.id,
+        order: s.order,
+        title: s.title,
+        keyPoints: s.keyPoints,
+        status: s.status,
+        targetLength: s.targetLength,
+      }))
     );
 
     await getPrismaContext().chapter.update({

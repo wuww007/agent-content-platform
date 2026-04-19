@@ -174,9 +174,6 @@ export async function processJob(job: Job<GenerationJobData>) {
               data: {
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any
                 aiGenerationStatus: "OUTLINE" as any,
-                content: "",
-                originalContent: null,
-                codeBlocks: Prisma.JsonNull,
                 validationIssues: Prisma.JsonNull,
               },
             });

@@ -1,6 +1,6 @@
 import { TutorialGenState } from '../state.js';
 import { logger } from '../../core/logger.js';
-import { ReviewStage, ReviewAction, GenerationStatus, ChapterAIGenerationStatus } from '@prisma/client';
+import { ReviewStage, ReviewAction, GenerationStatus, ChapterAIGenerationStatus, SectionStatus } from '@prisma/client';
 import { getPrismaContext, hasPrismaContext } from '../../core/prisma-context.js';
 import { interrupt, GraphInterrupt } from '@langchain/langgraph';
 
@@ -385,6 +385,7 @@ async function handleRegenerate(
 
   // 根据审核阶段决定回到哪个状态
   let backToStatus: GenerationStatus;
+  let sectionLevelRegenOrder: number | undefined;
 
   switch (review.stage) {
     case ReviewStage.RESEARCH_REVIEW:
@@ -406,36 +407,65 @@ async function handleRegenerate(
       });
 
       if (chapter) {
-        const existingSections = await getPrismaContext().section.findMany({
-          where: { chapterId: chapter.id },
-        });
+        let isSectionLevelRegen = false;
 
-        if (existingSections.length > 0) {
-          await getPrismaContext().section.updateMany({
+        // 尝试解析 section 级别的重新生成请求
+        // comment 格式: {"sectionId":"...","feedback":"..."} (由 API 端点写入)
+        if (review.comment) {
+          try {
+            const parsed = JSON.parse(review.comment);
+            if (
+              typeof parsed.sectionId === 'string' &&
+              parsed.sectionId.length > 0 &&
+              typeof parsed.feedback === 'string'
+            ) {
+              const targetSection = await getPrismaContext().section.findFirst({
+                where: { id: parsed.sectionId, chapterId: chapter.id },
+              });
+
+              if (targetSection) {
+                isSectionLevelRegen = true;
+                sectionLevelRegenOrder = targetSection.order;
+                // section reset 已由 API 端点完成，此处仅设置 resume 起始位置
+              }
+            }
+          } catch {
+            // 解析失败，回退到整章重新生成
+          }
+        }
+
+        if (!isSectionLevelRegen) {
+          const existingSections = await getPrismaContext().section.findMany({
             where: { chapterId: chapter.id },
-            data: {
-              content: '',
-              status: 'OUTLINED' as any,
-            },
           });
-        } else {
-          await getPrismaContext().chapter.updateMany({
-            where: {
-              generationId: state.generationId,
-              order: state.currentChapterIndex,
-            },
+
+          if (existingSections.length > 0) {
+            await getPrismaContext().section.updateMany({
+              where: { chapterId: chapter.id },
+              data: {
+                content: '',
+                status: SectionStatus.OUTLINED,
+              },
+            });
+          } else {
+            await getPrismaContext().chapter.updateMany({
+              where: {
+                generationId: state.generationId,
+                order: state.currentChapterIndex,
+              },
+              data: {
+                aiGenerationStatus: ChapterAIGenerationStatus.OUTLINE,
+              },
+            });
+          }
+
+          await getPrismaContext().chapter.update({
+            where: { id: chapter.id },
             data: {
-              aiGenerationStatus: 'OUTLINE' as any,
+              aiGenerationStatus: ChapterAIGenerationStatus.GENERATING,
             },
           });
         }
-
-        await getPrismaContext().chapter.update({
-          where: { id: chapter.id },
-          data: {
-            aiGenerationStatus: 'GENERATING' as any,
-          },
-        });
       }
       break;
     }
@@ -480,7 +510,7 @@ async function handleRegenerate(
 
   if (review.stage === ReviewStage.CHAPTER_REVIEW) {
     returnData.writingPhase = 'expanding' as any;
-    returnData.currentSectionIndex = 0;
+    returnData.currentSectionIndex = sectionLevelRegenOrder ?? 0;
   }
 
   return returnData;
@@ -495,7 +525,15 @@ export async function createChapterReview(
   chapterIndex: number,
   chapterTitle: string,
   chapterContent: string,
-  chapterId: string
+  chapterId: string,
+  sections?: Array<{
+    id: string;
+    order: number;
+    title: string;
+    keyPoints: any;
+    status: string;
+    targetLength: number | null;
+  }>
 ) {
   return getPrismaContext().generationReview.create({
     data: {
@@ -506,6 +544,7 @@ export async function createChapterReview(
         chapterTitle,
         chapterContent: chapterContent.slice(0, 5000), // 限制大小
         chapterId,
+        sections,
       },
     },
   });

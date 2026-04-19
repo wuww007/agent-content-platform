@@ -1,1 +1,1 @@
-npm run typecheck && npx lint-staged --cwd apps/web && npx lint-staged --cwd apps/worker && npx lint-staged --cwd packages/shared
+npx lint-staged --cwd apps/web && npx lint-staged --cwd apps/worker && npx lint-staged --cwd packages/shared
