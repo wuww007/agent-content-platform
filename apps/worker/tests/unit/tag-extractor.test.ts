@@ -48,10 +48,14 @@ describe('extractTagsFromQuery', () => {
     // Only 2 tags from LLM, need 3 minimum
     mockModelResponse('["react", "vue"]');
 
-    const tags = await extractTagsFromQuery('React and Vue.js tutorials');
+    // Use a richer query so fallback can supplement
+    const tags = await extractTagsFromQuery('React hooks with TypeScript and Docker Compose tutorial');
 
     expect(Array.isArray(tags)).toBe(true);
-    expect(tags.length).toBeGreaterThanOrEqual(2);
+    expect(tags.length).toBeGreaterThanOrEqual(3);
+    // No duplicates after merge
+    const lowerTags = tags.map((t) => t.toLowerCase());
+    expect(new Set(lowerTags).size).toBe(lowerTags.length);
   });
 
   it('uses fallback when LLM throws an error', async () => {
@@ -88,6 +92,13 @@ describe('fallbackTags', () => {
     );
 
     expect(tags.length).toBeLessThanOrEqual(5);
+  });
+
+  it('deduplicates tags case-insensitively', () => {
+    const tags = fallbackTags('React react REACT tutorial');
+
+    const lowerTags = tags.map((t) => t.toLowerCase());
+    expect(new Set(lowerTags).size).toBe(tags.length);
   });
 });
 

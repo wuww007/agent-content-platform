@@ -36,8 +36,8 @@ export async function extractTagsFromQuery(query: string): Promise<string[]> {
 
     if (validTags.length < MIN_TAGS) {
       const fallback = fallbackTags(query);
-      const combined = [...validTags, ...fallback].slice(0, MAX_TAGS);
-      return combined.length >= MIN_TAGS ? combined : validTags;
+      const combined = deduplicateTags([...validTags, ...fallback]).slice(0, MAX_TAGS);
+      return combined.length > 0 ? combined : validTags;
     }
 
     logger.debug({ query, tags: validTags }, 'Extracted tags from query');
@@ -49,24 +49,37 @@ export async function extractTagsFromQuery(query: string): Promise<string[]> {
 }
 
 /**
+ * Deduplicate tags case-insensitively while preserving first-seen order.
+ */
+function deduplicateTags(tags: string[]): string[] {
+  const seen = new Set<string>();
+  return tags.filter((t) => {
+    const lo = t.toLowerCase();
+    if (seen.has(lo)) return false;
+    seen.add(lo);
+    return true;
+  });
+}
+
+/**
  * Simple keyword-based fallback when LLM extraction fails.
  */
 export function fallbackTags(query: string): string[] {
-  const lower = query.toLowerCase();
+  const normalized = query.toLowerCase().replace(/\./g, '');
 
   const knownTech = [
-    'react', 'vue', 'angular', 'typescript', 'javascript', 'node.js',
+    'react', 'vue', 'angular', 'typescript', 'javascript', 'nodejs',
     'python', 'go', 'rust', 'docker', 'kubernetes', 'postgresql', 'redis',
-    'graphql', 'rest-api', 'authentication', 'tailwind', 'next.js',
+    'graphql', 'rest-api', 'authentication', 'tailwind', 'nextjs',
   ];
 
-  const matched = knownTech.filter((tech) => lower.includes(tech));
+  const matched = knownTech.filter((tech) => normalized.includes(tech));
   if (matched.length >= 2) return matched.slice(0, MAX_TAGS);
 
   const words = query.match(/\b[a-zA-Z][a-zA-Z0-9.-]{2,}\b/g) || [];
-  const significant = words
-    .filter((w) => !STOP_WORDS.has(w.toLowerCase()))
-    .slice(0, MAX_TAGS);
+  const significant = deduplicateTags(
+    words.filter((w) => !STOP_WORDS.has(w.toLowerCase()))
+  ).slice(0, MAX_TAGS);
 
-  return significant.length >= MIN_TAGS ? significant : words.slice(0, MIN_TAGS);
+  return significant.length >= MIN_TAGS ? significant : deduplicateTags(words).slice(0, MIN_TAGS);
 }
