@@ -20,10 +20,10 @@
         {
           "type": "text",
           "id": "hIate",
-          "fill": "#1E293B",
+          "fill": "#0F172A",
           "content": "组件库 · Component Library",
           "fontFamily": "Inter",
-          "fontSize": 28,
+          "fontSize": 32,
           "fontWeight": "700"
         },
         {
@@ -33,7 +33,7 @@
           "content": "AI 课程生成平台",
           "fontFamily": "Inter",
           "fontSize": 16,
-          "fontWeight": "normal"
+          "fontWeight": "400"
         }
       ]
     },
@@ -50,7 +50,7 @@
         {
           "type": "text",
           "id": "zBKjA",
-          "fill": "#1E293B",
+          "fill": "#0F172A",
           "content": "按钮组件 · Buttons",
           "fontFamily": "Inter",
           "fontSize": 18,
@@ -75,6 +75,8 @@
                 10,
                 16
               ],
+              "justifyContent": "center",
+              "alignItems": "center",
               "children": [
                 {
                   "type": "icon_font",
@@ -109,6 +111,8 @@
                 10,
                 16
               ],
+              "justifyContent": "center",
+              "alignItems": "center",
               "children": [
                 {
                   "type": "icon_font",
@@ -143,6 +147,8 @@
                 10,
                 16
               ],
+              "justifyContent": "center",
+              "alignItems": "center",
               "children": [
                 {
                   "type": "icon_font",
@@ -181,6 +187,8 @@
                 10,
                 16
               ],
+              "justifyContent": "center",
+              "alignItems": "center",
               "children": [
                 {
                   "type": "icon_font",
@@ -215,6 +223,8 @@
                 10,
                 16
               ],
+              "justifyContent": "center",
+              "alignItems": "center",
               "children": [
                 {
                   "type": "icon_font",
@@ -254,7 +264,7 @@
         {
           "type": "text",
           "id": "UBpb5",
-          "fill": "#1E293B",
+          "fill": "#0F172A",
           "content": "徽章组件 · Badges",
           "fontFamily": "Inter",
           "fontSize": 18,
@@ -274,12 +284,13 @@
               "reusable": true,
               "height": 28,
               "fill": "#FEF3C7",
-              "cornerRadius": 14,
               "gap": 6,
               "padding": [
-                0,
+                4,
                 12
               ],
+              "justifyContent": "center",
+              "alignItems": "center",
               "children": [
                 {
                   "type": "ellipse",
@@ -306,12 +317,13 @@
               "reusable": true,
               "height": 28,
               "fill": "#DBEAFE",
-              "cornerRadius": 14,
               "gap": 6,
               "padding": [
-                0,
+                4,
                 12
               ],
+              "justifyContent": "center",
+              "alignItems": "center",
               "children": [
                 {
                   "type": "ellipse",
@@ -338,12 +350,13 @@
               "reusable": true,
               "height": 28,
               "fill": "#DCFCE7",
-              "cornerRadius": 14,
               "gap": 6,
               "padding": [
-                0,
+                4,
                 12
               ],
+              "justifyContent": "center",
+              "alignItems": "center",
               "children": [
                 {
                   "type": "ellipse",
@@ -370,12 +383,13 @@
               "reusable": true,
               "height": 28,
               "fill": "#FEE2E2",
-              "cornerRadius": 14,
               "gap": 6,
               "padding": [
-                0,
+                4,
                 12
               ],
+              "justifyContent": "center",
+              "alignItems": "center",
               "children": [
                 {
                   "type": "ellipse",
@@ -411,12 +425,13 @@
               "reusable": true,
               "height": 28,
               "fill": "#EDE9FE",
-              "cornerRadius": 14,
               "gap": 6,
               "padding": [
-                0,
+                4,
                 12
               ],
+              "justifyContent": "center",
+              "alignItems": "center",
               "children": [
                 {
                   "type": "ellipse",
@@ -443,12 +458,13 @@
               "reusable": true,
               "height": 28,
               "fill": "#CFFAFE",
-              "cornerRadius": 14,
               "gap": 6,
               "padding": [
-                0,
+                4,
                 12
               ],
+              "justifyContent": "center",
+              "alignItems": "center",
               "children": [
                 {
                   "type": "ellipse",
@@ -475,12 +491,13 @@
               "reusable": true,
               "height": 28,
               "fill": "#FCE7F3",
-              "cornerRadius": 14,
               "gap": 6,
               "padding": [
-                0,
+                4,
                 12
               ],
+              "justifyContent": "center",
+              "alignItems": "center",
               "children": [
                 {
                   "type": "ellipse",
@@ -517,7 +534,7 @@
         {
           "type": "text",
           "id": "WUUJC",
-          "fill": "#1E293B",
+          "fill": "#0F172A",
           "content": "表单组件 · Forms",
           "fontFamily": "Inter",
           "fontSize": 18,
@@ -545,7 +562,7 @@
                   "fill": "#475569",
                   "content": "标签名称",
                   "fontFamily": "Inter",
-                  "fontSize": 13,
+                  "fontSize": 14,
                   "fontWeight": "500"
                 },
                 {
@@ -558,31 +575,33 @@
                   "cornerRadius": 8,
                   "stroke": {
                     "thickness": 1,
-                    "fill": "#CBD5E1"
+                    "fill": "#E2E8F0"
                   },
-                  "layout": "none",
+                  "layout": "vertical",
+                  "padding": [
+                    10,
+                    12
+                  ],
                   "children": [
                     {
                       "type": "text",
                       "id": "g1708",
-                      "x": 0,
-                      "y": 0,
-                      "fill": "#94A3B8",
+                      "fill": "#64748B",
                       "content": "请输入内容...",
                       "fontFamily": "Inter",
                       "fontSize": 14,
-                      "fontWeight": "normal"
+                      "fontWeight": "400"
                     }
                   ]
                 },
                 {
                   "type": "text",
                   "id": "9ZZvL",
-                  "fill": "#94A3B8",
+                  "fill": "#64748B",
                   "content": "辅助说明文字",
                   "fontFamily": "Inter",
                   "fontSize": 12,
-                  "fontWeight": "normal"
+                  "fontWeight": "400"
                 }
               ]
             },
@@ -601,7 +620,7 @@
                   "fill": "#475569",
                   "content": "文本内容",
                   "fontFamily": "Inter",
-                  "fontSize": 13,
+                  "fontSize": 14,
                   "fontWeight": "500"
                 },
                 {
@@ -614,31 +633,33 @@
                   "cornerRadius": 8,
                   "stroke": {
                     "thickness": 1,
-                    "fill": "#CBD5E1"
+                    "fill": "#E2E8F0"
                   },
-                  "layout": "none",
+                  "layout": "vertical",
+                  "padding": [
+                    10,
+                    12
+                  ],
                   "children": [
                     {
                       "type": "text",
                       "id": "vwnuh",
-                      "x": 0,
-                      "y": 0,
-                      "fill": "#94A3B8",
+                      "fill": "#64748B",
                       "content": "请输入多行文本...",
                       "fontFamily": "Inter",
                       "fontSize": 14,
-                      "fontWeight": "normal"
+                      "fontWeight": "400"
                     }
                   ]
                 },
                 {
                   "type": "text",
                   "id": "72Fny",
-                  "fill": "#94A3B8",
+                  "fill": "#64748B",
                   "content": "支持多行输入",
                   "fontFamily": "Inter",
                   "fontSize": 12,
-                  "fontWeight": "normal"
+                  "fontWeight": "400"
                 }
               ]
             }
@@ -659,7 +680,7 @@
         {
           "type": "text",
           "id": "M3tkh",
-          "fill": "#1E293B",
+          "fill": "#0F172A",
           "content": "卡片组件 · Cards",
           "fontFamily": "Inter",
           "fontSize": 18,
@@ -692,14 +713,14 @@
               },
               "layout": "vertical",
               "gap": 12,
-              "padding": 20,
+              "padding": 24,
               "children": [
                 {
                   "type": "frame",
                   "id": "AOcYp",
                   "name": "cardSecHeader",
                   "width": "fill_container",
-                  "gap": 10,
+                  "gap": 8,
                   "alignItems": "center",
                   "children": [
                     {
@@ -721,7 +742,7 @@
                     {
                       "type": "text",
                       "id": "jpcWu",
-                      "fill": "#1E293B",
+                      "fill": "#0F172A",
                       "content": "章节标题示例",
                       "fontFamily": "Inter",
                       "fontSize": 16,
@@ -733,12 +754,14 @@
                       "name": "secBadge2",
                       "height": 22,
                       "fill": "#DBEAFE",
-                      "cornerRadius": 11,
+                      "cornerRadius": 12,
                       "gap": 4,
                       "padding": [
-                        0,
+                        4,
                         8
                       ],
+                      "justifyContent": "center",
+                      "alignItems": "center",
                       "children": [
                         {
                           "type": "ellipse",
@@ -753,7 +776,7 @@
                           "fill": "#2563EB",
                           "content": "已生成",
                           "fontFamily": "Inter",
-                          "fontSize": 11,
+                          "fontSize": 12,
                           "fontWeight": "500"
                         }
                       ]
@@ -769,8 +792,8 @@
                   "content": "这是章节内容的预览文字，展示了生成后的内容片段，包含关键信息和主要观点...",
                   "lineHeight": 1.5,
                   "fontFamily": "Inter",
-                  "fontSize": 13,
-                  "fontWeight": "normal"
+                  "fontSize": 14,
+                  "fontWeight": "400"
                 },
                 {
                   "type": "text",
@@ -778,7 +801,7 @@
                   "fill": "#475569",
                   "content": "反馈意见",
                   "fontFamily": "Inter",
-                  "fontSize": 13,
+                  "fontSize": 14,
                   "fontWeight": "500"
                 },
                 {
@@ -788,23 +811,25 @@
                   "width": 300,
                   "height": 36,
                   "fill": "#F8FAFC",
-                  "cornerRadius": 6,
+                  "cornerRadius": 8,
                   "stroke": {
                     "thickness": 1,
                     "fill": "#E2E8F0"
                   },
-                  "layout": "none",
+                  "layout": "vertical",
+                  "padding": [
+                    8,
+                    10
+                  ],
                   "children": [
                     {
                       "type": "text",
                       "id": "Wyoc7",
-                      "x": 0,
-                      "y": 0,
-                      "fill": "#94A3B8",
+                      "fill": "#64748B",
                       "content": "输入反馈内容...",
                       "fontFamily": "Inter",
                       "fontSize": 12,
-                      "fontWeight": "normal"
+                      "fontWeight": "400"
                     }
                   ]
                 },
@@ -813,7 +838,7 @@
                   "id": "yoSbs",
                   "name": "fbBtn2",
                   "fill": "#E2E8F0",
-                  "cornerRadius": 6,
+                  "cornerRadius": 8,
                   "gap": 6,
                   "padding": [
                     6,
@@ -862,12 +887,12 @@
               },
               "layout": "vertical",
               "gap": 12,
-              "padding": 20,
+              "padding": 24,
               "children": [
                 {
                   "type": "text",
                   "id": "XmyhX",
-                  "fill": "#1E293B",
+                  "fill": "#0F172A",
                   "textGrowth": "fixed-width",
                   "width": 300,
                   "content": "第一章：课程导论",
@@ -881,12 +906,14 @@
                   "name": "chBadgeRow2",
                   "height": 22,
                   "fill": "#FEF3C7",
-                  "cornerRadius": 11,
+                  "cornerRadius": 12,
                   "gap": 4,
                   "padding": [
-                    0,
+                    4,
                     10
                   ],
+                  "justifyContent": "center",
+                  "alignItems": "center",
                   "children": [
                     {
                       "type": "ellipse",
@@ -901,7 +928,7 @@
                       "fill": "#D97706",
                       "content": "审核中",
                       "fontFamily": "Inter",
-                      "fontSize": 11,
+                      "fontSize": 12,
                       "fontWeight": "500"
                     }
                   ]
@@ -912,8 +939,8 @@
                   "fill": "#64748B",
                   "content": "生成进度",
                   "fontFamily": "Inter",
-                  "fontSize": 13,
-                  "fontWeight": "normal"
+                  "fontSize": 14,
+                  "fontWeight": "400"
                 },
                 {
                   "type": "frame",
@@ -940,11 +967,11 @@
                 {
                   "type": "text",
                   "id": "nSqni",
-                  "fill": "#94A3B8",
+                  "fill": "#64748B",
                   "content": "创建于 2026-04-19  ·  预计 5 分钟",
                   "fontFamily": "Inter",
                   "fontSize": 12,
-                  "fontWeight": "normal"
+                  "fontWeight": "400"
                 }
               ]
             }
@@ -965,7 +992,7 @@
         {
           "type": "text",
           "id": "CAA8a",
-          "fill": "#1E293B",
+          "fill": "#0F172A",
           "content": "导航组件 · Navigation",
           "fontFamily": "Inter",
           "fontSize": 18,
@@ -1010,7 +1037,7 @@
                       "name": "backBtn",
                       "width": 36,
                       "height": 36,
-                      "fill": "#F1F5F9",
+                      "fill": "#F8FAFC",
                       "cornerRadius": 8,
                       "justifyContent": "center",
                       "alignItems": "center",
@@ -1029,7 +1056,7 @@
                     {
                       "type": "text",
                       "id": "MyFP0",
-                      "fill": "#1E293B",
+                      "fill": "#0F172A",
                       "content": "页面标题",
                       "fontFamily": "Inter",
                       "fontSize": 16,
@@ -1044,6 +1071,7 @@
               "id": "PHwvF",
               "name": "Breadcrumb/Default",
               "reusable": true,
+              "alignItems": "center",
               "children": [
                 {
                   "type": "text",
@@ -1052,16 +1080,17 @@
                   "content": "首页",
                   "fontFamily": "Inter",
                   "fontSize": 14,
-                  "fontWeight": "normal"
+                  "fontWeight": "400"
                 },
                 {
-                  "type": "text",
-                  "id": "VmgB4",
-                  "fill": "#CBD5E1",
-                  "content": " › ",
-                  "fontFamily": "Inter",
-                  "fontSize": 14,
-                  "fontWeight": "normal"
+                  "type": "icon_font",
+                  "id": "bcIcon0",
+                  "name": "bcSep0",
+                  "width": 16,
+                  "height": 16,
+                  "iconFontName": "chevron-right",
+                  "iconFontFamily": "lucide",
+                  "fill": "#64748B"
                 },
                 {
                   "type": "text",
@@ -1070,21 +1099,22 @@
                   "content": "任务详情",
                   "fontFamily": "Inter",
                   "fontSize": 14,
-                  "fontWeight": "normal"
+                  "fontWeight": "400"
                 },
                 {
-                  "type": "text",
-                  "id": "gkV5G",
-                  "fill": "#CBD5E1",
-                  "content": " › ",
-                  "fontFamily": "Inter",
-                  "fontSize": 14,
-                  "fontWeight": "normal"
+                  "type": "icon_font",
+                  "id": "bcIcon1",
+                  "name": "bcSep1",
+                  "width": 16,
+                  "height": 16,
+                  "iconFontName": "chevron-right",
+                  "iconFontFamily": "lucide",
+                  "fill": "#64748B"
                 },
                 {
                   "type": "text",
                   "id": "1vEg8",
-                  "fill": "#1E293B",
+                  "fill": "#0F172A",
                   "content": "章节审核",
                   "fontFamily": "Inter",
                   "fontSize": 14,
@@ -1108,13 +1138,10 @@
               "reusable": true,
               "width": 200,
               "height": 168,
-              "layout": "none",
               "children": [
                 {
                   "type": "ellipse",
                   "id": "XFwyG",
-                  "x": 0,
-                  "y": 0,
                   "fill": "#22C55E",
                   "width": 20,
                   "height": 20
@@ -1122,19 +1149,15 @@
                 {
                   "type": "text",
                   "id": "lYddq",
-                  "x": 26,
-                  "y": 2,
                   "fill": "#FFFFFF",
                   "fontFamily": "Inter",
-                  "fontSize": 11,
+                  "fontSize": 12,
                   "fontWeight": "700"
                 },
                 {
                   "type": "text",
                   "id": "GngfH",
-                  "x": 46,
-                  "y": 2,
-                  "fill": "#1E293B",
+                  "fill": "#0F172A",
                   "fontFamily": "Inter",
                   "fontSize": 14,
                   "fontWeight": "500"
@@ -1142,8 +1165,6 @@
                 {
                   "type": "rectangle",
                   "id": "OZFWW",
-                  "x": 9,
-                  "y": 20,
                   "fill": "#22C55E",
                   "width": 2,
                   "height": 24
@@ -1151,8 +1172,6 @@
                 {
                   "type": "ellipse",
                   "id": "AT0OG",
-                  "x": 0,
-                  "y": 44,
                   "fill": "#22C55E",
                   "width": 20,
                   "height": 20
@@ -1160,19 +1179,15 @@
                 {
                   "type": "text",
                   "id": "4L1oS",
-                  "x": 26,
-                  "y": 46,
                   "fill": "#FFFFFF",
                   "fontFamily": "Inter",
-                  "fontSize": 11,
+                  "fontSize": 12,
                   "fontWeight": "700"
                 },
                 {
                   "type": "text",
                   "id": "Meu1H",
-                  "x": 46,
-                  "y": 46,
-                  "fill": "#1E293B",
+                  "fill": "#0F172A",
                   "fontFamily": "Inter",
                   "fontSize": 14,
                   "fontWeight": "500"
@@ -1180,8 +1195,6 @@
                 {
                   "type": "rectangle",
                   "id": "dZkHl",
-                  "x": 9,
-                  "y": 64,
                   "fill": "#E2E8F0",
                   "width": 2,
                   "height": 24
@@ -1189,8 +1202,6 @@
                 {
                   "type": "ellipse",
                   "id": "xmsW3",
-                  "x": 0,
-                  "y": 88,
                   "fill": "#E2E8F0",
                   "width": 20,
                   "height": 20
@@ -1198,18 +1209,14 @@
                 {
                   "type": "text",
                   "id": "t92Gz",
-                  "x": 26,
-                  "y": 90,
                   "fill": "#64748B",
                   "fontFamily": "Inter",
-                  "fontSize": 11,
+                  "fontSize": 12,
                   "fontWeight": "700"
                 },
                 {
                   "type": "text",
                   "id": "Ow9PP",
-                  "x": 46,
-                  "y": 90,
                   "fill": "#64748B",
                   "fontFamily": "Inter",
                   "fontSize": 14,
@@ -1218,8 +1225,6 @@
                 {
                   "type": "rectangle",
                   "id": "fgUNT",
-                  "x": 9,
-                  "y": 108,
                   "fill": "#E2E8F0",
                   "width": 2,
                   "height": 24
@@ -1227,8 +1232,6 @@
                 {
                   "type": "ellipse",
                   "id": "8Kkk5",
-                  "x": 0,
-                  "y": 132,
                   "fill": "#E2E8F0",
                   "width": 20,
                   "height": 20
@@ -1236,18 +1239,14 @@
                 {
                   "type": "text",
                   "id": "vMIsq",
-                  "x": 26,
-                  "y": 134,
                   "fill": "#64748B",
                   "fontFamily": "Inter",
-                  "fontSize": 11,
+                  "fontSize": 12,
                   "fontWeight": "700"
                 },
                 {
                   "type": "text",
                   "id": "fOw8z",
-                  "x": 46,
-                  "y": 134,
                   "fill": "#64748B",
                   "fontFamily": "Inter",
                   "fontSize": 14,

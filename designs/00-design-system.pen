@@ -38,7 +38,8 @@
               "content": "AI 课程生成平台",
               "lineHeight": 1.5,
               "fontFamily": "Inter",
-              "fontSize": 16
+              "fontSize": 16,
+              "fontWeight": "400"
             }
           ]
         },
@@ -93,7 +94,8 @@
                       "lineHeight": 1.4,
                       "textAlign": "center",
                       "fontFamily": "Inter",
-                      "fontSize": 12
+                      "fontSize": 12,
+                      "fontWeight": "400"
                     },
                     {
                       "type": "text",
@@ -103,7 +105,8 @@
                       "content": "#3B82F6",
                       "textAlign": "center",
                       "fontFamily": "Inter",
-                      "fontSize": 11
+                      "fontSize": 11,
+                      "fontWeight": "400"
                     }
                   ]
                 },
@@ -133,7 +136,8 @@
                       "lineHeight": 1.4,
                       "textAlign": "center",
                       "fontFamily": "Inter",
-                      "fontSize": 12
+                      "fontSize": 12,
+                      "fontWeight": "400"
                     },
                     {
                       "type": "text",
@@ -143,7 +147,8 @@
                       "content": "#64748B",
                       "textAlign": "center",
                       "fontFamily": "Inter",
-                      "fontSize": 11
+                      "fontSize": 11,
+                      "fontWeight": "400"
                     }
                   ]
                 },
@@ -173,7 +178,8 @@
                       "lineHeight": 1.4,
                       "textAlign": "center",
                       "fontFamily": "Inter",
-                      "fontSize": 12
+                      "fontSize": 12,
+                      "fontWeight": "400"
                     },
                     {
                       "type": "text",
@@ -183,7 +189,8 @@
                       "content": "#8B5CF6",
                       "textAlign": "center",
                       "fontFamily": "Inter",
-                      "fontSize": 11
+                      "fontSize": 11,
+                      "fontWeight": "400"
                     }
                   ]
                 },
@@ -213,7 +220,8 @@
                       "lineHeight": 1.4,
                       "textAlign": "center",
                       "fontFamily": "Inter",
-                      "fontSize": 12
+                      "fontSize": 12,
+                      "fontWeight": "400"
                     },
                     {
                       "type": "text",
@@ -223,7 +231,8 @@
                       "content": "#22C55E",
                       "textAlign": "center",
                       "fontFamily": "Inter",
-                      "fontSize": 11
+                      "fontSize": 11,
+                      "fontWeight": "400"
                     }
                   ]
                 },
@@ -253,7 +262,8 @@
                       "lineHeight": 1.4,
                       "textAlign": "center",
                       "fontFamily": "Inter",
-                      "fontSize": 12
+                      "fontSize": 12,
+                      "fontWeight": "400"
                     },
                     {
                       "type": "text",
@@ -263,7 +273,8 @@
                       "content": "#F59E0B",
                       "textAlign": "center",
                       "fontFamily": "Inter",
-                      "fontSize": 11
+                      "fontSize": 11,
+                      "fontWeight": "400"
                     }
                   ]
                 },
@@ -293,7 +304,8 @@
                       "lineHeight": 1.4,
                       "textAlign": "center",
                       "fontFamily": "Inter",
-                      "fontSize": 12
+                      "fontSize": 12,
+                      "fontWeight": "400"
                     },
                     {
                       "type": "text",
@@ -303,7 +315,8 @@
                       "content": "#EF4444",
                       "textAlign": "center",
                       "fontFamily": "Inter",
-                      "fontSize": 11
+                      "fontSize": 11,
+                      "fontWeight": "400"
                     }
                   ]
                 },
@@ -337,7 +350,8 @@
                       "lineHeight": 1.4,
                       "textAlign": "center",
                       "fontFamily": "Inter",
-                      "fontSize": 12
+                      "fontSize": 12,
+                      "fontWeight": "400"
                     },
                     {
                       "type": "text",
@@ -347,7 +361,8 @@
                       "content": "#F8FAFC",
                       "textAlign": "center",
                       "fontFamily": "Inter",
-                      "fontSize": 11
+                      "fontSize": 11,
+                      "fontWeight": "400"
                     }
                   ]
                 },
@@ -381,7 +396,8 @@
                       "lineHeight": 1.4,
                       "textAlign": "center",
                       "fontFamily": "Inter",
-                      "fontSize": 12
+                      "fontSize": 12,
+                      "fontWeight": "400"
                     },
                     {
                       "type": "text",
@@ -391,7 +407,8 @@
                       "content": "#FFFFFF",
                       "textAlign": "center",
                       "fontFamily": "Inter",
-                      "fontSize": 11
+                      "fontSize": 11,
+                      "fontWeight": "400"
                     }
                   ]
                 },
@@ -421,7 +438,8 @@
                       "lineHeight": 1.4,
                       "textAlign": "center",
                       "fontFamily": "Inter",
-                      "fontSize": 12
+                      "fontSize": 12,
+                      "fontWeight": "400"
                     },
                     {
                       "type": "text",
@@ -429,6 +447,419 @@
                       "name": "cb9v",
                       "fill": "#64748B",
                       "content": "#E2E8F0",
+                      "textAlign": "center",
+                      "fontFamily": "Inter",
+                      "fontSize": 11,
+                      "fontWeight": "400"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "FwaIz",
+          "name": "SemanticColors",
+          "layout": "vertical",
+          "gap": 12,
+          "children": [
+            {
+              "type": "text",
+              "id": "mXut0",
+              "name": "scLabel",
+              "fill": "#0F172A",
+              "content": "语义色 · Semantic Colors",
+              "lineHeight": 1.4,
+              "fontFamily": "Inter",
+              "fontSize": 18,
+              "fontWeight": "600"
+            },
+            {
+              "type": "frame",
+              "id": "q2EC0",
+              "name": "SemColorRow",
+              "width": 1200,
+              "gap": 12,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "h9Tg0",
+                  "name": "Primary Light",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "S6yxJ",
+                      "name": "Primary LightBg",
+                      "height": 24,
+                      "fill": "#DBEAFE",
+                      "cornerRadius": 8,
+                      "children": [
+                        {
+                          "type": "ellipse",
+                          "id": "fi7Xk",
+                          "name": "Primary LightDot",
+                          "fill": "#3B82F6",
+                          "width": 10,
+                          "height": 10
+                        },
+                        {
+                          "type": "text",
+                          "id": "LtvuU",
+                          "name": "Primary LightTxt",
+                          "fill": "#2563EB",
+                          "content": "Primary Light",
+                          "fontFamily": "Inter",
+                          "fontSize": 11,
+                          "fontWeight": "500"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "FquC8",
+                      "name": "Primary LightVal",
+                      "fill": "#64748B",
+                      "content": "#DBEAFE / #2563EB",
+                      "textAlign": "center",
+                      "fontFamily": "Inter",
+                      "fontSize": 10,
+                      "fontWeight": "400"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "AMxhD",
+                  "name": "Success Light",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "IEmQT",
+                      "name": "Success LightBg",
+                      "height": 24,
+                      "fill": "#DCFCE7",
+                      "cornerRadius": 8,
+                      "children": [
+                        {
+                          "type": "ellipse",
+                          "id": "SbDWH",
+                          "name": "Success LightDot",
+                          "fill": "#22C55E",
+                          "width": 10,
+                          "height": 10
+                        },
+                        {
+                          "type": "text",
+                          "id": "mMAzt",
+                          "name": "Success LightTxt",
+                          "fill": "#16A34A",
+                          "content": "Success Light",
+                          "fontFamily": "Inter",
+                          "fontSize": 11,
+                          "fontWeight": "500"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "N4mjv",
+                      "name": "Success LightVal",
+                      "fill": "#64748B",
+                      "content": "#DCFCE7 / #16A34A",
+                      "textAlign": "center",
+                      "fontFamily": "Inter",
+                      "fontSize": 10,
+                      "fontWeight": "400"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "JPlAf",
+                  "name": "Warning Light",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "gC8cq",
+                      "name": "Warning LightBg",
+                      "height": 24,
+                      "fill": "#FEF3C7",
+                      "cornerRadius": 8,
+                      "children": [
+                        {
+                          "type": "ellipse",
+                          "id": "LlErP",
+                          "name": "Warning LightDot",
+                          "fill": "#F59E0B",
+                          "width": 10,
+                          "height": 10
+                        },
+                        {
+                          "type": "text",
+                          "id": "iCt7w",
+                          "name": "Warning LightTxt",
+                          "fill": "#D97706",
+                          "content": "Warning Light",
+                          "fontFamily": "Inter",
+                          "fontSize": 11,
+                          "fontWeight": "500"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "0n6ra",
+                      "name": "Warning LightVal",
+                      "fill": "#64748B",
+                      "content": "#FEF3C7 / #D97706",
+                      "textAlign": "center",
+                      "fontFamily": "Inter",
+                      "fontSize": 10,
+                      "fontWeight": "400"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "NCoDB",
+                  "name": "Danger Light",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "kOtZa",
+                      "name": "Danger LightBg",
+                      "height": 24,
+                      "fill": "#FEE2E2",
+                      "cornerRadius": 8,
+                      "children": [
+                        {
+                          "type": "ellipse",
+                          "id": "cerRU",
+                          "name": "Danger LightDot",
+                          "fill": "#EF4444",
+                          "width": 10,
+                          "height": 10
+                        },
+                        {
+                          "type": "text",
+                          "id": "OTc9a",
+                          "name": "Danger LightTxt",
+                          "fill": "#DC2626",
+                          "content": "Danger Light",
+                          "fontFamily": "Inter",
+                          "fontSize": 11,
+                          "fontWeight": "500"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "HDFkZ",
+                      "name": "Danger LightVal",
+                      "fill": "#64748B",
+                      "content": "#FEE2E2 / #DC2626",
+                      "textAlign": "center",
+                      "fontFamily": "Inter",
+                      "fontSize": 10,
+                      "fontWeight": "400"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "1t0pE",
+                  "name": "Info Light",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "GFoMF",
+                      "name": "Info LightBg",
+                      "height": 24,
+                      "fill": "#EDE9FE",
+                      "cornerRadius": 8,
+                      "children": [
+                        {
+                          "type": "ellipse",
+                          "id": "PlMpW",
+                          "name": "Info LightDot",
+                          "fill": "#8B5CF6",
+                          "width": 10,
+                          "height": 10
+                        },
+                        {
+                          "type": "text",
+                          "id": "dVM14",
+                          "name": "Info LightTxt",
+                          "fill": "#7C3AED",
+                          "content": "Info Light",
+                          "fontFamily": "Inter",
+                          "fontSize": 11,
+                          "fontWeight": "500"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "fGu1N",
+                      "name": "Info LightVal",
+                      "fill": "#64748B",
+                      "content": "#EDE9FE / #7C3AED",
+                      "textAlign": "center",
+                      "fontFamily": "Inter",
+                      "fontSize": 10,
+                      "fontWeight": "400"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "su5sN",
+                  "name": "Research",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "Dzm63",
+                      "name": "ResearchBg",
+                      "height": 24,
+                      "fill": "#CFFAFE",
+                      "cornerRadius": 8,
+                      "children": [
+                        {
+                          "type": "ellipse",
+                          "id": "KYdZ9",
+                          "name": "ResearchDot",
+                          "fill": "#06B6D4",
+                          "width": 10,
+                          "height": 10
+                        },
+                        {
+                          "type": "text",
+                          "id": "WibKk",
+                          "name": "ResearchTxt",
+                          "fill": "#0891B2",
+                          "content": "Research",
+                          "fontFamily": "Inter",
+                          "fontSize": 11,
+                          "fontWeight": "500"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "qM8OQ",
+                      "name": "ResearchVal",
+                      "fill": "#64748B",
+                      "content": "#CFFAFE / #0891B2",
+                      "textAlign": "center",
+                      "fontFamily": "Inter",
+                      "fontSize": 10,
+                      "fontWeight": "400"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "BnDgL",
+                  "name": "Planning",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "JEEYG",
+                      "name": "PlanningBg",
+                      "height": 24,
+                      "fill": "#FCE7F3",
+                      "cornerRadius": 8,
+                      "children": [
+                        {
+                          "type": "ellipse",
+                          "id": "ee7px",
+                          "name": "PlanningDot",
+                          "fill": "#EC4899",
+                          "width": 10,
+                          "height": 10
+                        },
+                        {
+                          "type": "text",
+                          "id": "I6oLn",
+                          "name": "PlanningTxt",
+                          "fill": "#DB2777",
+                          "content": "Planning",
+                          "fontFamily": "Inter",
+                          "fontSize": 11,
+                          "fontWeight": "500"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "tqHtU",
+                      "name": "PlanningVal",
+                      "fill": "#64748B",
+                      "content": "#FCE7F3 / #DB2777",
+                      "textAlign": "center",
+                      "fontFamily": "Inter",
+                      "fontSize": 10,
+                      "fontWeight": "400"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "78Gp6",
+                  "name": "Text Secondary Dark",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "children": [
+                    {
+                      "type": "rectangle",
+                      "cornerRadius": 8,
+                      "id": "YdEmz",
+                      "name": "tsdRect",
+                      "fill": "#475569",
+                      "width": 0,
+                      "height": 48
+                    },
+                    {
+                      "type": "text",
+                      "id": "pO2i4",
+                      "name": "tsdName",
+                      "fill": "#0F172A",
+                      "content": "Text Secondary Dark",
+                      "lineHeight": 1.4,
+                      "textAlign": "center",
+                      "fontFamily": "Inter",
+                      "fontSize": 12
+                    },
+                    {
+                      "type": "text",
+                      "id": "WtrZ9",
+                      "name": "tsdVal",
+                      "fill": "#64748B",
+                      "content": "#475569",
                       "textAlign": "center",
                       "fontFamily": "Inter",
                       "fontSize": 11
@@ -472,7 +903,8 @@
                   "content": "32px / 700 / 1.2",
                   "lineHeight": 1.4,
                   "fontFamily": "Inter",
-                  "fontSize": 12
+                  "fontSize": 12,
+                  "fontWeight": "400"
                 },
                 {
                   "type": "text",
@@ -502,7 +934,8 @@
                   "content": "24px / 600 / 1.3",
                   "lineHeight": 1.4,
                   "fontFamily": "Inter",
-                  "fontSize": 12
+                  "fontSize": 12,
+                  "fontWeight": "400"
                 },
                 {
                   "type": "text",
@@ -532,7 +965,8 @@
                   "content": "18px / 600 / 1.4",
                   "lineHeight": 1.4,
                   "fontFamily": "Inter",
-                  "fontSize": 12
+                  "fontSize": 12,
+                  "fontWeight": "400"
                 },
                 {
                   "type": "text",
@@ -562,7 +996,8 @@
                   "content": "16px / 500 / 1.5",
                   "lineHeight": 1.4,
                   "fontFamily": "Inter",
-                  "fontSize": 12
+                  "fontSize": 12,
+                  "fontWeight": "400"
                 },
                 {
                   "type": "text",
@@ -592,7 +1027,8 @@
                   "content": "14px / 400 / 1.5",
                   "lineHeight": 1.4,
                   "fontFamily": "Inter",
-                  "fontSize": 12
+                  "fontSize": 12,
+                  "fontWeight": "400"
                 },
                 {
                   "type": "text",
@@ -602,7 +1038,8 @@
                   "content": "辅助说明 · 次要信息",
                   "lineHeight": 1.5,
                   "fontFamily": "Inter",
-                  "fontSize": 14
+                  "fontSize": 14,
+                  "fontWeight": "400"
                 }
               ]
             },
@@ -621,7 +1058,8 @@
                   "content": "12px / 400 / 1.4",
                   "lineHeight": 1.4,
                   "fontFamily": "Inter",
-                  "fontSize": 12
+                  "fontSize": 12,
+                  "fontWeight": "400"
                 },
                 {
                   "type": "text",
@@ -631,7 +1069,8 @@
                   "content": "标签 · 徽章 · 时间戳",
                   "lineHeight": 1.4,
                   "fontFamily": "Inter",
-                  "fontSize": 12
+                  "fontSize": 12,
+                  "fontWeight": "400"
                 }
               ]
             }
@@ -698,7 +1137,8 @@
                       "content": "4px xs",
                       "textAlign": "center",
                       "fontFamily": "Inter",
-                      "fontSize": 11
+                      "fontSize": 11,
+                      "fontWeight": "400"
                     }
                   ]
                 },
@@ -739,7 +1179,8 @@
                       "content": "8px sm",
                       "textAlign": "center",
                       "fontFamily": "Inter",
-                      "fontSize": 11
+                      "fontSize": 11,
+                      "fontWeight": "400"
                     }
                   ]
                 },
@@ -780,7 +1221,8 @@
                       "content": "12px md",
                       "textAlign": "center",
                       "fontFamily": "Inter",
-                      "fontSize": 11
+                      "fontSize": 11,
+                      "fontWeight": "400"
                     }
                   ]
                 },
@@ -821,7 +1263,8 @@
                       "content": "16px base",
                       "textAlign": "center",
                       "fontFamily": "Inter",
-                      "fontSize": 11
+                      "fontSize": 11,
+                      "fontWeight": "400"
                     }
                   ]
                 },
@@ -862,7 +1305,8 @@
                       "content": "24px lg",
                       "textAlign": "center",
                       "fontFamily": "Inter",
-                      "fontSize": 11
+                      "fontSize": 11,
+                      "fontWeight": "400"
                     }
                   ]
                 },
@@ -903,7 +1347,8 @@
                       "content": "32px xl",
                       "textAlign": "center",
                       "fontFamily": "Inter",
-                      "fontSize": 11
+                      "fontSize": 11,
+                      "fontWeight": "400"
                     }
                   ]
                 },
@@ -944,7 +1389,8 @@
                       "content": "48px 2xl",
                       "textAlign": "center",
                       "fontFamily": "Inter",
-                      "fontSize": 11
+                      "fontSize": 11,
+                      "fontWeight": "400"
                     }
                   ]
                 },
@@ -985,7 +1431,8 @@
                       "content": "64px 3xl",
                       "textAlign": "center",
                       "fontFamily": "Inter",
-                      "fontSize": 11
+                      "fontSize": 11,
+                      "fontWeight": "400"
                     }
                   ]
                 }
@@ -1053,7 +1500,8 @@
                       "content": "小标签/输入框",
                       "textAlign": "center",
                       "fontFamily": "Inter",
-                      "fontSize": 11
+                      "fontSize": 11,
+                      "fontWeight": "400"
                     }
                   ]
                 },
@@ -1093,7 +1541,8 @@
                       "content": "按钮/卡片",
                       "textAlign": "center",
                       "fontFamily": "Inter",
-                      "fontSize": 11
+                      "fontSize": 11,
+                      "fontWeight": "400"
                     }
                   ]
                 },
@@ -1133,7 +1582,8 @@
                       "content": "模态框/面板",
                       "textAlign": "center",
                       "fontFamily": "Inter",
-                      "fontSize": 11
+                      "fontSize": 11,
+                      "fontWeight": "400"
                     }
                   ]
                 },
@@ -1173,7 +1623,8 @@
                       "content": "大型容器",
                       "textAlign": "center",
                       "fontFamily": "Inter",
-                      "fontSize": 11
+                      "fontSize": 11,
+                      "fontWeight": "400"
                     }
                   ]
                 },
@@ -1212,7 +1663,8 @@
                       "content": "圆形徽章",
                       "textAlign": "center",
                       "fontFamily": "Inter",
-                      "fontSize": 11
+                      "fontSize": 11,
+                      "fontWeight": "400"
                     }
                   ]
                 }
@@ -1290,7 +1742,8 @@
                       "content": "标签 · 小按钮 · 输入框边框",
                       "textAlign": "center",
                       "fontFamily": "Inter",
-                      "fontSize": 11
+                      "fontSize": 11,
+                      "fontWeight": "400"
                     }
                   ]
                 },
@@ -1340,7 +1793,8 @@
                       "content": "按钮 · 卡片 · 下拉框",
                       "textAlign": "center",
                       "fontFamily": "Inter",
-                      "fontSize": 11
+                      "fontSize": 11,
+                      "fontWeight": "400"
                     }
                   ]
                 },
@@ -1390,7 +1844,8 @@
                       "content": "模态框 · 面板 · 大卡片",
                       "textAlign": "center",
                       "fontFamily": "Inter",
-                      "fontSize": 11
+                      "fontSize": 11,
+                      "fontWeight": "400"
                     }
                   ]
                 },
@@ -1440,7 +1895,8 @@
                       "content": "页面容器 · 大型面板",
                       "textAlign": "center",
                       "fontFamily": "Inter",
-                      "fontSize": 11
+                      "fontSize": 11,
+                      "fontWeight": "400"
                     }
                   ]
                 }

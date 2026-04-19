@@ -33,18 +33,18 @@
               "alignItems": "center",
               "children": [
                 {
-                  "type": "text",
-                  "id": "dkC1B",
-                  "fill": "#6b7280",
-                  "content": "← 返回列表",
-                  "fontFamily": "Inter",
-                  "fontSize": 14,
-                  "fontWeight": "normal"
+                  "type": "icon_font",
+                  "id": "oYYBq",
+                  "width": 16,
+                  "height": 16,
+                  "iconFontName": "arrow-left",
+                  "iconFontFamily": "lucide",
+                  "fill": "#64748B"
                 },
                 {
                   "type": "text",
                   "id": "HMOIM",
-                  "fill": "#1e293b",
+                  "fill": "#0F172A",
                   "content": "React 前端开发实战课程",
                   "fontFamily": "Inter",
                   "fontSize": 18,
@@ -56,8 +56,8 @@
               "type": "frame",
               "id": "XABky",
               "name": "status",
-              "fill": "#ffedd5",
-              "cornerRadius": 20,
+              "fill": "#FEF3C7",
+              "cornerRadius": "full",
               "padding": [
                 6,
                 12
@@ -66,24 +66,38 @@
                 {
                   "type": "text",
                   "id": "uRjdl",
-                  "fill": "#c2410c",
+                  "fill": "#D97706",
                   "content": "章节审核中",
                   "fontFamily": "Inter",
                   "fontSize": 12,
-                  "fontWeight": "normal"
+                  "fontWeight": "400"
                 }
               ]
             }
           ]
         },
         {
-          "type": "text",
-          "id": "u73w0",
-          "fill": "#1e293b",
-          "content": "第 3 章：React Hooks 详解",
-          "fontFamily": "Inter",
-          "fontSize": 18,
-          "fontWeight": "600"
+          "type": "frame",
+          "id": "l8CZz",
+          "name": "章节标题区",
+          "width": "fill_container",
+          "padding": [
+            16,
+            32,
+            8,
+            32
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "AnoBG",
+              "fill": "#0F172A",
+              "content": "第 3 章：React Hooks 详解",
+              "fontFamily": "Inter",
+              "fontSize": 18,
+              "fontWeight": "600"
+            }
+          ]
         },
         {
           "type": "frame",
@@ -105,9 +119,9 @@
               "fill": "#ffffff",
               "cornerRadius": 8,
               "stroke": {
-                "align": "inside",
+                "align": "center",
                 "thickness": 1,
-                "fill": "#e5e7eb"
+                "fill": "#E2E8F0"
               },
               "layout": "vertical",
               "gap": 12,
@@ -124,10 +138,10 @@
                     {
                       "type": "text",
                       "id": "YQyJg",
-                      "fill": "#1e293b",
+                      "fill": "#0F172A",
                       "content": "Section 1: 什么是 React Hooks",
                       "fontFamily": "Inter",
-                      "fontSize": 15,
+                      "fontSize": 14,
                       "fontWeight": "600"
                     },
                     {
@@ -144,11 +158,11 @@
                         {
                           "type": "text",
                           "id": "pykyn",
-                          "fill": "#16a34a",
+                          "fill": "#166534",
                           "content": "已生成",
                           "fontFamily": "Inter",
                           "fontSize": 12,
-                          "fontWeight": "normal"
+                          "fontWeight": "400"
                         }
                       ]
                     }
@@ -157,14 +171,14 @@
                 {
                   "type": "text",
                   "id": "EqDYT",
-                  "fill": "#4b5563",
+                  "fill": "#64748B",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
                   "content": "Hooks 是 React 16.8 引入的新特性，它允许你在不编写 class 的情况下使用 state 和其他 React 特性。",
                   "lineHeight": 1.6,
                   "fontFamily": "Inter",
                   "fontSize": 14,
-                  "fontWeight": "normal"
+                  "fontWeight": "400"
                 },
                 {
                   "type": "frame",
@@ -177,22 +191,22 @@
                     {
                       "type": "text",
                       "id": "z29L6",
-                      "fill": "#6b7280",
+                      "fill": "#64748B",
                       "content": "修改意见（可选）",
                       "fontFamily": "Inter",
                       "fontSize": 12,
-                      "fontWeight": "normal"
+                      "fontWeight": "400"
                     },
                     {
                       "type": "frame",
                       "id": "MfSsX",
                       "width": "fill_container",
                       "height": 60,
-                      "cornerRadius": 6,
+                      "cornerRadius": 8,
                       "stroke": {
-                        "align": "inside",
+                        "align": "center",
                         "thickness": 1,
-                        "fill": "#d1d5db"
+                        "fill": "#E2E8F0"
                       },
                       "layout": "vertical",
                       "padding": 12
@@ -202,8 +216,8 @@
                       "id": "tZYKM",
                       "name": "btn1",
                       "height": 36,
-                      "fill": "#f3f4f6",
-                      "cornerRadius": 6,
+                      "fill": "#E2E8F0",
+                      "cornerRadius": 8,
                       "gap": 8,
                       "padding": [
                         8,
@@ -213,7 +227,7 @@
                         {
                           "type": "text",
                           "id": "E0dPP",
-                          "fill": "#374151",
+                          "fill": "#475569",
                           "content": "↻ 重新生成",
                           "fontFamily": "Inter",
                           "fontSize": 13,
@@ -233,9 +247,9 @@
               "fill": "#ffffff",
               "cornerRadius": 8,
               "stroke": {
-                "align": "inside",
+                "align": "center",
                 "thickness": 1,
-                "fill": "#e5e7eb"
+                "fill": "#E2E8F0"
               },
               "layout": "vertical",
               "gap": 12,
@@ -252,10 +266,10 @@
                     {
                       "type": "text",
                       "id": "fr3KK",
-                      "fill": "#1e293b",
+                      "fill": "#0F172A",
                       "content": "Section 2: useState 详解",
                       "fontFamily": "Inter",
-                      "fontSize": 15,
+                      "fontSize": 14,
                       "fontWeight": "600"
                     },
                     {
@@ -272,11 +286,11 @@
                         {
                           "type": "text",
                           "id": "kWf96",
-                          "fill": "#16a34a",
+                          "fill": "#166534",
                           "content": "已生成",
                           "fontFamily": "Inter",
                           "fontSize": 12,
-                          "fontWeight": "normal"
+                          "fontWeight": "400"
                         }
                       ]
                     }
@@ -285,14 +299,14 @@
                 {
                   "type": "text",
                   "id": "PltcW",
-                  "fill": "#4b5563",
+                  "fill": "#64748B",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
                   "content": "useState 是最常用的 Hook，用于在函数组件中添加状态。",
                   "lineHeight": 1.6,
                   "fontFamily": "Inter",
                   "fontSize": 14,
-                  "fontWeight": "normal"
+                  "fontWeight": "400"
                 },
                 {
                   "type": "frame",
@@ -305,22 +319,22 @@
                     {
                       "type": "text",
                       "id": "9BSmh",
-                      "fill": "#6b7280",
+                      "fill": "#64748B",
                       "content": "修改意见（可选）",
                       "fontFamily": "Inter",
                       "fontSize": 12,
-                      "fontWeight": "normal"
+                      "fontWeight": "400"
                     },
                     {
                       "type": "frame",
                       "id": "tU6bM",
                       "width": "fill_container",
                       "height": 60,
-                      "cornerRadius": 6,
+                      "cornerRadius": 8,
                       "stroke": {
-                        "align": "inside",
+                        "align": "center",
                         "thickness": 1,
-                        "fill": "#d1d5db"
+                        "fill": "#E2E8F0"
                       },
                       "layout": "vertical",
                       "padding": 12
@@ -330,8 +344,8 @@
                       "id": "bvaEH",
                       "name": "btn2",
                       "height": 36,
-                      "fill": "#f3f4f6",
-                      "cornerRadius": 6,
+                      "fill": "#E2E8F0",
+                      "cornerRadius": 8,
                       "gap": 8,
                       "padding": [
                         8,
@@ -341,7 +355,7 @@
                         {
                           "type": "text",
                           "id": "Dbsyp",
-                          "fill": "#374151",
+                          "fill": "#475569",
                           "content": "↻ 重新生成",
                           "fontFamily": "Inter",
                           "fontSize": 13,
@@ -363,14 +377,16 @@
           "layout": "vertical",
           "gap": 12,
           "padding": [
-            0,
+            16,
+            32,
+            24,
             32
           ],
           "children": [
             {
               "type": "text",
               "id": "qOUez",
-              "fill": "#374151",
+              "fill": "#475569",
               "content": "章节修改意见（重新生成整个章节时必填）",
               "fontFamily": "Inter",
               "fontSize": 13,
@@ -383,9 +399,9 @@
               "height": 80,
               "cornerRadius": 8,
               "stroke": {
-                "align": "inside",
+                "align": "center",
                 "thickness": 1,
-                "fill": "#d1d5db"
+                "fill": "#E2E8F0"
               },
               "layout": "vertical",
               "padding": 12
@@ -401,7 +417,7 @@
           "padding": [
             0,
             32,
-            24,
+            32,
             32
           ],
           "justifyContent": "end",
@@ -411,7 +427,7 @@
               "id": "A3hay",
               "name": "regen",
               "height": 44,
-              "fill": "#f3f4f6",
+              "fill": "#E2E8F0",
               "cornerRadius": 8,
               "gap": 8,
               "padding": [
@@ -423,7 +439,7 @@
                 {
                   "type": "text",
                   "id": "zcFmw",
-                  "fill": "#374151",
+                  "fill": "#475569",
                   "content": "↻ 重新生成整个章节",
                   "fontFamily": "Inter",
                   "fontSize": 14,
@@ -436,7 +452,7 @@
               "id": "XPLEx",
               "name": "approve",
               "height": 44,
-              "fill": "#22c55e",
+              "fill": "#22C55E",
               "cornerRadius": 8,
               "gap": 8,
               "padding": [
