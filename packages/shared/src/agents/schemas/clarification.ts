@@ -4,7 +4,7 @@ export const ClarificationQuestionSchema = z.object({
   id: z.string(),
   text: z.string(),
   type: z.enum(["single_choice", "multiple_choice", "text"]),
-  options: z.array(z.object({ value: z.string(), label: z.string() })).optional(),
+  options: z.array(z.object({ value: z.string(), label: z.string() })),
 });
 
 export const QuestionsResponseSchema = z.object({

@@ -29,7 +29,6 @@ export const chapterContentSchema = z.object({
   content: z.string().min(100).describe('章节正文内容（Markdown格式）'),
   codeBlocks: z
     .array(codeBlockSchema)
-    .optional()
     .describe('代码块列表'),
 });
 
@@ -46,7 +45,7 @@ export const chapterSectionsOutlineSchema = z.object({
 
 export const sectionContentSchema = z.object({
   content: z.string().min(200).describe('小节正文内容'),
-  codeBlocks: z.array(codeBlockSchema).optional().describe('代码块列表'),
+  codeBlocks: z.array(codeBlockSchema).describe('代码块列表'),
 });
 
 export type OutlineChapter = z.infer<typeof outlineChapterSchema>;

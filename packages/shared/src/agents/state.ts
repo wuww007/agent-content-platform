@@ -20,7 +20,7 @@ export interface ClarificationQuestion {
   id: string;
   text: string;
   type: 'single_choice' | 'multiple_choice' | 'text';
-  options?: { value: string; label: string }[];
+  options: { value: string; label: string }[];
 }
 
 // ============================================

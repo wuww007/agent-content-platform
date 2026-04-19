@@ -361,6 +361,7 @@ function getDefaultQuestions(): ClarificationQuestion[] {
       id: "application",
       text: "主要应用场景是什么？",
       type: "text",
+      options: [],
     },
     {
       id: "duration",
