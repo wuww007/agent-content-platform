@@ -170,19 +170,23 @@ export async function saveToSharedCache(
 
   const tags = await extractTagsFromQuery(query);
   const now = new Date();
+  const urls = results.map((r) => r.url);
 
-  for (const result of results) {
-    try {
-      const existing = await getPrismaContext().sharedMaterial.findUnique({
-        where: { url: result.url },
-        select: { tags: true },
-      });
+  // Batch-read existing records (1 DB roundtrip instead of n)
+  const existing = await getPrismaContext().sharedMaterial.findMany({
+    where: { url: { in: urls } },
+    select: { url: true, tags: true },
+  });
+  const existingMap = new Map(existing.map((e) => [e.url, e.tags]));
 
-      const mergedTags = existing
-        ? [...new Set([...existing.tags, ...tags])]
+  await getPrismaContext().$transaction(
+    results.map((result) => {
+      const existingTags = existingMap.get(result.url);
+      const mergedTags = existingTags
+        ? [...new Set([...existingTags, ...tags])]
         : tags;
 
-      await getPrismaContext().sharedMaterial.upsert({
+      return getPrismaContext().sharedMaterial.upsert({
         where: { url: result.url },
         create: {
           query,
@@ -198,11 +202,9 @@ export async function saveToSharedCache(
         },
         update: {
           tags: mergedTags,
-          lastUsedAt: now,  // refresh for secondary sort in lookupCacheByTags
+          lastUsedAt: now,
         },
       });
-    } catch (err) {
-      logger.warn({ err, url: result.url }, 'Failed to save to shared cache');
-    }
-  }
+    })
+  );
 }

@@ -99,9 +99,14 @@ export async function researchNode(
     // ========== 共享素材库缓存查询 ==========
     const cachedUrls = new Set<string>();
     const cachedResults: Array<{ title: string; url: string; snippet: string }> = [];
+    const cacheHitUpdates: Array<{ id: string }> = [];
 
-    for (const sq of searchQueries) {
-      const cacheHit = await getCacheHit(sq.query);
+    // 并行查询缓存
+    const cacheHits = await Promise.all(
+      searchQueries.map((sq) => getCacheHit(sq.query))
+    );
+
+    for (const cacheHit of cacheHits) {
       if (cacheHit && !cachedUrls.has(cacheHit.material.url)) {
         cachedResults.push({
           title: cacheHit.material.title,
@@ -109,23 +114,28 @@ export async function researchNode(
           snippet: cacheHit.material.snippet,
         });
         cachedUrls.add(cacheHit.material.url);
-
-        await getPrismaContext().sharedMaterial.update({
-          where: { id: cacheHit.material.id },
-          data: {
-            lastUsedAt: new Date(),
-            useCount: { increment: 1 },
-          },
-        });
+        cacheHitUpdates.push({ id: cacheHit.material.id });
       }
     }
 
-    // 仅对未命中缓存的查询调Bing（此处仍调用所有查询，由URL去重保证不重复）
+    // 批量更新 lastUsedAt / useCount（一次 DB roundtrip）
+    if (cacheHitUpdates.length > 0) {
+      await getPrismaContext().$transaction(
+        cacheHitUpdates.map(({ id }) =>
+          getPrismaContext().sharedMaterial.update({
+            where: { id },
+            data: { lastUsedAt: new Date(), useCount: { increment: 1 } },
+          })
+        )
+      );
+    }
+
+    // Bing 调用所有查询，由 URL 去重保证不重复存储
     const freshResults = searchQueries.length > 0
       ? await webSearch(searchQueries)
       : [];
 
-    // 合并结果（按URL去重）
+    // 合并结果（按 URL 去重）
     const allResults = [
       ...cachedResults,
       ...freshResults.filter((r) => !cachedUrls.has(r.url)),
@@ -140,9 +150,8 @@ export async function researchNode(
 
     // Bing结果写入共享缓存（评分之后）
     if (freshResults.length > 0) {
-      const scoredForCache = scoredResults.filter((r) =>
-        freshResults.some((fr) => fr.url === r.url)
-      );
+      const freshUrls = new Set(freshResults.map((r) => r.url));
+      const scoredForCache = scoredResults.filter((r) => freshUrls.has(r.url));
       await saveToSharedCache(
         searchQueries[0]?.query ?? state.topic,
         scoredForCache.map((r) => ({

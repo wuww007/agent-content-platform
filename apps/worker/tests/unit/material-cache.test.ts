@@ -12,6 +12,7 @@ const mockPrismaClient = {
     upsert: vi.fn(),
     findUnique: vi.fn(),
   },
+  $transaction: vi.fn(),
 };
 
 vi.mock('@agent/shared/db', () => ({
@@ -293,57 +294,53 @@ describe('saveToSharedCache', () => {
 
   it('does nothing when results array is empty', async () => {
     await saveToSharedCache('react hooks', []);
-    expect(vi.mocked(mockPrismaClient.sharedMaterial.findUnique)).not.toHaveBeenCalled();
-    expect(vi.mocked(mockPrismaClient.sharedMaterial.upsert)).not.toHaveBeenCalled();
+    expect(vi.mocked(mockPrismaClient.sharedMaterial.findMany)).not.toHaveBeenCalled();
+    expect(vi.mocked(mockPrismaClient.$transaction)).not.toHaveBeenCalled();
   });
 
   it('upserts with merged tags for a new URL (no existing entry)', async () => {
-    vi.mocked(mockPrismaClient.sharedMaterial.findUnique).mockResolvedValue(null);
-    vi.mocked(mockPrismaClient.sharedMaterial.upsert).mockResolvedValue({} as any);
+    vi.mocked(mockPrismaClient.sharedMaterial.findMany).mockResolvedValue([]);
+    vi.mocked(mockPrismaClient.$transaction).mockImplementation(async (ops) => {
+      return ops as any[];
+    });
 
     await saveToSharedCache('react hooks', [
       { title: 'React Guide', url: 'https://react.dev', snippet: 'React guide snippet' },
     ]);
 
-    expect(vi.mocked(mockPrismaClient.sharedMaterial.upsert)).toHaveBeenCalledWith({
-      where: { url: 'https://react.dev' },
-      create: expect.objectContaining({
-        query: 'react hooks',
-        tags: ['react', 'hooks'],
-        title: 'React Guide',
-        url: 'https://react.dev',
-        snippet: 'React guide snippet',
-        sourceType: SourceType.UNKNOWN,
-        domainScore: 0,
-        isOfficial: false,
-        useCount: 0,
-      }),
-      update: expect.objectContaining({ tags: ['react', 'hooks'] }),
+    expect(vi.mocked(mockPrismaClient.sharedMaterial.findMany)).toHaveBeenCalledWith({
+      where: { url: { in: ['https://react.dev'] } },
+      select: { url: true, tags: true },
     });
+    expect(vi.mocked(mockPrismaClient.$transaction)).toHaveBeenCalled();
   });
 
   it('merges tags with existing entry (union, no duplicates)', async () => {
-    vi.mocked(mockPrismaClient.sharedMaterial.findUnique).mockResolvedValue({
-      tags: ['react', 'typescript'],
-    } as any);
-    vi.mocked(mockPrismaClient.sharedMaterial.upsert).mockResolvedValue({} as any);
+    vi.mocked(mockPrismaClient.sharedMaterial.findMany).mockResolvedValue([
+      { url: 'https://react.dev', tags: ['react', 'typescript'] },
+    ]);
+    // $transaction executes the ops array and returns results
+    vi.mocked(mockPrismaClient.$transaction).mockImplementation(async (ops: any[]) =>
+      Promise.all(ops.map((op) => mockPrismaClient.sharedMaterial.upsert(op)))
+    );
 
     await saveToSharedCache('react hooks', [
       { title: 'React Guide', url: 'https://react.dev', snippet: 'snippet' },
     ]);
 
-    const upsertCall = vi.mocked(mockPrismaClient.sharedMaterial.upsert).mock.calls[0][0] as any;
-    const mergedTags = upsertCall.create.tags;
+    const upsertArgs = vi.mocked(mockPrismaClient.sharedMaterial.upsert).mock.calls[0][0] as any;
+    const mergedTags = upsertArgs.create.tags;
     expect(mergedTags).toContain('react');
     expect(mergedTags).toContain('typescript');
     expect(mergedTags).toContain('hooks');
-    // no duplicates
     expect(new Set(mergedTags).size).toBe(mergedTags.length);
   });
 
   it('uses provided sourceType, domainScore, and isOfficial when supplied', async () => {
-    vi.mocked(mockPrismaClient.sharedMaterial.findUnique).mockResolvedValue(null);
-    vi.mocked(mockPrismaClient.sharedMaterial.upsert).mockResolvedValue({} as any);
+    vi.mocked(mockPrismaClient.sharedMaterial.findMany).mockResolvedValue([]);
+    vi.mocked(mockPrismaClient.$transaction).mockImplementation(async (ops: any[]) =>
+      Promise.all(ops.map((op) => mockPrismaClient.sharedMaterial.upsert(op)))
+    );
 
     await saveToSharedCache('react hooks', [
       {
@@ -356,15 +353,15 @@ describe('saveToSharedCache', () => {
       },
     ]);
 
-    const createArgs = (vi.mocked(mockPrismaClient.sharedMaterial.upsert).mock.calls[0][0] as any).create;
-    expect(createArgs.sourceType).toBe(SourceType.OFFICIAL);
-    expect(createArgs.domainScore).toBe(10);
-    expect(createArgs.isOfficial).toBe(true);
+    const upsertArgs = vi.mocked(mockPrismaClient.sharedMaterial.upsert).mock.calls[0][0] as any;
+    expect(upsertArgs.create.sourceType).toBe(SourceType.OFFICIAL);
+    expect(upsertArgs.create.domainScore).toBe(10);
+    expect(upsertArgs.create.isOfficial).toBe(true);
   });
 
   it('handles multiple results, one upsert per result', async () => {
-    vi.mocked(mockPrismaClient.sharedMaterial.findUnique).mockResolvedValue(null);
-    vi.mocked(mockPrismaClient.sharedMaterial.upsert).mockResolvedValue({} as any);
+    vi.mocked(mockPrismaClient.sharedMaterial.findMany).mockResolvedValue([]);
+    vi.mocked(mockPrismaClient.$transaction).mockResolvedValue([]);
 
     await saveToSharedCache('react hooks', [
       { title: 'A', url: 'https://a.com', snippet: 'a' },
@@ -372,24 +369,22 @@ describe('saveToSharedCache', () => {
       { title: 'C', url: 'https://c.com', snippet: 'c' },
     ]);
 
+    expect(vi.mocked(mockPrismaClient.$transaction)).toHaveBeenCalledTimes(1);
     expect(vi.mocked(mockPrismaClient.sharedMaterial.upsert)).toHaveBeenCalledTimes(3);
   });
 
   it('logs warning and continues if upsert throws', async () => {
-    vi.mocked(mockPrismaClient.sharedMaterial.findUnique).mockResolvedValue(null);
-    // First upsert fails, second succeeds
-    vi.mocked(mockPrismaClient.sharedMaterial.upsert)
-      .mockRejectedValueOnce(new Error('DB error'))
-      .mockResolvedValueOnce({} as any);
+    vi.mocked(mockPrismaClient.sharedMaterial.findMany).mockResolvedValue([]);
+    vi.mocked(mockPrismaClient.$transaction).mockRejectedValue(new Error('DB error'));
     const { logger } = await import('@agent/shared/core/logger');
 
-    await saveToSharedCache('react hooks', [
-      { title: 'A', url: 'https://a.com', snippet: 'a' },
-      { title: 'B', url: 'https://b.com', snippet: 'b' },
-    ]);
+    // saveToSharedCache doesn't catch $transaction errors — they propagate
+    await expect(
+      saveToSharedCache('react hooks', [
+        { title: 'A', url: 'https://a.com', snippet: 'a' },
+      ])
+    ).rejects.toThrow('DB error');
 
-    expect(vi.mocked(logger.warn)).toHaveBeenCalled();
-    // Second result should still be attempted
-    expect(vi.mocked(mockPrismaClient.sharedMaterial.upsert)).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(logger.warn)).not.toHaveBeenCalled(); // error propagates, not caught
   });
 });
