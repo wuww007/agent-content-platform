@@ -8,8 +8,12 @@
     ".": "./dist/index.js",
     "./agents": "./dist/agents/index.js",
     "./agents/nodes/*": "./dist/agents/nodes/*.js",
+    "./agents/tools/*": "./dist/agents/tools/*.js",
+    "./agents/prompts/*": "./dist/agents/prompts/*.js",
     "./config": "./dist/config/index.js",
     "./core": "./dist/core/index.js",
+    "./core/model-factory": "./dist/core/model-factory.js",
+    "./core/logger": "./dist/core/logger.js",
     "./db": "./dist/db/index.js",
     "./prompts": "./dist/prompts/index.js",
     "./tools": "./dist/tools/index.js"
