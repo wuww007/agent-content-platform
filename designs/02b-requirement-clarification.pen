@@ -1,0 +1,160 @@
+{
+  "version": "2.11",
+  "children": [
+    {
+      "type": "frame",
+      "id": "him3Y",
+      "x": 0,
+      "y": 0,
+      "name": "02b - 需求澄清",
+      "width": 1280,
+      "height": 800,
+      "fill": "#f8fafc",
+      "layout": "vertical",
+      "children": [
+        {
+          "type": "text",
+          "id": "IO3Yz",
+          "fill": "#1e293b",
+          "content": "需求澄清",
+          "fontFamily": "Inter",
+          "fontSize": 18,
+          "fontWeight": "600"
+        },
+        {
+          "type": "frame",
+          "id": "u9c8P",
+          "name": "card",
+          "width": "fill_container",
+          "fill": "#ffffff",
+          "cornerRadius": 12,
+          "stroke": {
+            "align": "inside",
+            "thickness": 1,
+            "fill": "#e5e7eb"
+          },
+          "layout": "vertical",
+          "gap": 16,
+          "padding": 24,
+          "children": [
+            {
+              "type": "text",
+              "id": "A83mc",
+              "fill": "#374151",
+              "content": "请选择教程目标受众：",
+              "fontFamily": "Inter",
+              "fontSize": 14,
+              "fontWeight": "500"
+            },
+            {
+              "type": "frame",
+              "id": "sYW9W",
+              "name": "opt1",
+              "width": "fill_container",
+              "fill": "#f3f4f6",
+              "cornerRadius": 8,
+              "gap": 12,
+              "padding": 12,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "MhmVB",
+                  "fill": "#6b7280",
+                  "content": "○",
+                  "fontFamily": "Inter",
+                  "fontSize": 16,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "text",
+                  "id": "pBauJ",
+                  "fill": "#374151",
+                  "content": "前端开发初学者",
+                  "fontFamily": "Inter",
+                  "fontSize": 14,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "rrq93",
+              "name": "opt2",
+              "width": "fill_container",
+              "fill": "#2563eb",
+              "cornerRadius": 8,
+              "gap": 12,
+              "padding": 12,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "zEDGB",
+                  "fill": "#ffffff",
+                  "content": "●",
+                  "fontFamily": "Inter",
+                  "fontSize": 16,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "text",
+                  "id": "IZqtj",
+                  "fill": "#ffffff",
+                  "content": "有经验的前端开发者",
+                  "fontFamily": "Inter",
+                  "fontSize": 14,
+                  "fontWeight": "normal"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "DJUJL",
+          "name": "actions",
+          "width": "fill_container",
+          "gap": 12,
+          "justifyContent": "end",
+          "children": [
+            {
+              "type": "text",
+              "id": "euy5u",
+              "fill": "#6b7280",
+              "content": "跳过",
+              "fontFamily": "Inter",
+              "fontSize": 14,
+              "fontWeight": "normal"
+            },
+            {
+              "type": "frame",
+              "id": "sMRVM",
+              "name": "nextBtn",
+              "height": 44,
+              "fill": "#2563eb",
+              "cornerRadius": 8,
+              "gap": 8,
+              "padding": [
+                10,
+                24
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "7Osob",
+                  "fill": "#ffffff",
+                  "content": "下一步 →",
+                  "fontFamily": "Inter",
+                  "fontSize": 14,
+                  "fontWeight": "500"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

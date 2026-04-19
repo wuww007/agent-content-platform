@@ -1,0 +1,289 @@
+{
+  "version": "2.11",
+  "children": [
+    {
+      "type": "frame",
+      "id": "tLT3C",
+      "x": 0,
+      "y": 0,
+      "name": "02 - 任务详情页",
+      "width": 1280,
+      "height": 800,
+      "fill": "#f8fafc",
+      "layout": "vertical",
+      "children": [
+        {
+          "type": "frame",
+          "id": "0Fy2X",
+          "name": "header",
+          "width": "fill_container",
+          "height": 64,
+          "padding": [
+            0,
+            32
+          ],
+          "justifyContent": "space_between",
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "frame",
+              "id": "zGxxg",
+              "name": "leftNav",
+              "gap": 16,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "pBNfG",
+                  "name": "logoFrame",
+                  "gap": 8,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "rectangle",
+                      "cornerRadius": 6,
+                      "id": "snDxy",
+                      "name": "logoIcon",
+                      "fill": "#4f46e5",
+                      "width": 32,
+                      "height": 32
+                    },
+                    {
+                      "type": "text",
+                      "id": "fjIwm",
+                      "name": "logoLetter",
+                      "fill": "#ffffff",
+                      "content": "A",
+                      "fontFamily": "Inter",
+                      "fontSize": 16,
+                      "fontWeight": "600"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "XY5jZ",
+                  "name": "backText",
+                  "fill": "#6b7280",
+                  "content": "← 返回列表",
+                  "fontFamily": "Inter",
+                  "fontSize": 14,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "text",
+                  "id": "Px1Lh",
+                  "name": "titleText",
+                  "fill": "#1e293b",
+                  "content": "React 前端开发实战课程",
+                  "fontFamily": "Inter",
+                  "fontSize": 18,
+                  "fontWeight": "600"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "c7kaK",
+              "name": "statusBadge",
+              "fill": "#fef3c7",
+              "cornerRadius": 20,
+              "padding": [
+                6,
+                12
+              ],
+              "children": [
+                {
+                  "type": "text",
+                  "id": "XmhB6",
+                  "fill": "#d97706",
+                  "content": "写作中",
+                  "fontFamily": "Inter",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "ahOCT",
+          "name": "stepper",
+          "width": "fill_container",
+          "gap": 16,
+          "padding": 24,
+          "justifyContent": "center",
+          "children": [
+            {
+              "type": "text",
+              "id": "aYEcU",
+              "fill": "#22c55e",
+              "content": "创建",
+              "fontFamily": "Inter",
+              "fontSize": 13,
+              "fontWeight": "normal"
+            },
+            {
+              "type": "text",
+              "id": "gtKXM",
+              "fill": "#d1d5db",
+              "content": "›",
+              "fontFamily": "Inter",
+              "fontSize": 13,
+              "fontWeight": "normal"
+            },
+            {
+              "type": "text",
+              "id": "5CzfU",
+              "fill": "#22c55e",
+              "content": "澄清",
+              "fontFamily": "Inter",
+              "fontSize": 13,
+              "fontWeight": "normal"
+            },
+            {
+              "type": "text",
+              "id": "1jLvS",
+              "fill": "#d1d5db",
+              "content": "›",
+              "fontFamily": "Inter",
+              "fontSize": 13,
+              "fontWeight": "normal"
+            },
+            {
+              "type": "text",
+              "id": "ygGby",
+              "fill": "#22c55e",
+              "content": "研究",
+              "fontFamily": "Inter",
+              "fontSize": 13,
+              "fontWeight": "normal"
+            },
+            {
+              "type": "text",
+              "id": "AKyiZ",
+              "fill": "#d1d5db",
+              "content": "›",
+              "fontFamily": "Inter",
+              "fontSize": 13,
+              "fontWeight": "normal"
+            },
+            {
+              "type": "text",
+              "id": "fJiPY",
+              "fill": "#22c55e",
+              "content": "规划",
+              "fontFamily": "Inter",
+              "fontSize": 13,
+              "fontWeight": "normal"
+            },
+            {
+              "type": "text",
+              "id": "IKCXn",
+              "fill": "#d1d5db",
+              "content": "›",
+              "fontFamily": "Inter",
+              "fontSize": 13,
+              "fontWeight": "normal"
+            },
+            {
+              "type": "text",
+              "id": "cxhIw",
+              "fill": "#c2410c",
+              "content": "写作",
+              "fontFamily": "Inter",
+              "fontSize": 13,
+              "fontWeight": "600"
+            },
+            {
+              "type": "text",
+              "id": "APrxy",
+              "fill": "#d1d5db",
+              "content": "›",
+              "fontFamily": "Inter",
+              "fontSize": 13,
+              "fontWeight": "normal"
+            },
+            {
+              "type": "text",
+              "id": "oXWwY",
+              "fill": "#9ca3af",
+              "content": "验证",
+              "fontFamily": "Inter",
+              "fontSize": 13,
+              "fontWeight": "normal"
+            },
+            {
+              "type": "text",
+              "id": "fYNUq",
+              "fill": "#d1d5db",
+              "content": "›",
+              "fontFamily": "Inter",
+              "fontSize": 13,
+              "fontWeight": "normal"
+            },
+            {
+              "type": "text",
+              "id": "KmTIT",
+              "fill": "#9ca3af",
+              "content": "审核",
+              "fontFamily": "Inter",
+              "fontSize": 13,
+              "fontWeight": "normal"
+            },
+            {
+              "type": "text",
+              "id": "fgXmC",
+              "fill": "#d1d5db",
+              "content": "›",
+              "fontFamily": "Inter",
+              "fontSize": 13,
+              "fontWeight": "normal"
+            },
+            {
+              "type": "text",
+              "id": "R8rKE",
+              "fill": "#9ca3af",
+              "content": "完成",
+              "fontFamily": "Inter",
+              "fontSize": 13,
+              "fontWeight": "normal"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "OIbmR",
+          "name": "content",
+          "width": "fill_container",
+          "fill": "#ffffff",
+          "cornerRadius": 12,
+          "layout": "vertical",
+          "gap": 24,
+          "padding": 32,
+          "children": [
+            {
+              "type": "text",
+              "id": "hqLBy",
+              "fill": "#1e293b",
+              "content": "第 3 章：React Hooks 详解",
+              "fontFamily": "Inter",
+              "fontSize": 18,
+              "fontWeight": "600"
+            },
+            {
+              "type": "text",
+              "id": "iY8gp",
+              "fill": "#6b7280",
+              "content": "正在生成章节内容，请稍候...",
+              "fontFamily": "Inter",
+              "fontSize": 14,
+              "fontWeight": "normal"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,210 @@
+{
+  "version": "2.11",
+  "children": [
+    {
+      "type": "frame",
+      "id": "9OpFX",
+      "x": 0,
+      "y": 0,
+      "name": "03b - 管理员-大纲审核",
+      "width": 1280,
+      "height": 1000,
+      "fill": "#f8fafc",
+      "layout": "vertical",
+      "children": [
+        {
+          "type": "text",
+          "id": "qmpH1",
+          "fill": "#6b7280",
+          "content": "← 返回",
+          "fontFamily": "Inter",
+          "fontSize": 14,
+          "fontWeight": "normal"
+        },
+        {
+          "type": "text",
+          "id": "GfwDX",
+          "fill": "#1e293b",
+          "content": "大纲审核 - React 教程",
+          "fontFamily": "Inter",
+          "fontSize": 16,
+          "fontWeight": "600"
+        },
+        {
+          "type": "text",
+          "id": "oMmF6",
+          "fill": "#d97706",
+          "content": "待审核",
+          "fontFamily": "Inter",
+          "fontSize": 12,
+          "fontWeight": "normal"
+        },
+        {
+          "type": "frame",
+          "id": "GmmYC",
+          "name": "info",
+          "width": "fill_container",
+          "fill": "#ffffff",
+          "cornerRadius": 12,
+          "effect": {
+            "type": "shadow",
+            "shadowType": "outer",
+            "color": "#00000010",
+            "offset": {
+              "x": 0,
+              "y": 1
+            },
+            "blur": 3
+          },
+          "layout": "vertical",
+          "gap": 12,
+          "padding": 24,
+          "children": [
+            {
+              "type": "text",
+              "id": "BJh1j",
+              "fill": "#374151",
+              "content": "基本信息",
+              "fontFamily": "Inter",
+              "fontSize": 13,
+              "fontWeight": "500"
+            },
+            {
+              "type": "text",
+              "id": "K829k",
+              "fill": "#6b7280",
+              "content": "用户：张三 | 创建时间：2024-01-15 14:30",
+              "fontFamily": "Inter",
+              "fontSize": 12,
+              "fontWeight": "normal"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "zw6kv",
+          "name": "outline",
+          "width": "fill_container",
+          "fill": "#ffffff",
+          "cornerRadius": 12,
+          "effect": {
+            "type": "shadow",
+            "shadowType": "outer",
+            "color": "#00000010",
+            "offset": {
+              "x": 0,
+              "y": 1
+            },
+            "blur": 3
+          },
+          "layout": "vertical",
+          "gap": 16,
+          "padding": 24,
+          "children": [
+            {
+              "type": "text",
+              "id": "kcjvN",
+              "fill": "#374151",
+              "content": "教程大纲 (5 章节)",
+              "fontFamily": "Inter",
+              "fontSize": 13,
+              "fontWeight": "500"
+            },
+            {
+              "type": "frame",
+              "id": "nKV57",
+              "name": "chItem",
+              "width": "fill_container",
+              "fill": "#f9fafb",
+              "cornerRadius": 8,
+              "gap": 12,
+              "padding": 12,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "x6ZXk",
+                  "fill": "#6b7280",
+                  "content": "第 1 章",
+                  "fontFamily": "Inter",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "text",
+                  "id": "RIGZk",
+                  "fill": "#374151",
+                  "content": "React 基础入门",
+                  "fontFamily": "Inter",
+                  "fontSize": 13,
+                  "fontWeight": "normal"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "wJiR6",
+          "name": "actions",
+          "width": "fill_container",
+          "gap": 12,
+          "padding": 24,
+          "justifyContent": "end",
+          "children": [
+            {
+              "type": "frame",
+              "id": "Baw7D",
+              "name": "reject",
+              "height": 44,
+              "fill": "#ef4444",
+              "cornerRadius": 8,
+              "gap": 8,
+              "padding": [
+                10,
+                20
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "aTrAC",
+                  "fill": "#ffffff",
+                  "content": "拒绝",
+                  "fontFamily": "Inter",
+                  "fontSize": 14,
+                  "fontWeight": "500"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "Zv9ip",
+              "name": "approve",
+              "height": 44,
+              "fill": "#22c55e",
+              "cornerRadius": 8,
+              "gap": 8,
+              "padding": [
+                10,
+                24
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "SiVDD",
+                  "fill": "#ffffff",
+                  "content": "通过",
+                  "fontFamily": "Inter",
+                  "fontSize": 14,
+                  "fontWeight": "600"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,464 @@
+{
+  "version": "2.11",
+  "children": [
+    {
+      "type": "frame",
+      "id": "xQsz7",
+      "x": 0,
+      "y": 0,
+      "name": "02e - 章节审核",
+      "width": 1400,
+      "height": 900,
+      "fill": "#f8fafc",
+      "layout": "vertical",
+      "children": [
+        {
+          "type": "frame",
+          "id": "qRcU8",
+          "name": "header",
+          "width": "fill_container",
+          "height": 64,
+          "padding": [
+            0,
+            32
+          ],
+          "justifyContent": "space_between",
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "frame",
+              "id": "tGHv5",
+              "name": "left",
+              "gap": 16,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "dkC1B",
+                  "fill": "#6b7280",
+                  "content": "← 返回列表",
+                  "fontFamily": "Inter",
+                  "fontSize": 14,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "text",
+                  "id": "HMOIM",
+                  "fill": "#1e293b",
+                  "content": "React 前端开发实战课程",
+                  "fontFamily": "Inter",
+                  "fontSize": 18,
+                  "fontWeight": "600"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "XABky",
+              "name": "status",
+              "fill": "#ffedd5",
+              "cornerRadius": 20,
+              "padding": [
+                6,
+                12
+              ],
+              "children": [
+                {
+                  "type": "text",
+                  "id": "uRjdl",
+                  "fill": "#c2410c",
+                  "content": "章节审核中",
+                  "fontFamily": "Inter",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "id": "u73w0",
+          "fill": "#1e293b",
+          "content": "第 3 章：React Hooks 详解",
+          "fontFamily": "Inter",
+          "fontSize": 18,
+          "fontWeight": "600"
+        },
+        {
+          "type": "frame",
+          "id": "l3vDd",
+          "name": "sections",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 16,
+          "padding": [
+            24,
+            32
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "mMXyJ",
+              "name": "sec1",
+              "width": "fill_container",
+              "fill": "#ffffff",
+              "cornerRadius": 8,
+              "stroke": {
+                "align": "inside",
+                "thickness": 1,
+                "fill": "#e5e7eb"
+              },
+              "layout": "vertical",
+              "gap": 12,
+              "padding": 16,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "C2cwz",
+                  "name": "h1",
+                  "width": "fill_container",
+                  "justifyContent": "space_between",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "YQyJg",
+                      "fill": "#1e293b",
+                      "content": "Section 1: 什么是 React Hooks",
+                      "fontFamily": "Inter",
+                      "fontSize": 15,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "RM99v",
+                      "name": "b1",
+                      "fill": "#dcfce7",
+                      "cornerRadius": 12,
+                      "padding": [
+                        4,
+                        8
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "pykyn",
+                          "fill": "#16a34a",
+                          "content": "已生成",
+                          "fontFamily": "Inter",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "EqDYT",
+                  "fill": "#4b5563",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Hooks 是 React 16.8 引入的新特性，它允许你在不编写 class 的情况下使用 state 和其他 React 特性。",
+                  "lineHeight": 1.6,
+                  "fontFamily": "Inter",
+                  "fontSize": 14,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "frame",
+                  "id": "b6dbo",
+                  "name": "fb1",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "z29L6",
+                      "fill": "#6b7280",
+                      "content": "修改意见（可选）",
+                      "fontFamily": "Inter",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "MfSsX",
+                      "width": "fill_container",
+                      "height": 60,
+                      "cornerRadius": 6,
+                      "stroke": {
+                        "align": "inside",
+                        "thickness": 1,
+                        "fill": "#d1d5db"
+                      },
+                      "layout": "vertical",
+                      "padding": 12
+                    },
+                    {
+                      "type": "frame",
+                      "id": "tZYKM",
+                      "name": "btn1",
+                      "height": 36,
+                      "fill": "#f3f4f6",
+                      "cornerRadius": 6,
+                      "gap": 8,
+                      "padding": [
+                        8,
+                        16
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "E0dPP",
+                          "fill": "#374151",
+                          "content": "↻ 重新生成",
+                          "fontFamily": "Inter",
+                          "fontSize": 13,
+                          "fontWeight": "500"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "ZoEdi",
+              "name": "sec2",
+              "width": "fill_container",
+              "fill": "#ffffff",
+              "cornerRadius": 8,
+              "stroke": {
+                "align": "inside",
+                "thickness": 1,
+                "fill": "#e5e7eb"
+              },
+              "layout": "vertical",
+              "gap": 12,
+              "padding": 16,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "MmWyd",
+                  "name": "h2",
+                  "width": "fill_container",
+                  "justifyContent": "space_between",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "fr3KK",
+                      "fill": "#1e293b",
+                      "content": "Section 2: useState 详解",
+                      "fontFamily": "Inter",
+                      "fontSize": 15,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "BGqmX",
+                      "name": "b2",
+                      "fill": "#dcfce7",
+                      "cornerRadius": 12,
+                      "padding": [
+                        4,
+                        8
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "kWf96",
+                          "fill": "#16a34a",
+                          "content": "已生成",
+                          "fontFamily": "Inter",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "PltcW",
+                  "fill": "#4b5563",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "useState 是最常用的 Hook，用于在函数组件中添加状态。",
+                  "lineHeight": 1.6,
+                  "fontFamily": "Inter",
+                  "fontSize": 14,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "frame",
+                  "id": "aIn9l",
+                  "name": "fb2",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "9BSmh",
+                      "fill": "#6b7280",
+                      "content": "修改意见（可选）",
+                      "fontFamily": "Inter",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "tU6bM",
+                      "width": "fill_container",
+                      "height": 60,
+                      "cornerRadius": 6,
+                      "stroke": {
+                        "align": "inside",
+                        "thickness": 1,
+                        "fill": "#d1d5db"
+                      },
+                      "layout": "vertical",
+                      "padding": 12
+                    },
+                    {
+                      "type": "frame",
+                      "id": "bvaEH",
+                      "name": "btn2",
+                      "height": 36,
+                      "fill": "#f3f4f6",
+                      "cornerRadius": 6,
+                      "gap": 8,
+                      "padding": [
+                        8,
+                        16
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "Dbsyp",
+                          "fill": "#374151",
+                          "content": "↻ 重新生成",
+                          "fontFamily": "Inter",
+                          "fontSize": 13,
+                          "fontWeight": "500"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "sWhqD",
+          "name": "chapterFeedback",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 12,
+          "padding": [
+            0,
+            32
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "qOUez",
+              "fill": "#374151",
+              "content": "章节修改意见（重新生成整个章节时必填）",
+              "fontFamily": "Inter",
+              "fontSize": 13,
+              "fontWeight": "500"
+            },
+            {
+              "type": "frame",
+              "id": "WNRaW",
+              "width": "fill_container",
+              "height": 80,
+              "cornerRadius": 8,
+              "stroke": {
+                "align": "inside",
+                "thickness": 1,
+                "fill": "#d1d5db"
+              },
+              "layout": "vertical",
+              "padding": 12
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "Alfix",
+          "name": "actions",
+          "width": "fill_container",
+          "gap": 12,
+          "padding": [
+            0,
+            32,
+            24,
+            32
+          ],
+          "justifyContent": "end",
+          "children": [
+            {
+              "type": "frame",
+              "id": "A3hay",
+              "name": "regen",
+              "height": 44,
+              "fill": "#f3f4f6",
+              "cornerRadius": 8,
+              "gap": 8,
+              "padding": [
+                10,
+                20
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "zcFmw",
+                  "fill": "#374151",
+                  "content": "↻ 重新生成整个章节",
+                  "fontFamily": "Inter",
+                  "fontSize": 14,
+                  "fontWeight": "500"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "XPLEx",
+              "name": "approve",
+              "height": 44,
+              "fill": "#22c55e",
+              "cornerRadius": 8,
+              "gap": 8,
+              "padding": [
+                10,
+                24
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "wgRll",
+                  "fill": "#ffffff",
+                  "content": "✓ 通过，进入下一章节",
+                  "fontFamily": "Inter",
+                  "fontSize": 14,
+                  "fontWeight": "600"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

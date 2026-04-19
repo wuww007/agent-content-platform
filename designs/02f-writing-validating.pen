@@ -1,0 +1,112 @@
+{
+  "version": "2.11",
+  "children": [
+    {
+      "type": "frame",
+      "id": "sbywP",
+      "x": 0,
+      "y": 0,
+      "name": "02f - 写作验证中",
+      "width": 1280,
+      "height": 800,
+      "fill": "#f8fafc",
+      "layout": "vertical",
+      "children": [
+        {
+          "type": "frame",
+          "id": "WKye6",
+          "name": "header",
+          "width": "fill_container",
+          "height": 64,
+          "padding": [
+            0,
+            32
+          ],
+          "justifyContent": "space_between",
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "frame",
+              "id": "HMRsx",
+              "name": "left",
+              "gap": 16,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "yyVfH",
+                  "fill": "#6b7280",
+                  "content": "← 返回列表",
+                  "fontFamily": "Inter",
+                  "fontSize": 14,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "text",
+                  "id": "CcE4V",
+                  "fill": "#1e293b",
+                  "content": "React 前端开发实战课程",
+                  "fontFamily": "Inter",
+                  "fontSize": 18,
+                  "fontWeight": "600"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "bQMKD",
+              "name": "status",
+              "fill": "#dbeafe",
+              "cornerRadius": 20,
+              "padding": [
+                6,
+                12
+              ],
+              "children": [
+                {
+                  "type": "text",
+                  "id": "Wiwl1",
+                  "fill": "#1d4ed8",
+                  "content": "写作验证中",
+                  "fontFamily": "Inter",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "HW6yI",
+          "name": "content",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 24,
+          "padding": 32,
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "text",
+              "id": "P4Uoh",
+              "fill": "#374151",
+              "content": "正在验证章节内容...",
+              "fontFamily": "Inter",
+              "fontSize": 16,
+              "fontWeight": "500"
+            },
+            {
+              "type": "text",
+              "id": "eGYNv",
+              "fill": "#6b7280",
+              "content": "AI 正在检查生成内容的质量、一致性和准确性",
+              "fontFamily": "Inter",
+              "fontSize": 14,
+              "fontWeight": "normal"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
