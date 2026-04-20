@@ -72,6 +72,22 @@ function loadConfig(): Config {
     throw new ValidationError(`Config validation failed: ${issues.join(", ")}`);
   }
 
+  // Configure LangSmith auto-tracing based on config
+  if (result.data.langsmith.tracingEnabled) {
+    process.env.LANGCHAIN_TRACING_V2 = 'true';
+    if (result.data.langsmith.project) {
+      process.env.LANGCHAIN_PROJECT = result.data.langsmith.project;
+    }
+    if (result.data.langsmith.apiKey) {
+      process.env.LANGCHAIN_API_KEY = result.data.langsmith.apiKey;
+    }
+    if (result.data.langsmith.endpoint) {
+      process.env.LANGCHAIN_ENDPOINT = result.data.langsmith.endpoint;
+    }
+  } else {
+    process.env.LANGCHAIN_TRACING_V2 = 'false';
+  }
+
   return result.data;
 }
 
