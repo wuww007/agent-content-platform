@@ -223,12 +223,19 @@ export async function processJob(job: Job<GenerationJobData>) {
 
     // 更新失败状态（记录可能被删除，忽略 P2025 错误）
     try {
-      await prisma.tutorialGeneration.update({
+      const generation = await prisma.tutorialGeneration.update({
         where: { id: generationId },
         data: {
           status: GenerationStatus.FAILED,
         },
       });
+      // 同时重置 course 的生成状态，避免前端 isCourseGenerating 仍为 true
+      if (generation.courseId) {
+        await prisma.course.update({
+          where: { id: generation.courseId },
+          data: { aiGenerationStatus: "OUTLINE" as const },
+        });
+      }
     } catch (dbError: unknown) {
       // P2025 = 记录未找到，可能是被用户删除了，忽略此错误
       if ((dbError as { code?: string })?.code === "P2025") {
@@ -426,10 +433,17 @@ export async function processResumeJob(
 
     // 更新失败状态（记录可能被删除，忽略 P2025 错误）
     try {
-      await prisma.tutorialGeneration.update({
+      const generation = await prisma.tutorialGeneration.update({
         where: { id: generationId },
         data: { status: GenerationStatus.FAILED },
       });
+      // 同时重置 course 的生成状态，避免前端 isCourseGenerating 仍为 true
+      if (generation.courseId) {
+        await prisma.course.update({
+          where: { id: generation.courseId },
+          data: { aiGenerationStatus: "OUTLINE" as const },
+        });
+      }
     } catch (dbError: unknown) {
       if ((dbError as { code?: string })?.code === "P2025") {
         logger.info(

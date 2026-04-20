@@ -27,6 +27,7 @@ import {
   processResumeJob,
   restoreFromCheckpoint,
 } from "../../src/worker.js";
+import { createTutorialGraph } from "@agent/shared";
 import {
   createTestGeneration,
   createTestReview,
@@ -65,6 +66,7 @@ vi.mock("@agent/shared", async () => {
   const actual = await vi.importActual("@agent/shared");
   return {
     ...actual,
+    createTutorialGraph: vi.fn((...args: any[]) => (actual as any).createTutorialGraph(...args)),
     createAnthropicClient: vi.fn().mockImplementation(() => ({
       invoke: vi.fn().mockResolvedValue({
         content: JSON.stringify([
@@ -533,6 +535,129 @@ describe("Error Cases Tests", () => {
       // Restore
       setPrismaClient(testPrisma);
       initializeNodePrismaClients(testPrisma);
+    });
+  });
+
+  describe("Failure Status Recovery", () => {
+    it("should reset course aiGenerationStatus to OUTLINE when processJob fails", async () => {
+      // Create a course in GENERATING state
+      const course = await testPrisma.course.create({
+        data: {
+          slug: "test-course",
+          title: "Test Course",
+          aiGenerationStatus: "GENERATING",
+        },
+      });
+
+      const generation = await createTestGeneration(testPrisma, {
+        topic: "React Basics",
+        targetAudience: "beginner",
+        status: GenerationStatus.WRITING,
+        courseId: course.id,
+      });
+
+      // Mock graph to throw error
+      vi.mocked(createTutorialGraph).mockReturnValueOnce({
+        invoke: vi.fn().mockRejectedValue(new Error("Graph execution failed")),
+      } as any);
+
+      const job = createMockJob({
+        generationId: generation.id,
+        topic: "React Basics",
+        targetAudience: "beginner",
+      });
+
+      await expect(processJob(job)).rejects.toThrow("Graph execution failed");
+
+      // Verify generation status is FAILED
+      const updatedGen = await testPrisma.tutorialGeneration.findUnique({
+        where: { id: generation.id },
+      });
+      expect(updatedGen?.status).toBe(GenerationStatus.FAILED);
+
+      // Verify course aiGenerationStatus is reset to OUTLINE
+      const updatedCourse = await testPrisma.course.findUnique({
+        where: { id: course.id },
+      });
+      expect(updatedCourse?.aiGenerationStatus).toBe("OUTLINE");
+    });
+
+    it("should reset course aiGenerationStatus to OUTLINE when processResumeJob fails", async () => {
+      const course = await testPrisma.course.create({
+        data: {
+          slug: "test-course-2",
+          title: "Test Course 2",
+          aiGenerationStatus: "GENERATING",
+        },
+      });
+
+      const generation = await createTestGeneration(testPrisma, {
+        topic: "React Basics",
+        targetAudience: "beginner",
+        status: GenerationStatus.PENDING_REVIEW,
+        currentReviewStage: ReviewStage.REQUIREMENT_CLARIFICATION,
+        courseId: course.id,
+      });
+
+      const review = await createTestReview(testPrisma, generation.id, {
+        stage: ReviewStage.REQUIREMENT_CLARIFICATION,
+        action: ReviewAction.APPROVE,
+      });
+
+      await createTestCheckpoint(testPrisma, generation.id, {
+        generationId: generation.id,
+        status: "PENDING_REVIEW",
+        currentReviewStage: "REQUIREMENT_CLARIFICATION",
+      });
+
+      // Mock graph to throw error
+      vi.mocked(createTutorialGraph).mockReturnValueOnce({
+        invoke: vi.fn().mockRejectedValue(new Error("Resume failed")),
+      } as any);
+
+      const job = createMockJob({
+        generationId: generation.id,
+        reviewId: review.id,
+        action: "approved",
+      });
+
+      await expect(processResumeJob(job)).rejects.toThrow("Resume failed");
+
+      const updatedGen = await testPrisma.tutorialGeneration.findUnique({
+        where: { id: generation.id },
+      });
+      expect(updatedGen?.status).toBe(GenerationStatus.FAILED);
+
+      const updatedCourse = await testPrisma.course.findUnique({
+        where: { id: course.id },
+      });
+      expect(updatedCourse?.aiGenerationStatus).toBe("OUTLINE");
+    });
+
+    it("should not fail when updating FAILED status for generation without course", async () => {
+      const generation = await createTestGeneration(testPrisma, {
+        topic: "React Basics",
+        targetAudience: "beginner",
+        status: GenerationStatus.RESEARCHING,
+        courseId: null,
+      });
+
+      vi.mocked(createTutorialGraph).mockReturnValueOnce({
+        invoke: vi.fn().mockRejectedValue(new Error("Graph execution failed")),
+      } as any);
+
+      const job = createMockJob({
+        generationId: generation.id,
+        topic: "React Basics",
+        targetAudience: "beginner",
+      });
+
+      await expect(processJob(job)).rejects.toThrow("Graph execution failed");
+
+      const updatedGen = await testPrisma.tutorialGeneration.findUnique({
+        where: { id: generation.id },
+      });
+      expect(updatedGen?.status).toBe(GenerationStatus.FAILED);
     });
   });
 });

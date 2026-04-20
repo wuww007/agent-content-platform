@@ -315,4 +315,43 @@ describe('GenerationDetail Page', () => {
       expect(screen.getByRole('button', { name: '拒绝' })).toBeInTheDocument();
     });
   });
+
+  it('shows failed state with clickable retry and delete buttons when course is not generating', async () => {
+    setStatusResponse(
+      createGeneration({
+        status: 'FAILED',
+        isCourseGenerating: false,
+        errorMessage: 'LLM API timeout',
+      })
+    );
+    render(<GenerationDetailPage />);
+    await waitFor(() => {
+      expect(screen.getByText('课程生成失败')).toBeInTheDocument();
+      expect(screen.getByText('错误信息：LLM API timeout')).toBeInTheDocument();
+    });
+
+    const retryBtn = screen.getByTestId('failed-retry-btn');
+    const deleteBtn = screen.getByTestId('failed-delete-btn');
+    expect(retryBtn).not.toBeDisabled();
+    expect(deleteBtn).not.toBeDisabled();
+  });
+
+  it('shows failed state with disabled buttons when course is still generating', async () => {
+    setStatusResponse(
+      createGeneration({
+        status: 'FAILED',
+        isCourseGenerating: true,
+        errorMessage: 'Worker crashed',
+      })
+    );
+    render(<GenerationDetailPage />);
+    await waitFor(() => {
+      expect(screen.getByText('课程生成失败')).toBeInTheDocument();
+    });
+
+    const retryBtn = screen.getByTestId('failed-retry-btn');
+    const deleteBtn = screen.getByTestId('failed-delete-btn');
+    expect(retryBtn).toBeDisabled();
+    expect(deleteBtn).toBeDisabled();
+  });
 });
