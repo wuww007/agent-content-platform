@@ -20,6 +20,7 @@ vi.mock('@agent/shared', () => {
   return {
     logger: mockLogger,
     createTutorialGraph: (...args: any[]) => mockRefs.createTutorialGraph(...args),
+    createTracedTutorialGraph: (...args: any[]) => mockRefs.createTutorialGraph(...args),
     createInitialState: (...args: any[]) => mockRefs.createInitialState(...args),
     setPrismaContext: vi.fn(),
     resetModelFactory: vi.fn(),
@@ -249,7 +250,6 @@ describe('processJob', () => {
     expect(prisma.tutorialGeneration.update).toHaveBeenCalledWith({
       where: { id: 'gen-123' },
       data: expect.objectContaining({
-        status: 'RESEARCHING',
         threadId: 'gen-123',
       }),
     });

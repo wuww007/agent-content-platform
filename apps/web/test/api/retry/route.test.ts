@@ -190,6 +190,7 @@ describe('Retry API', () => {
       } as any);
 
       let capturedCheckpoint: any = null;
+      let capturedUpdate: any = null;
       vi.mocked(prisma.$transaction).mockImplementation((fn: any) => {
         const tx = {
           langGraphCheckpoint: {
