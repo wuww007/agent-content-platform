@@ -58,6 +58,15 @@ vi.mock("@agent/shared/config", () => ({
 // so it doesn't affect other test files
 vi.mock("@agent/shared", async () => {
   const actual = await vi.importActual("@agent/shared");
+  const mockedGraph = {
+    invoke: vi.fn().mockResolvedValue({
+      status: GenerationStatus.PENDING_REVIEW,
+      currentChapterIndex: 0,
+      revisionAttempts: {},
+      currentReviewStage: null,
+      pendingReviewId: null,
+    }),
+  };
   return {
     ...actual,
     createAnthropicClient: vi.fn().mockImplementation(() => ({
@@ -86,15 +95,8 @@ vi.mock("@agent/shared", async () => {
       }),
     }),
     // Isolated mock for this test file: bypasses slow graph.invoke
-    createTutorialGraph: vi.fn().mockReturnValue({
-      invoke: vi.fn().mockResolvedValue({
-        status: GenerationStatus.PENDING_REVIEW,
-        currentChapterIndex: 0,
-        revisionAttempts: {},
-        currentReviewStage: null,
-        pendingReviewId: null,
-      }),
-    }),
+    createTutorialGraph: vi.fn().mockReturnValue(mockedGraph),
+    createTracedTutorialGraph: vi.fn().mockReturnValue(mockedGraph),
   };
 });
 

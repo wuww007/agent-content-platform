@@ -64,9 +64,11 @@ vi.mock("@agent/shared/config", () => ({
 
 vi.mock("@agent/shared", async () => {
   const actual = await vi.importActual("@agent/shared");
+  const mockedCreateTutorialGraph = vi.fn((...args: any[]) => (actual as any).createTutorialGraph(...args));
   return {
     ...actual,
-    createTutorialGraph: vi.fn((...args: any[]) => (actual as any).createTutorialGraph(...args)),
+    createTutorialGraph: mockedCreateTutorialGraph,
+    createTracedTutorialGraph: vi.fn((...args: any[]) => mockedCreateTutorialGraph(...args)),
     createAnthropicClient: vi.fn().mockImplementation(() => ({
       invoke: vi.fn().mockResolvedValue({
         content: JSON.stringify([

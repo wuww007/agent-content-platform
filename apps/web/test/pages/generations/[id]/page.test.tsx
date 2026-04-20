@@ -269,6 +269,8 @@ describe('GenerationDetail Page', () => {
       createGeneration({
         status: 'PENDING_REVIEW',
         currentReviewStage: 'CHAPTER_REVIEW',
+        currentChapterIndex: 0,
+        totalChapterCount: 5,
         pendingReview: {
           id: 'rev-4',
           stage: 'CHAPTER_REVIEW',
@@ -276,6 +278,17 @@ describe('GenerationDetail Page', () => {
             chapterIndex: 0,
             chapterTitle: '第一章：入门',
             chapterContent: '# 简介\n\n这是第一章内容。',
+            sections: [
+              {
+                id: 'sec-1',
+                order: 0,
+                title: '第一节',
+                keyPoints: ['要点1'],
+                status: 'COMPLETED',
+                targetLength: 500,
+                content: '第一节内容',
+              },
+            ],
           },
           createdAt: '2024-01-15T08:00:00.000Z',
         },
@@ -283,13 +296,11 @@ describe('GenerationDetail Page', () => {
     );
     render(<GenerationDetailPage />);
     await waitFor(() => {
-      expect(screen.getByText('审核内容')).toBeInTheDocument();
-      expect(screen.getByText('第1章：第一章：入门')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: '通过' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: '拒绝' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: '重新生成' })).toBeInTheDocument();
-      expect(screen.getByPlaceholderText('审核意见（重新生成时必填）')).toBeInTheDocument();
-      expect(screen.getByRole('combobox')).toBeInTheDocument();
+      expect(screen.getByText('审核操作')).toBeInTheDocument();
+      expect(screen.getByText('第一章：入门')).toBeInTheDocument();
+      expect(screen.getByText('全部通过')).toBeInTheDocument();
+      expect(screen.getByText('重新生成章节')).toBeInTheDocument();
+      expect(screen.getByText('小节内容')).toBeInTheDocument();
     });
   });
 
