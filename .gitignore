@@ -51,3 +51,5 @@ dist/
 
 # Playwright MCP artifacts
 .playwright-mcp/.worktrees/
+
+.worktrees/
