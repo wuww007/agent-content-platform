@@ -163,13 +163,6 @@ export function createSectionContentLLM() {
     async invoke() {
       return {
         content: 'Test section content. ' + 'x'.repeat(400),
-        codeBlocks: [
-          {
-            language: 'typescript',
-            code: 'const x = 1;',
-            description: 'Example',
-          },
-        ],
       };
     },
   };
@@ -180,13 +173,6 @@ export function createSectionContinuationLLM() {
     async invoke() {
       return {
         content: 'Continued content. ' + 'x'.repeat(200),
-        codeBlocks: [
-          {
-            language: 'typescript',
-            code: 'const y = 2;',
-            description: 'Cont',
-          },
-        ],
       };
     },
   };

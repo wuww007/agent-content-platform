@@ -33,13 +33,6 @@ function createMockOutline() {
 function createMockChapter() {
   return {
     content: `# Chapter Title\n\nThis is the chapter content. It contains enough text to meet validation requirements. The content is written in Markdown format with proper headings, paragraphs, and structured information.\n\n## Section 1\n\nHere is some content for section 1 with detailed explanations and examples.\n\n## Section 2\n\nMore content for section 2 covering additional topics and concepts.\n`,
-    codeBlocks: [
-      {
-        language: 'typescript',
-        code: 'const greeting = "Hello, React!";\nconsole.log(greeting);',
-        description: 'Example TypeScript code',
-      },
-    ],
   };
 }
 
@@ -56,13 +49,6 @@ function createMockSectionsOutline() {
 function createMockSectionContent() {
   return {
     content: `Section content here. This is the main body of the section with sufficient length to pass any minimum content validation. The content includes explanations, examples, and practical guidance for the reader.\n\n## Key Concepts\n\n- Concept 1: Explanation and examples\n- Concept 2: More details and use cases\n\nThis section provides comprehensive coverage of the topic.`,
-    codeBlocks: [
-      {
-        language: 'typescript',
-        code: 'const example = true;',
-        description: 'Example code block',
-      },
-    ],
   };
 }
 

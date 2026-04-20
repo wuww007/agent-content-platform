@@ -184,7 +184,7 @@ ${sourcesText || '无'}
 
 返回一个 JSON 对象：
 
-{\n  "content": "小节正文内容（Markdown格式，不包含小节标题）",\n  "codeBlocks": [\n    {\n      "language": "typescript",\n      "code": "const example = 'code';",\n      "description": "代码说明"\n    }\n  ]\n}
+{\n  "content": "小节正文内容（Markdown格式，不包含小节标题）"\n}
 
 注意：content 中不需要包含小节标题（如 "## ${section.title}"），标题会在合并时自动添加。`;
 }
@@ -200,8 +200,6 @@ export function continueSectionPrompt(
   contextSections: ContextSectionInput[] = [],
   searchResults: SearchResultInput[] = []
 ): string {
-  const codeBlocksText = '无';
-
   const contextText = contextSections.length > 0
     ? contextSections.map((s) => `- ${s.title}: ${s.keyPoints.join(', ')}${s.content ? `\n  已生成内容摘要: ${s.content.slice(0, 200)}...` : ''}`).join('\n')
     : '无前置小节';
@@ -247,26 +245,20 @@ ${sourcesText || '无'}
 
 ${existingContent}
 
-## 已生成的代码块
-
-${codeBlocksText}
-
 ## 续写要求
 
 1. **紧接上文**：从已有内容的末尾继续，不要重复已有段落
 2. **内容完整**：确保所有关键要点都已覆盖，结尾自然收束
-3. **代码块处理**：如果中断发生在代码块中间，请在返回的 JSON 中补全该 codeBlock；如果代码块已完整，可新增或保持已有
-4. **格式一致**：继续使用 Markdown 格式，代码块使用 \`\`\`language 格式
-5. **参考资料使用**：🔍 Context7 来源最优先使用，其次是 🏆 官方文档，确保技术准确性
-6. **字数控制**：续写后总长度应接近目标字数（±20%）
-7. **输出格式**：返回一个 JSON 对象，包含**续写部分**的 content 和完整的 codeBlocks 数组
+3. **格式一致**：继续使用 Markdown 格式，代码块使用 \`\`\`language 格式
+4. **参考资料使用**：🔍 Context7 来源最优先使用，其次是 🏆 官方文档，确保技术准确性
+5. **字数控制**：续写后总长度应接近目标字数（±20%）
+6. **输出格式**：返回一个 JSON 对象，包含**续写部分**的 content
 
 ## 输出格式
 
-{\n  "content": "续写部分的内容（Markdown格式，不包含小节标题）",\n  "codeBlocks": [\n    {\n      "language": "typescript",\n      "code": "const example = 'code';",\n      "description": "代码说明"\n    }\n  ]\n}
+{\n  "content": "续写部分的内容（Markdown格式，不包含小节标题）"\n}
 
 注意：
 - content 字段只需要包含**新增/续写**的文本内容，不需要重复上文
-- codeBlocks 字段应包含**本节所有代码块**（已有的 + 新增的/补全的），系统会用这个完整列表替换旧列表
 - 不要包含小节标题`;
 }

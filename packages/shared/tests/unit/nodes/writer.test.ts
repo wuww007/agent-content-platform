@@ -5,6 +5,7 @@ import {
   generateSectionsOutline,
   expandSection,
   mergeSections,
+  extractContentFromTruncatedOutput,
 } from '../../../src/agents/nodes/writer.js';
 import { prismaMock, resetPrismaMock } from '../../mocks/prisma.js';
 import { setPrismaContext } from '../../../src/core/prisma-context.js';
@@ -15,6 +16,16 @@ import {
   SectionStatus,
 } from '@prisma/client';
 import { TutorialGenState, WritingPhase } from '../../../src/agents/state.js';
+
+const mockResponses = vi.hoisted(() => ({
+  sectionContent: {
+    content: 'This is detailed section content about the topic. ' +
+      'It covers all the key points in detail with examples and explanations. '.repeat(20),
+  },
+  sectionContinuation: {
+    content: 'This is the continuation content that completes the truncated section. '.repeat(15),
+  },
+}));
 
 // Mock dependencies - sections must have at least 3 per schema
 vi.mock('../../../src/core/llm-tools.js', () => ({
@@ -29,16 +40,19 @@ vi.mock('../../../src/core/llm-tools.js', () => ({
     }),
   }),
   createSectionContentLLM: vi.fn().mockReturnValue({
-    invoke: vi.fn().mockResolvedValue({
-      content: 'This is detailed section content about the topic. ' +
-        'It covers all the key points in detail with examples and explanations. '.repeat(20),
-      codeBlocks: [],
+    invoke: vi.fn().mockImplementation(() => {
+      if (mockResponses.sectionContent instanceof Error) {
+        return Promise.reject(mockResponses.sectionContent);
+      }
+      return Promise.resolve(mockResponses.sectionContent);
     }),
   }),
   createSectionContinuationLLM: vi.fn().mockReturnValue({
-    invoke: vi.fn().mockResolvedValue({
-      content: 'This is the continuation content that completes the truncated section. '.repeat(15),
-      codeBlocks: [],
+    invoke: vi.fn().mockImplementation(() => {
+      if (mockResponses.sectionContinuation instanceof Error) {
+        return Promise.reject(mockResponses.sectionContinuation);
+      }
+      return Promise.resolve(mockResponses.sectionContinuation);
     }),
   }),
 }));
@@ -295,6 +309,15 @@ describe('writerNode', () => {
     ];
 
     beforeEach(() => {
+      // Reset mutable mock responses (restore from Error objects back to normal)
+      mockResponses.sectionContent = {
+        content: 'This is detailed section content about the topic. ' +
+          'It covers all the key points in detail with examples and explanations. '.repeat(20),
+      };
+      mockResponses.sectionContinuation = {
+        content: 'This is the continuation content that completes the truncated section. '.repeat(15),
+      };
+
       prismaMock.chapter.findMany.mockResolvedValue(mockChapters as any);
       prismaMock.section.findMany.mockResolvedValue(mockSections as any);
       prismaMock.section.update.mockResolvedValue({} as any);
@@ -337,13 +360,9 @@ describe('writerNode', () => {
       expect(result.currentSectionIndex).toBe(1);
     });
 
-    it('内容太短时应抛出错误', async () => {
-      // Override schema mock to return failure for short content
-      const { sectionContentSchema } = await import('../../../src/agents/schemas/index.js');
-      vi.mocked(sectionContentSchema.safeParse).mockReturnValueOnce({
-        success: false,
-        error: new Error('content is too short'),
-      } as any);
+    it('续写后仍然截断时应抛出错误', async () => {
+      mockResponses.sectionContent.content = 'Short';
+      mockResponses.sectionContinuation.content = 'Also short';
 
       const state = {
         ...baseState,
@@ -351,7 +370,31 @@ describe('writerNode', () => {
         currentSectionIndex: 0,
       };
 
-      await expect(expandSection(state)).rejects.toThrow('too short');
+      await expect(expandSection(state)).rejects.toThrow('still truncated after continuation');
+    });
+
+    it('LLM 输出被截断时应从原始输出提取内容并续写', async () => {
+      const longText = 'This is detailed section content that covers all key points with examples. ';
+      const truncatedOutput = '```json\n{\n  "content": "' + longText.repeat(3);
+      const error = new Error('Failed to parse') as Error & { llmOutput: string };
+      error.llmOutput = truncatedOutput;
+      mockResponses.sectionContent = error;
+      mockResponses.sectionContinuation = { content: longText.repeat(10) };
+
+      const state = {
+        ...baseState,
+        writingPhase: 'expanding' as WritingPhase,
+        currentSectionIndex: 0,
+      };
+
+      const result = await expandSection(state);
+
+      expect(result.currentSectionIndex).toBe(1);
+      expect(prismaMock.section.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ status: SectionStatus.COMPLETED }),
+        })
+      );
     });
 
     it('最后一个 section 完成时应返回 merging 阶段', async () => {
@@ -466,6 +509,52 @@ describe('writerNode', () => {
       expect(prismaMock.tutorialGeneration.update).not.toHaveBeenCalled();
       expect(result.status).toBe(GenerationStatus.VALIDATING);
       expect(result.writingPhase).toBe('validatingChapter');
+    });
+  });
+
+  describe('extractContentFromTruncatedOutput', () => {
+    it('应从 markdown code block 中提取 content', () => {
+      const raw = '```json\n{"content": "Hello world"}\n```';
+      expect(extractContentFromTruncatedOutput(raw)).toBe('Hello world');
+    });
+
+    it('应处理未闭合的 markdown code block', () => {
+      const raw = '```json\n{"content": "Truncated content';
+      expect(extractContentFromTruncatedOutput(raw)).toBe('Truncated content');
+    });
+
+    it('应处理无 markdown fence 的原始 JSON', () => {
+      const raw = '{"content": "Plain JSON content"}';
+      expect(extractContentFromTruncatedOutput(raw)).toBe('Plain JSON content');
+    });
+
+    it('应正确处理转义序列', () => {
+      const raw = '{"content": "Line1\\nLine2\\tTab"}';
+      expect(extractContentFromTruncatedOutput(raw)).toBe('Line1\nLine2\tTab');
+    });
+
+    it('应处理 Unicode 转义', () => {
+      const raw = '{"content": "Hello \\u4e2d\\u6587"}';
+      expect(extractContentFromTruncatedOutput(raw)).toBe('Hello 中文');
+    });
+
+    it('应处理转义引号', () => {
+      const raw = '{"content": "He said \\"hello\\""}';
+      expect(extractContentFromTruncatedOutput(raw)).toBe('He said "hello"');
+    });
+
+    it('截断的 Unicode 转义序列应丢弃不完整部分', () => {
+      const raw = '{"content": "End with unicode \\u12"}';
+      expect(extractContentFromTruncatedOutput(raw)).toBe('End with unicode u12');
+    });
+
+    it('无 content 字段时返回 null', () => {
+      const raw = '{"other": "value"}';
+      expect(extractContentFromTruncatedOutput(raw)).toBeNull();
+    });
+
+    it('空字符串返回 null', () => {
+      expect(extractContentFromTruncatedOutput('')).toBeNull();
     });
   });
 });

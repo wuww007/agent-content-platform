@@ -19,7 +19,6 @@ import {
 } from '@prisma/client';
 import {
   chapterSectionsOutlineSchema,
-  sectionContentSchema,
   ChapterSectionsOutline,
   SectionContent,
 } from '../schemas/index.js';
@@ -112,6 +111,73 @@ function isContentTruncated(
   }
 
   return { truncated: false };
+}
+
+/**
+ * 从截断的 LLM 原始输出中提取 content 字段值。
+ * 当 maxTokens 导致 JSON 被截断时，尝试提取已生成的 content 文本。
+ */
+export function extractContentFromTruncatedOutput(rawOutput: string): string | null {
+  try {
+    // 1. 从 markdown code block 中提取 JSON 文本
+    const jsonMatch = rawOutput.match(/```json\s*([\s\S]*?)(?:```|$)/);
+    const jsonText = jsonMatch ? jsonMatch[1].trim() : rawOutput.trim();
+
+    // 2. 定位 "content" 字段的值起始位置
+    const contentRegex = /"content"\s*:\s*"/g;
+    let match: RegExpExecArray | null = null;
+    let lastMatch: RegExpExecArray | null = null;
+    while ((match = contentRegex.exec(jsonText)) !== null) {
+      lastMatch = match;
+    }
+    if (!lastMatch) return null;
+
+    const startIdx = lastMatch.index + lastMatch[0].length;
+    let content = '';
+    let i = startIdx;
+
+    // 3. 手动解析 JSON 字符串（处理转义字符）
+    while (i < jsonText.length) {
+      const ch = jsonText[i];
+      if (ch === '\\') {
+        if (i + 1 >= jsonText.length) {
+          // 转义序列被截断，丢弃不完整的转义
+          break;
+        }
+        const next = jsonText[i + 1];
+        switch (next) {
+          case 'n': content += '\n'; break;
+          case 't': content += '\t'; break;
+          case 'r': content += '\r'; break;
+          case 'b': content += '\b'; break;
+          case 'f': content += '\f'; break;
+          case 'u': {
+            // \uXXXX unicode escape
+            const hex = jsonText.slice(i + 2, i + 6);
+            if (/^[0-9a-fA-F]{4}$/.test(hex)) {
+              content += String.fromCharCode(parseInt(hex, 16));
+              i += 4; // extra 4 consumed below
+            } else {
+              content += next;
+            }
+            break;
+          }
+          default: content += next; break; // ", \, / etc.
+        }
+        i += 2;
+      } else if (ch === '"') {
+        // 字符串正常结束
+        break;
+      } else {
+        content += ch;
+        i++;
+      }
+    }
+
+    return content.length > 0 ? content : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -611,18 +677,32 @@ export async function expandSection(
     }
 
     // 调用 LLM 展开 section
-    const result = (await sectionContentLLM.invoke(prompt)) as SectionContent;
-
-    const parsed = sectionContentSchema.safeParse(result);
-    if (!parsed.success) {
-      logger.error(
-        { error: parsed.error, result },
-        'Section content validation failed'
-      );
-      throw new Error(`Invalid section format: ${parsed.error.message}`);
+    let content: string;
+    try {
+      const result = (await sectionContentLLM.invoke(prompt)) as SectionContent;
+      content = result.content;
+    } catch (invokeError) {
+      // 解析失败时尝试从原始 LLM 输出中提取已生成的内容（应对 maxTokens 截断）
+      const rawOutput = (invokeError as { llmOutput?: string }).llmOutput;
+      if (rawOutput) {
+        const extracted = extractContentFromTruncatedOutput(rawOutput);
+        if (extracted && extracted.length >= 100) {
+          logger.warn(
+            {
+              section: currentSection.title,
+              extractedLength: extracted.length,
+              generationId: state.generationId,
+            },
+            'Extracted content from truncated LLM output, will request continuation'
+          );
+          content = extracted;
+        } else {
+          throw invokeError;
+        }
+      } else {
+        throw invokeError;
+      }
     }
-
-    let { content } = parsed.data;
 
     // 检测内容是否被截断，如果被截断则调用续写 LLM
     const truncationCheck = isContentTruncated(content, currentSection.targetLength);
@@ -659,18 +739,34 @@ export async function expandSection(
         }))
       );
 
-      const continuationResult = (await sectionContinuationLLM.invoke(continuationPrompt)) as SectionContent;
-      const continuationParsed = sectionContentSchema.safeParse(continuationResult);
-      if (!continuationParsed.success) {
-        logger.error(
-          { error: continuationParsed.error, result: continuationResult },
-          'Section continuation validation failed'
-        );
-        throw new Error(`Invalid continuation format: ${continuationParsed.error.message}`);
+      let continuationContent: string;
+      try {
+        const continuationResult = (await sectionContinuationLLM.invoke(continuationPrompt)) as SectionContent;
+        continuationContent = continuationResult.content;
+      } catch (continuationError) {
+        const rawOutput = (continuationError as { llmOutput?: string }).llmOutput;
+        if (rawOutput) {
+          const extracted = extractContentFromTruncatedOutput(rawOutput);
+          if (extracted && extracted.length >= 50) {
+            logger.warn(
+              {
+                section: currentSection.title,
+                extractedLength: extracted.length,
+                generationId: state.generationId,
+              },
+              'Extracted continuation content from truncated LLM output'
+            );
+            continuationContent = extracted;
+          } else {
+            throw continuationError;
+          }
+        } else {
+          throw continuationError;
+        }
       }
 
       // 合并内容：直接追加续写内容
-      content = content.trim() + '\n\n' + continuationParsed.data.content.trim();
+      content = content.trim() + '\n\n' + continuationContent.trim();
 
       // 续写后再次检查是否仍然截断
       const postCheck = isContentTruncated(content, currentSection.targetLength);
@@ -693,14 +789,6 @@ export async function expandSection(
         },
         'Section continuation applied'
       );
-    }
-
-    if (!content || content.length < 100) {
-      logger.warn(
-        { contentLength: content?.length, section: currentSection.title },
-        'Generated section content is too short'
-      );
-      throw new Error('Generated section content is too short');
     }
 
     // 更新数据库中的section内容，并清除 revisionFeedback
