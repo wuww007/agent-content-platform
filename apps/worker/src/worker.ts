@@ -1,8 +1,12 @@
+// Set LangSmith project name based on environment
+const env = process.env.NODE_ENV || 'development';
+process.env.LANGCHAIN_PROJECT = process.env.LANGCHAIN_PROJECT || `course-generation-${env}`;
+
 import { Worker, Job, Queue } from "bullmq";
 import { GenerationStatus, PrismaClient, Prisma } from "@prisma/client";
 import { Command } from "@langchain/langgraph";
 import {
-  createTutorialGraph,
+  createTracedTutorialGraph,
   createInitialState,
   logger,
   setPrismaContext,
@@ -117,7 +121,7 @@ export async function processJob(job: Job<GenerationJobData>) {
     return;
   }
 
-  const graph = createTutorialGraph(prisma);
+  const graph = createTracedTutorialGraph(prisma);
 
   // 尝试从 checkpoint 恢复状态
   const savedState = await restoreFromCheckpoint(generationId);
@@ -335,7 +339,7 @@ export async function processResumeJob(
     select: { stage: true },
   });
 
-  const graph = createTutorialGraph(prisma);
+  const graph = createTracedTutorialGraph(prisma);
 
   try {
     // 从checkpoint恢复状态

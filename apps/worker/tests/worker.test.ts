@@ -20,6 +20,7 @@ vi.mock('@agent/shared', () => {
   return {
     logger: mockLogger,
     createTutorialGraph: (...args: any[]) => mockRefs.createTutorialGraph(...args),
+    createTracedTutorialGraph: (...args: any[]) => mockRefs.createTutorialGraph(...args),
     createInitialState: (...args: any[]) => mockRefs.createInitialState(...args),
     setPrismaContext: vi.fn(),
     resetModelFactory: vi.fn(),

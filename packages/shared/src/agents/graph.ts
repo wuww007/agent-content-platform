@@ -23,6 +23,7 @@ import { PrismaClient, ReviewStage } from "@prisma/client";
 import { GenerationStatus } from "@prisma/client";
 import { OutlineReviewResult } from "./schemas/reviewer.js";
 import { logger } from "../core/logger.js";
+import { traceable } from "langsmith/traceable";
 
 // Reducer function for revision attempts
 function mergeRevisionAttempts(
@@ -264,6 +265,30 @@ export function createTutorialGraph(prisma: PrismaClient) {
     });
 
   return workflow.compile({ checkpointer });
+}
+
+export type CompiledTutorialGraph = ReturnType<typeof createTutorialGraph>;
+
+export function createTracedTutorialGraph(prisma: PrismaClient): CompiledTutorialGraph {
+  const graph = createTutorialGraph(prisma);
+
+  const tracedInvoke = traceable(
+    async (state: TutorialGenState, config?: { configurable?: { thread_id?: string } }) => {
+      return graph.invoke(state, config);
+    },
+    {
+      name: 'tutorial-generation',
+      run_type: 'chain',
+      metadata: {
+        graph_type: 'tutorial',
+      },
+    }
+  );
+
+  return {
+    ...graph,
+    invoke: tracedInvoke,
+  } as CompiledTutorialGraph;
 }
 
 export { createInitialState };

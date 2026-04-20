@@ -20,6 +20,14 @@ const configSchema = z.object({
     headers: z.record(z.string(), z.string()).default({}),
   }),
   logLevel: z.enum(["trace", "debug", "info", "warn", "error"]).default("info"),
+  langsmith: z.object({
+    apiKey: z.string().optional(),
+    endpoint: z.string().optional(),
+    project: z.string().optional(),
+    tracingEnabled: z.boolean().default(true),
+  }).default({
+    tracingEnabled: true,
+  }),
 });
 
 export type Config = z.infer<typeof configSchema>;
@@ -49,6 +57,12 @@ function loadConfig(): Config {
           },
     },
     logLevel: process.env.LOG_LEVEL,
+    langsmith: {
+      apiKey: process.env.LANGSMITH_API_KEY,
+      endpoint: process.env.LANGSMITH_ENDPOINT,
+      project: process.env.LANGSMITH_PROJECT,
+      tracingEnabled: process.env.MOCK_LLM !== 'true' && process.env.LANGCHAIN_TRACING_V2 !== 'false',
+    },
   });
 
   if (!result.success) {
@@ -56,6 +70,22 @@ function loadConfig(): Config {
       (i) => `${i.path.join(".")}: ${i.message}`,
     );
     throw new ValidationError(`Config validation failed: ${issues.join(", ")}`);
+  }
+
+  // Configure LangSmith auto-tracing based on config
+  if (result.data.langsmith.tracingEnabled) {
+    process.env.LANGCHAIN_TRACING_V2 = 'true';
+    if (result.data.langsmith.project) {
+      process.env.LANGCHAIN_PROJECT = result.data.langsmith.project;
+    }
+    if (result.data.langsmith.apiKey) {
+      process.env.LANGCHAIN_API_KEY = result.data.langsmith.apiKey;
+    }
+    if (result.data.langsmith.endpoint) {
+      process.env.LANGCHAIN_ENDPOINT = result.data.langsmith.endpoint;
+    }
+  } else {
+    process.env.LANGCHAIN_TRACING_V2 = 'false';
   }
 
   return result.data;
