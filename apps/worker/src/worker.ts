@@ -1,3 +1,7 @@
+// Set LangSmith project name based on environment
+const env = process.env.NODE_ENV || 'development';
+process.env.LANGCHAIN_PROJECT = process.env.LANGCHAIN_PROJECT || `course-generation-${env}`;
+
 import { Worker, Job, Queue } from "bullmq";
 import { GenerationStatus, PrismaClient, Prisma } from "@prisma/client";
 import { Command } from "@langchain/langgraph";

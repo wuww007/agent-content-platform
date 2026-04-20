@@ -1,3 +1,6 @@
+const env = process.env.NODE_ENV || 'development';
+process.env.LANGCHAIN_PROJECT = process.env.LANGCHAIN_PROJECT || `course-generation-${env}`;
+
 import { NextRequest, NextResponse } from 'next/server';
 import { Queue } from 'bullmq';
 import { prisma } from '@agent/shared/db';
