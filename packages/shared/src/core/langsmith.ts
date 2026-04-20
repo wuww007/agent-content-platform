@@ -86,3 +86,24 @@ export async function withSpan<T>(
     throw error;
   }
 }
+
+export interface FeedbackOptions {
+  runId: string;
+  score?: number;
+  comment?: string;
+  key?: string;
+  value?: number | boolean | string | object | null;
+}
+
+export async function sendFeedback(options: FeedbackOptions): Promise<void> {
+  const client = getLangSmithClient();
+  if (!client) {
+    return;
+  }
+
+  await client.createFeedback(options.runId, options.key || 'user_feedback', {
+    score: options.score,
+    comment: options.comment,
+    value: options.value,
+  });
+}
