@@ -298,6 +298,62 @@ describe('Retry API', () => {
         })
       );
     });
+
+    it('should clear errorMessage on retry', async () => {
+      vi.mocked(prisma.tutorialGeneration.findUnique).mockResolvedValue({
+        id: 'gen-1',
+        topic: 'React',
+        targetAudience: 'beginner',
+        skillDescription: null,
+        status: 'FAILED',
+        currentChapterIndex: 3,
+        courseId: 'course-1',
+        selectedScheme: null,
+        proposedSchemes: null,
+        clarificationAnswers: null,
+        clarificationQuestions: null,
+        course: {
+          id: 'course-1',
+          chapters: [],
+        },
+      } as any);
+
+      let capturedTx: any = null;
+      vi.mocked(prisma.$transaction).mockImplementation((fn: any) => {
+        const tx = {
+          langGraphCheckpoint: {
+            deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
+            create: vi.fn().mockResolvedValue({ id: 'ckpt-1' }),
+          },
+          searchResult: { deleteMany: vi.fn() },
+          section: { deleteMany: vi.fn() },
+          chapter: {
+            deleteMany: vi.fn(),
+            updateMany: vi.fn(),
+            findMany: vi.fn().mockResolvedValue([]),
+          },
+          course: { delete: vi.fn(), update: vi.fn() },
+          tutorialGeneration: {
+            update: vi.fn().mockResolvedValue({ id: 'gen-1' }),
+          },
+        };
+        capturedTx = tx;
+        return fn(tx);
+      });
+
+      const request = createRequest({ restartFrom: 'VALIDATING' });
+      const context = createContext({ id: 'gen-1' });
+
+      const response = await POST(request, context);
+      expect(response.status).toBe(200);
+      expect(capturedTx.tutorialGeneration.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            errorMessage: null,
+          }),
+        })
+      );
+    });
   });
 
   describe('RESEARCHING restart', () => {

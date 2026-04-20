@@ -196,6 +196,7 @@ export async function POST(
       // 7. 更新 generation 状态
       const updateData: Record<string, unknown> = {
         status: restartFrom,
+        errorMessage: null,
       };
 
       // WRITING/VALIDATING 保持 currentChapterIndex 不变（从失败处继续）

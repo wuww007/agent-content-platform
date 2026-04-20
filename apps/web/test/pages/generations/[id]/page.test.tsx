@@ -354,4 +354,98 @@ describe('GenerationDetail Page', () => {
     expect(retryBtn).toBeDisabled();
     expect(deleteBtn).toBeDisabled();
   });
+
+  it('retry from RESEARCHING when research not approved', async () => {
+    global.confirm = vi.fn(() => true);
+    setStatusResponse(
+      createGeneration({
+        status: 'FAILED',
+        isCourseGenerating: false,
+        researchApproved: false,
+      })
+    );
+
+    const { user } = render(<GenerationDetailPage />);
+    await waitFor(() => {
+      expect(screen.getByTestId('failed-retry-btn')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByTestId('failed-retry-btn'));
+
+    expect(global.confirm).toHaveBeenCalledWith(
+      expect.stringContaining('从研究开始（全新生成）')
+    );
+  });
+
+  it('retry from PLANNING when research approved but outline not', async () => {
+    global.confirm = vi.fn(() => true);
+    setStatusResponse(
+      createGeneration({
+        status: 'FAILED',
+        isCourseGenerating: false,
+        researchApproved: true,
+        outlineApproved: false,
+      })
+    );
+
+    const { user } = render(<GenerationDetailPage />);
+    await waitFor(() => {
+      expect(screen.getByTestId('failed-retry-btn')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByTestId('failed-retry-btn'));
+
+    expect(global.confirm).toHaveBeenCalledWith(
+      expect.stringContaining('从规划开始（跳过研究）')
+    );
+  });
+
+  it('retry from WRITING with chapter number when outline approved', async () => {
+    global.confirm = vi.fn(() => true);
+    setStatusResponse(
+      createGeneration({
+        status: 'FAILED',
+        isCourseGenerating: false,
+        researchApproved: true,
+        outlineApproved: true,
+        chaptersApproved: false,
+        currentChapterIndex: 2,
+      })
+    );
+
+    const { user } = render(<GenerationDetailPage />);
+    await waitFor(() => {
+      expect(screen.getByTestId('failed-retry-btn')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByTestId('failed-retry-btn'));
+
+    expect(global.confirm).toHaveBeenCalledWith(
+      expect.stringContaining('写作阶段（第 3 章）')
+    );
+  });
+
+  it('retry from VALIDATING when all chapters approved', async () => {
+    global.confirm = vi.fn(() => true);
+    setStatusResponse(
+      createGeneration({
+        status: 'FAILED',
+        isCourseGenerating: false,
+        researchApproved: true,
+        outlineApproved: true,
+        chaptersApproved: true,
+      })
+    );
+
+    const { user } = render(<GenerationDetailPage />);
+    await waitFor(() => {
+      expect(screen.getByTestId('failed-retry-btn')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByTestId('failed-retry-btn'));
+
+    expect(global.confirm).toHaveBeenCalledWith(
+      expect.stringContaining('从验证开始（仅验证和审核）')
+    );
+  });
 });

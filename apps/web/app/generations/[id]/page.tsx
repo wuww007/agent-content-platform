@@ -427,12 +427,24 @@ export default function GenerationDetailPage() {
 
   const handleRetry = async () => {
     if (!generation) return;
-    if (
-      !confirm(
-        `确定要从 "${restartOptions.find((o) => o.value === restartFrom)?.label}" 开始重试吗？`,
-      )
-    )
-      return;
+
+    // 根据任务实际进度推断失败前的阶段，决定从哪一步重新开始
+    const restartFrom =
+      !generation.researchApproved
+        ? "RESEARCHING"
+        : !generation.outlineApproved
+          ? "PLANNING"
+          : !generation.chaptersApproved
+            ? "WRITING"
+            : "VALIDATING";
+
+    const stageLabel = restartOptions.find((o) => o.value === restartFrom)?.label;
+    const confirmMsg =
+      restartFrom === "WRITING"
+        ? `确定要从写作阶段（第 ${(generation.currentChapterIndex || 0) + 1} 章）开始重新生成吗？`
+        : `确定要从"${stageLabel}"开始重新生成吗？`;
+
+    if (!confirm(confirmMsg)) return;
 
     setActionLoading(true);
     try {
@@ -445,7 +457,6 @@ export default function GenerationDetailPage() {
       const data = await res.json();
       if (res.ok) {
         showToast(data.message || "重试成功", "success");
-        setRestartFrom("RESEARCHING");
         fetchGeneration();
       } else if (res.status === 409) {
         showToast(data.error || "任务正在处理中，请稍后再试", "error");

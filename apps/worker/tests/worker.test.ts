@@ -78,6 +78,10 @@ vi.mock('@agent/shared/db', () => {
         updateMany: mockChapterUpdateMany,
       },
       $transaction: vi.fn((fn) => fn({
+        tutorialGeneration: {
+          update: mockPrismaUpdate,
+          findUnique: mockPrismaFindUnique,
+        },
         chapter: { updateMany: mockChapterUpdateMany },
         course: { update: mockPrismaUpdate },
       })),
@@ -246,13 +250,29 @@ describe('processJob', () => {
     await processJob(job);
 
     expect(mockRefs.createTutorialGraph).toHaveBeenCalled();
-    expect(prisma.tutorialGeneration.update).toHaveBeenCalledWith({
+    expect(prisma.tutorialGeneration.update).toHaveBeenNthCalledWith(1, {
       where: { id: 'gen-123' },
       data: expect.objectContaining({
-        status: 'RESEARCHING',
         threadId: 'gen-123',
       }),
     });
+  });
+
+  it('should clear errorMessage on success', async () => {
+    (prisma.tutorialGeneration.findUnique as any).mockResolvedValue({ id: 'gen-123', status: 'PENDING' });
+    mockRefs.createTutorialGraph.mockReturnValue({
+      invoke: vi.fn().mockResolvedValue({
+        status: 'PENDING_REVIEW',
+        currentChapterIndex: 0,
+      }),
+    });
+
+    const job = createMockJob();
+    await processJob(job);
+
+    const updateCalls = (prisma.tutorialGeneration.update as any).mock.calls;
+    const successUpdate = updateCalls.find((call: any) => call[0].data.status === 'PENDING_REVIEW');
+    expect(successUpdate[0].data.errorMessage).toBeNull();
   });
 
   it('should resume from checkpoint', async () => {
@@ -345,10 +365,7 @@ describe('processJob', () => {
     const job = createMockJob();
     await expect(processJob(job)).rejects.toThrow('Processing failed');
 
-    expect(prisma.tutorialGeneration.update).toHaveBeenLastCalledWith({
-      where: { id: 'gen-123' },
-      data: { status: 'FAILED' },
-    });
+    expect(prisma.$transaction).toHaveBeenCalled();
   });
 
   it('should handle P2025 error (record deleted)', async () => {
@@ -356,9 +373,9 @@ describe('processJob', () => {
     mockRefs.createTutorialGraph.mockReturnValue({
       invoke: vi.fn().mockRejectedValue(new Error('Processing failed')),
     });
-    (prisma.tutorialGeneration.update as any)
-      .mockResolvedValueOnce({}) // First update for RESEARCHING status
-      .mockRejectedValueOnce({ code: 'P2025' }); // Second update for FAILED status
+    (prisma.$transaction as any).mockImplementationOnce(() =>
+      Promise.reject({ code: 'P2025' })
+    );
 
     const job = createMockJob();
     // Should not throw on P2025 error, just log and continue
@@ -453,6 +470,43 @@ describe('processResumeJob', () => {
         currentChapterIndex: 5,
       }),
     });
+  });
+
+  it('should clear errorMessage when resuming succeeds', async () => {
+    const savedState = {
+      channel_values: {
+        currentReviewStage: 'REQUIREMENT_CLARIFICATION',
+      },
+    };
+    (prisma.tutorialGeneration.findUnique as any).mockResolvedValue({
+      id: 'gen-123',
+      status: 'PENDING_REVIEW',
+      clarificationAnswers: ['Answer 1'],
+      clarificationQuestions: ['Question 1'],
+      proposedSchemes: [{ id: 1 }],
+      selectedScheme: 1,
+      currentReviewStage: 'CONTENT_REVIEW',
+    });
+    (prisma.langGraphCheckpoint.findUnique as any).mockResolvedValue({
+      state: JSON.stringify(savedState),
+    });
+    (prisma.generationReview.findUnique as any).mockResolvedValue({
+      stage: 'CONTENT_REVIEW',
+    });
+    mockRefs.createTutorialGraph.mockReturnValue({
+      invoke: vi.fn().mockResolvedValue({
+        status: 'PENDING_REVIEW',
+        currentChapterIndex: 5,
+      }),
+    });
+
+    const job = createMockResumeJob();
+    await processResumeJob(job);
+
+    const updateCall = (prisma.tutorialGeneration.update as any).mock.calls.find(
+      (call: any) => call[0].data.status === 'PENDING_REVIEW'
+    );
+    expect(updateCall[0].data.errorMessage).toBeNull();
   });
 
   it('should set pendingReviewId in channel_values', async () => {

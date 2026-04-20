@@ -208,6 +208,7 @@ export async function processJob(job: Job<GenerationJobData>) {
         revisionAttempts: result.revisionAttempts || {},
         currentReviewStage: result.currentReviewStage || null,
         currentReviewId: result.pendingReviewId || null,
+        errorMessage: null,
       },
     });
 
@@ -222,20 +223,25 @@ export async function processJob(job: Job<GenerationJobData>) {
     );
 
     // 更新失败状态（记录可能被删除，忽略 P2025 错误）
+    const errorMessage =
+      error instanceof Error ? error.message : String(error);
     try {
-      const generation = await prisma.tutorialGeneration.update({
-        where: { id: generationId },
-        data: {
-          status: GenerationStatus.FAILED,
-        },
-      });
-      // 同时重置 course 的生成状态，避免前端 isCourseGenerating 仍为 true
-      if (generation.courseId) {
-        await prisma.course.update({
-          where: { id: generation.courseId },
-          data: { aiGenerationStatus: "OUTLINE" as const },
+      await prisma.$transaction(async (tx) => {
+        const updated = await tx.tutorialGeneration.update({
+          where: { id: generationId },
+          data: {
+            status: GenerationStatus.FAILED,
+            errorMessage: errorMessage.slice(0, 2000),
+          },
         });
-      }
+        // 同时重置 course 的生成状态，避免前端 isCourseGenerating 仍为 true
+        if (updated.courseId) {
+          await tx.course.update({
+            where: { id: updated.courseId },
+            data: { aiGenerationStatus: "OUTLINE" as const },
+          });
+        }
+      });
     } catch (dbError: unknown) {
       // P2025 = 记录未找到，可能是被用户删除了，忽略此错误
       if ((dbError as { code?: string })?.code === "P2025") {
@@ -418,6 +424,7 @@ export async function processResumeJob(
         revisionAttempts: result?.revisionAttempts || {},
         currentReviewStage: result?.currentReviewStage || null,
         currentReviewId: result?.pendingReviewId || null,
+        errorMessage: null,
       },
     });
 
@@ -432,18 +439,25 @@ export async function processResumeJob(
     );
 
     // 更新失败状态（记录可能被删除，忽略 P2025 错误）
+    const errorMessage =
+      error instanceof Error ? error.message : String(error);
     try {
-      const generation = await prisma.tutorialGeneration.update({
-        where: { id: generationId },
-        data: { status: GenerationStatus.FAILED },
-      });
-      // 同时重置 course 的生成状态，避免前端 isCourseGenerating 仍为 true
-      if (generation.courseId) {
-        await prisma.course.update({
-          where: { id: generation.courseId },
-          data: { aiGenerationStatus: "OUTLINE" as const },
+      await prisma.$transaction(async (tx) => {
+        const updated = await tx.tutorialGeneration.update({
+          where: { id: generationId },
+          data: {
+            status: GenerationStatus.FAILED,
+            errorMessage: errorMessage.slice(0, 2000),
+          },
         });
-      }
+        // 同时重置 course 的生成状态，避免前端 isCourseGenerating 仍为 true
+        if (updated.courseId) {
+          await tx.course.update({
+            where: { id: updated.courseId },
+            data: { aiGenerationStatus: "OUTLINE" as const },
+          });
+        }
+      });
     } catch (dbError: unknown) {
       if ((dbError as { code?: string })?.code === "P2025") {
         logger.info(
