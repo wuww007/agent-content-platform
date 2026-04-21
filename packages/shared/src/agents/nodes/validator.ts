@@ -4,7 +4,7 @@ import { TutorialGenState, ValidationIssueData } from '../state.js';
 import { logger } from '../../core/logger.js';
 import { GenerationStatus, ReviewStage, ChapterAIGenerationStatus, SectionStatus } from '@prisma/client';
 import { getPrismaContext, hasPrismaContext } from '../../core/prisma-context.js';
-import { extractTextFromContent } from '../utils.js';
+import { extractTextFromContent, sanitizeLlmJson } from '../utils.js';
 import { createChapterReview } from './human-review.js';
 
 const MAX_REVISION_ATTEMPTS = 3;
@@ -171,7 +171,8 @@ async function validateSingleChapter(
       const jsonContent = codeBlockMatch ? codeBlockMatch[1].trim() : responseContent;
       const jsonMatch = jsonContent.match(/\{[\s\S]*\}/);
       if (jsonMatch) {
-        const parsed = JSON.parse(jsonMatch[0]);
+        const sanitized = sanitizeLlmJson(jsonMatch[0]);
+        const parsed = JSON.parse(sanitized);
         issues = parsed.issues || [];
         isPass = parsed.isPass ?? true;
       }

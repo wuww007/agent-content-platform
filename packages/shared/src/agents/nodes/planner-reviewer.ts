@@ -4,7 +4,7 @@ import { TutorialGenState } from '../state.js';
 import { logger } from '../../core/logger.js';
 import { outlineReviewSchema, OutlineReviewResult } from '../schemas/reviewer.js';
 import { getPrismaContext, hasPrismaContext } from '../../core/prisma-context.js';
-import { extractTextFromContent } from '../utils.js';
+import { extractTextFromContent, sanitizeLlmJson } from '../utils.js';
 import { GenerationStatus } from '@prisma/client';
 
 // 最大重试次数（仅用于统计，不再用于强制通过）
@@ -106,7 +106,8 @@ export async function plannerReviewerNode(
       const jsonContent = codeBlockMatch ? codeBlockMatch[1].trim() : content;
       const jsonMatch = jsonContent.match(/\{[\s\S]*\}/);
       if (jsonMatch) {
-        const parsed = JSON.parse(jsonMatch[0]);
+        const sanitized = sanitizeLlmJson(jsonMatch[0]);
+        const parsed = JSON.parse(sanitized);
         const validated = outlineReviewSchema.safeParse(parsed);
         if (validated.success) {
           reviewResult = validated.data;
