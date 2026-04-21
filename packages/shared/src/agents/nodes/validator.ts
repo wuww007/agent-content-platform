@@ -2,10 +2,9 @@ import { getModel } from '../../core/model-factory.js';
 import { validateChapterPrompt } from '../prompts/validator.js';
 import { TutorialGenState, ValidationIssueData } from '../state.js';
 import { logger } from '../../core/logger.js';
-import { GenerationStatus, ReviewStage, ChapterAIGenerationStatus, SectionStatus } from '@prisma/client';
+import { GenerationStatus, ChapterAIGenerationStatus, SectionStatus } from '@prisma/client';
 import { getPrismaContext, hasPrismaContext } from '../../core/prisma-context.js';
 import { extractTextFromContent, sanitizeLlmJson } from '../utils.js';
-import { createChapterReview } from './human-review.js';
 
 const MAX_REVISION_ATTEMPTS = 3;
 
@@ -121,10 +120,14 @@ export async function checkContentCompleteness(
   return issues;
 }
 
-export function shouldContinueValidating(state: TutorialGenState): 'revise' | 'finish' {
+export function shouldContinueValidating(state: TutorialGenState): 'revise' | 'finish' | 'generateExercises' {
   // 如果状态是 WRITING，说明需要修订
   if (state.status === GenerationStatus.WRITING) {
     return 'revise';
+  }
+  // 如果状态是 GENERATING_EXERCISES，说明需要生成练习题
+  if (state.status === GenerationStatus.GENERATING_EXERCISES) {
+    return 'generateExercises';
   }
   return 'finish';
 }
@@ -281,27 +284,9 @@ export async function validatorNode(
       );
     }
 
-    // 校验通过或超次数，创建审核记录并进入人工审核
-    const { mergedContent } = await mergeSectionsContent(currentChapter.id);
-    const sections = await getPrismaContext().section.findMany({
-      where: { chapterId: currentChapter.id },
-      orderBy: { order: 'asc' },
-    });
-    const review = await createChapterReview(
-      state.generationId,
-      state.currentChapterIndex,
-      currentChapter.title,
-      mergedContent,
-      currentChapter.id,
-      sections.map((s) => ({
-        id: s.id,
-        order: s.order,
-        title: s.title,
-        keyPoints: s.keyPoints,
-        status: s.status,
-        targetLength: s.targetLength,
-      }))
-    );
+    // 校验通过或超次数，跳到下一章（不再创建人工审核记录）
+    const nextChapterIndex = state.currentChapterIndex + 1;
+    const isLastChapter = nextChapterIndex >= chapters.length;
 
     await getPrismaContext().chapter.update({
       where: { id: currentChapter.id },
@@ -313,29 +298,31 @@ export async function validatorNode(
       data: { aiGenerationStatus: ChapterAIGenerationStatus.READY },
     });
 
-    await getPrismaContext().tutorialGeneration.update({
-      where: { id: state.generationId },
-      data: {
-        status: GenerationStatus.PENDING_REVIEW,
-        currentReviewStage: ReviewStage.CHAPTER_REVIEW,
-        currentReviewId: review.id,
-      },
-    });
+    if (isLastChapter) {
+      logger.info(
+        { chapter: currentChapter.title, generationId: state.generationId },
+        'Last chapter validated, moving to full validation'
+      );
+      return {
+        status: GenerationStatus.VALIDATING,
+        writingPhase: undefined,
+      };
+    }
 
     logger.info(
       {
         chapter: currentChapter.title,
-        reviewId: review.id,
+        nextChapterIndex,
         generationId: state.generationId,
       },
-      'Chapter auto-validation passed, pending human review'
+      'Chapter validated, moving to next chapter'
     );
 
     return {
-      status: GenerationStatus.PENDING_REVIEW,
-      currentReviewStage: ReviewStage.CHAPTER_REVIEW,
-      pendingReviewId: review.id,
+      status: GenerationStatus.WRITING,
+      currentChapterIndex: nextChapterIndex,
       writingPhase: undefined,
+      currentSectionIndex: undefined,
     };
   }
 
@@ -392,30 +379,22 @@ export async function validatorNode(
     };
   }
 
-  // 所有章节校验完成，创建最终练习审核记录
-  const review = await getPrismaContext().generationReview.create({
-    data: {
-      generationId: state.generationId,
-      stage: ReviewStage.EXERCISE_REVIEW,
-      reviewData: {
-        message: 'All chapters completed. Approve to finalize.',
-      },
-    },
-  });
+  // 所有章节校验完成，进入练习题生成阶段
+  logger.info(
+    { allPassed, hasErrorsToRevise, generationId: state.generationId },
+    'All chapters validated, moving to exercise generation'
+  );
 
-  await getPrismaContext().tutorialGeneration.update({
-    where: { id: state.generationId },
-    data: {
-      status: GenerationStatus.PENDING_REVIEW,
-      currentReviewStage: ReviewStage.EXERCISE_REVIEW,
-      currentReviewId: review.id,
-    },
-  });
+  if (hasErrorsToRevise) {
+    return {
+      status: GenerationStatus.WRITING,
+      revisionAttempts,
+    };
+  }
 
   return {
-    status: GenerationStatus.PENDING_REVIEW,
-    currentReviewStage: ReviewStage.EXERCISE_REVIEW,
-    pendingReviewId: review.id,
+    status: GenerationStatus.GENERATING_EXERCISES,
+    writingPhase: undefined,
     revisionAttempts,
   };
 }

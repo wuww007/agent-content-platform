@@ -11,6 +11,7 @@ import { plannerNode } from "./nodes/planner.js";
 import { writerNode, shouldContinueWriting } from "./nodes/writer.js";
 import { validatorNode, shouldContinueValidating } from "./nodes/validator.js";
 import { humanReviewNode } from "./nodes/human-review.js";
+import { exerciseGeneratorNode } from "./nodes/exercise-generator.js";
 import {
   plannerReviewerNode,
   shouldContinueReview,
@@ -102,6 +103,12 @@ export function routeAfterHumanReview(state: TutorialGenState): string {
     hasSchemes: !!state.proposedSchemes,
     hasSelectedScheme: !!state.selectedScheme,
   }, "routeAfterHumanReview called");
+
+  // 如果状态是 GENERATING_EXERCISES，路由到 exerciseGenerator（重新生成练习题）
+  if (state.status === GenerationStatus.GENERATING_EXERCISES) {
+    logger.info("Routing to exerciseGenerator (GENERATING_EXERCISES)");
+    return "exerciseGenerator";
+  }
 
   // 根据当前审核阶段决定下一步
   switch (state.currentReviewStage) {
@@ -238,6 +245,7 @@ export function createTutorialGraph(prisma: PrismaClient) {
     .addNode("plannerReviewer", plannerReviewerNode)
     .addNode("writer", writerNode)
     .addNode("validator", validatorNode)
+    .addNode("exerciseGenerator", exerciseGeneratorNode)
     .addNode("humanReview", humanReviewNode)
     .addEdge(START, "generateTopic")
     .addEdge("generateTopic", "requirementClarification")
@@ -262,7 +270,9 @@ export function createTutorialGraph(prisma: PrismaClient) {
     .addConditionalEdges("validator", shouldContinueValidating, {
       revise: "writer",
       finish: "humanReview",
-    });
+      generateExercises: "exerciseGenerator",
+    })
+    .addEdge("exerciseGenerator", "humanReview");
 
   return workflow.compile({ checkpointer });
 }

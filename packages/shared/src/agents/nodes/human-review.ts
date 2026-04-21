@@ -169,30 +169,10 @@ async function handleApprove(
       break;
 
     case ReviewStage.CHAPTER_REVIEW: {
-      // 检查是否还有下一章需要写
-      const chapters = await getPrismaContext().chapter.findMany({
-        where: { generationId: state.generationId },
-        orderBy: { order: 'asc' },
-      });
-
-      const nextChapterIndex = (state.currentChapterIndex || 0) + 1;
-
-      if (nextChapterIndex >= chapters.length) {
-        // 所有章节完成：将草稿内容发布到 publishedContent
-        await publishAllSections(state.generationId);
-        updateData.chaptersApproved = true;
-        nextStatus = GenerationStatus.GENERATING_EXERCISES;
-        if (chapters.length > 0) {
-          await getPrismaContext().course.update({
-            where: { id: chapters[0].courseId },
-            data: { aiGenerationStatus: ChapterAIGenerationStatus.READY },
-          });
-        }
-      } else {
-        // 还有下一章
-        updateData.currentChapterIndex = nextChapterIndex;
-        nextStatus = GenerationStatus.WRITING;
-      }
+      // 新流程中章节审核已跳过，此分支保留用于兼容性
+      await publishAllSections(state.generationId);
+      updateData.chaptersApproved = true;
+      nextStatus = GenerationStatus.GENERATING_EXERCISES;
       break;
     }
 

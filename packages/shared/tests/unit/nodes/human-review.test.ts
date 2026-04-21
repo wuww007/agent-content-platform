@@ -321,6 +321,7 @@ describe('humanReviewNode', () => {
       { id: 'ch-2', generationId: 'gen-1', order: 1, courseId: 'course-1' },
     ] as any);
 
+    prismaMock.section.findMany.mockResolvedValue([]);
     prismaMock.tutorialGeneration.update.mockResolvedValue({ id: 'gen-1' } as any);
 
     const result = await humanReviewNode({
@@ -328,8 +329,7 @@ describe('humanReviewNode', () => {
       currentChapterIndex: 0,
     } as TutorialGenState);
 
-    expect(result.status).toBe(GenerationStatus.WRITING);
-    expect(result.currentChapterIndex).toBe(1);
+    expect(result.status).toBe(GenerationStatus.GENERATING_EXERCISES);
   });
 
   it('should return REJECTED for REJECT action', async () => {

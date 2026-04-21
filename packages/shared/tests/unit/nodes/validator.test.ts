@@ -82,7 +82,7 @@ describe('validatorNode', () => {
 
       const result = await validatorNode(baseState);
 
-      expect(result.status).toBe(GenerationStatus.PENDING_REVIEW);
+      expect(result.status).toBe(GenerationStatus.GENERATING_EXERCISES);
     });
 
     it('应该获取搜索结果用于验证上下文', async () => {
@@ -186,7 +186,7 @@ describe('validatorNode', () => {
 
       // Since we can't easily mock the model.invoke in this architecture,
       // we verify the basic behavior: validation runs and returns appropriate status
-      expect(result.status).toBe(GenerationStatus.PENDING_REVIEW);
+      expect(result.status).toBe(GenerationStatus.GENERATING_EXERCISES);
     });
 
     it('解析失败时应使用空 issues 继续', async () => {
@@ -205,7 +205,7 @@ describe('validatorNode', () => {
 
       const result = await validatorNode(baseState);
 
-      expect(result.status).toBe(GenerationStatus.PENDING_REVIEW);
+      expect(result.status).toBe(GenerationStatus.GENERATING_EXERCISES);
     });
   });
 
@@ -262,7 +262,7 @@ describe('validatorNode', () => {
 
       const result = await validatorNode(state);
 
-      expect(result.status).toBe(GenerationStatus.PENDING_REVIEW);
+      expect(result.status).toBe(GenerationStatus.GENERATING_EXERCISES);
     });
 
     it('只有 warning 级别问题时也应返回修订状态', async () => {
@@ -281,7 +281,7 @@ describe('validatorNode', () => {
       const result = await validatorNode(baseState);
 
       // Only errors trigger revision, warnings don't
-      expect(result.status).toBe(GenerationStatus.PENDING_REVIEW);
+      expect(result.status).toBe(GenerationStatus.GENERATING_EXERCISES);
     });
 
     it('所有章节通过验证时应返回完成状态', async () => {
@@ -297,7 +297,7 @@ describe('validatorNode', () => {
 
       const result = await validatorNode(baseState);
 
-      expect(result.status).toBe(GenerationStatus.PENDING_REVIEW);
+      expect(result.status).toBe(GenerationStatus.GENERATING_EXERCISES);
     });
   });
 
@@ -331,7 +331,8 @@ describe('validatorNode', () => {
 
       const result = await validatorNode(state);
 
-      expect(result.status).toBe(GenerationStatus.PENDING_REVIEW);
+      expect(result.status).toBe(GenerationStatus.WRITING);
+      expect(result.currentChapterIndex).toBe(1);
       expect(prismaMock.course.update).toHaveBeenCalledWith({
         where: { id: mockCourseId },
         data: { aiGenerationStatus: 'READY' },
@@ -347,7 +348,7 @@ describe('validatorNode', () => {
 
       const result = await validatorNode(state);
 
-      expect(result.status).toBe(GenerationStatus.PENDING_REVIEW);
+      expect(result.status).toBe(GenerationStatus.VALIDATING);
       expect(prismaMock.course.update).toHaveBeenCalledWith({
         where: { id: mockCourseId },
         data: { aiGenerationStatus: 'READY' },
