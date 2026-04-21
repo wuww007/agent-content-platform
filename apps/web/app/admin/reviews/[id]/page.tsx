@@ -44,7 +44,7 @@ interface ChapterOutline {
 interface Exercise {
   id: string;
   question: string;
-  type: "single_choice" | "multiple_choice" | "fill_blank" | "code";
+  type: "single_choice" | "multiple_choice" | "fill_blank" | "code" | "short_answer";
   options?: string[];
   answer: string;
   explanation?: string;
