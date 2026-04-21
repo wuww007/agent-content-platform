@@ -210,16 +210,37 @@ function SectionAccordion({
   );
 }
 
-function renderMarkdownPreview(markdown: string): string {
-  if (!markdown) return "";
-  const escaped = markdown
+function escapeHtml(text: string): string {
+  return text
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
+}
 
-  const html = escaped
+function renderMarkdownPreview(markdown: string): string {
+  if (!markdown) return "";
+
+  const safeMarkdown = escapeHtml(markdown);
+
+  // Extract fenced code blocks first to preserve newlines inside them
+  const codeBlocks: string[] = [];
+  const withoutCodeBlocks = safeMarkdown.replace(
+    /```(\w+)?\n([\s\S]*?)```/g,
+    (_match, lang, code) => {
+      const placeholder = `__CODE_BLOCK_PLACEHOLDER_${codeBlocks.length}__`;
+      const safeLang = lang ? escapeHtml(lang) : "";
+      codeBlocks.push(
+        `<pre class="bg-gray-800 text-white p-3 rounded-lg overflow-x-auto my-3 text-xs"><code${
+          safeLang ? ` class="language-${safeLang}"` : ""
+        }>${code}</code></pre>`,
+      );
+      return placeholder;
+    },
+  );
+
+  let html = withoutCodeBlocks
     .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
     .replace(/`([^`]+)`/g, '<code class="bg-gray-200 px-1.5 py-0.5 rounded text-xs">$1</code>')
     .replace(/^### (.*$)/gim, '<h4 class="text-sm font-semibold mt-3 mb-1">$1</h4>')
@@ -229,6 +250,11 @@ function renderMarkdownPreview(markdown: string): string {
     .replace(/^(\d+)\. (.*$)/gim, '<li class="ml-3 list-decimal text-sm">$2</li>')
     .replace(/\n\n/g, "</p><p class='mb-2'>")
     .replace(/\n/g, "<br/>");
+
+  // Restore code blocks
+  codeBlocks.forEach((block, i) => {
+    html = html.replace(`__CODE_BLOCK_PLACEHOLDER_${i}__`, block);
+  });
 
   return `<p class='mb-2'>${html}</p>`;
 }
