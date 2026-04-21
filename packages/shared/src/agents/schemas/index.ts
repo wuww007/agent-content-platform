@@ -54,3 +54,6 @@ export type ChapterContentOutput = z.infer<typeof chapterContentSchema>;
 export type Section = z.infer<typeof sectionSchema>;
 export type ChapterSectionsOutline = z.infer<typeof chapterSectionsOutlineSchema>;
 export type SectionContent = z.infer<typeof sectionContentSchema>;
+
+// Re-export exercise schemas
+export * from './exercise.js';
