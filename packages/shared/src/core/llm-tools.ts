@@ -40,7 +40,7 @@ export function createSectionContinuationLLM() {
 }
 
 export function createExerciseGeneratorLLM() {
-  const model = createAnthropicClient({ temperature: 0.5, maxTokens: 8192 });
+  const model = createAnthropicClient({ temperature: 0.3, maxTokens: 8192 });
 
   return model.withStructuredOutput(sectionExercisesSchema, { method: "jsonMode" });
 }

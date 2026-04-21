@@ -33,6 +33,7 @@ describe('exerciseGeneratorNode', () => {
     topic: 'React',
     targetAudience: 'beginner',
     status: GenerationStatus.GENERATING_EXERCISES,
+    currentChapterIndex: 0,
     revisionAttempts: {},
   };
 
@@ -178,7 +179,7 @@ describe('exerciseGeneratorNode', () => {
     );
   });
 
-  it('should throw when LLM returns invalid exercise count', async () => {
+  it('should throw when LLM returns fewer than 3 exercises', async () => {
     prismaMock.exercise.count.mockResolvedValue(0);
     prismaMock.chapter.findMany.mockResolvedValue(mockChapters as any);
     prismaMock.exercise.deleteMany.mockResolvedValue({ count: 0 } as any);
@@ -187,7 +188,7 @@ describe('exerciseGeneratorNode', () => {
     mockInvoke.mockResolvedValue({ exercises: [{ type: 'quiz', question: 'Q1' }] });
 
     await expect(exerciseGeneratorNode(baseState)).rejects.toThrow(
-      'Invalid exercise generation result'
+      'generated only 1 exercises, minimum is 3'
     );
   });
 

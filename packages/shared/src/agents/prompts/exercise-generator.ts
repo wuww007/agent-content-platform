@@ -19,6 +19,8 @@ export function generateExercisesPrompt(params: {
 ## 小节内容
 ${params.content.slice(0, 8000)}
 
+> 注：以上内容可能已被截断至前 8000 字符，请基于已有内容出题。
+
 ## 生成要求
 
 1. **数量**: 恰好生成4道练习题，不多不少。

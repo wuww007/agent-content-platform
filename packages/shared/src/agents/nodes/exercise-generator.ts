@@ -67,50 +67,72 @@ export async function exerciseGeneratorNode(
     let globalExerciseOrder = 0;
 
     for (const chapter of chapters) {
-      // 同一章节内的 sections 并行生成，章节之间串行
-      const sectionResults = await Promise.all(
-        chapter.sections.map(async (section) => {
-          logger.info(
-            { generationId, chapter: chapter.title, section: section.title },
-            'Generating exercises for section'
-          );
+      // 同一章节内的 sections 分批并行，每批最多 3 个，避免过多并发 LLM 请求
+      const sections = chapter.sections;
+      const batchSize = 3;
+      const sectionResults: Array<{ chapter: typeof chapter; exercises: ExerciseItem[] }> = [];
 
-          const prompt = generateExercisesPrompt({
-            chapterOrder: chapter.order,
-            chapterTitle: chapter.title,
-            sectionOrder: section.order,
-            sectionTitle: section.title,
-            keyPoints: (section.keyPoints as string[]) || [],
-            content: section.content || '',
-          });
+      for (let i = 0; i < sections.length; i += batchSize) {
+        const batch = sections.slice(i, i + batchSize);
+        const batchResults = await Promise.all(
+          batch.map(async (section) => {
+            logger.info(
+              { generationId, chapter: chapter.title, section: section.title },
+              'Generating exercises for section'
+            );
 
-          let result: SectionExercises | null = null;
-          let attempts = 0;
+            const prompt = generateExercisesPrompt({
+              chapterOrder: chapter.order,
+              chapterTitle: chapter.title,
+              sectionOrder: section.order,
+              sectionTitle: section.title,
+              keyPoints: (section.keyPoints as string[]) || [],
+              content: section.content || '',
+            });
 
-          while (attempts <= MAX_RETRIES && !result) {
-            try {
-              result = (await exerciseLLM.invoke(prompt)) as SectionExercises;
-            } catch (error) {
-              attempts++;
-              logger.warn(
-                { err: error, generationId, chapter: chapter.title, section: section.title, attempt: attempts },
-                'Exercise generation failed, retrying'
-              );
-              if (attempts > MAX_RETRIES) {
-                throw new Error(
-                  `Failed to generate exercises for section "${section.title}" after ${MAX_RETRIES + 1} attempts`
+            let result: SectionExercises | null = null;
+            let attempts = 0;
+
+            while (attempts <= MAX_RETRIES && !result) {
+              try {
+                result = (await exerciseLLM.invoke(prompt)) as SectionExercises;
+              } catch (error) {
+                attempts++;
+                logger.warn(
+                  { err: error, generationId, chapter: chapter.title, section: section.title, attempt: attempts },
+                  'Exercise generation failed, retrying'
                 );
+                if (attempts > MAX_RETRIES) {
+                  throw new Error(
+                    `Failed to generate exercises for section "${section.title}" after ${MAX_RETRIES + 1} attempts`
+                  );
+                }
               }
             }
-          }
 
-          if (!result || !result.exercises || result.exercises.length !== 4) {
-            throw new Error(`Invalid exercise generation result for section "${section.title}"`);
-          }
+            if (!result || !result.exercises) {
+              throw new Error(`Invalid exercise generation result for section "${section.title}"`);
+            }
 
-          return { chapter, section, exercises: result.exercises };
-        })
-      );
+            // 接受 3-5 道，超过 4 道时截断并警告
+            const exercises = result.exercises;
+            if (exercises.length < 3) {
+              throw new Error(
+                `Section "${section.title}" generated only ${exercises.length} exercises, minimum is 3`
+              );
+            }
+            if (exercises.length > 4) {
+              logger.warn(
+                { generationId, section: section.title, count: exercises.length },
+                'Generated more than 4 exercises, truncating to 4'
+              );
+            }
+
+            return { chapter, exercises: exercises.slice(0, 4) };
+          })
+        );
+        sectionResults.push(...batchResults);
+      }
 
       // 保存到数据库（按顺序保存以保证 order 正确）
       for (const { chapter: ch, exercises } of sectionResults) {
