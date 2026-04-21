@@ -120,7 +120,7 @@ function isContentTruncated(
 export function extractContentFromTruncatedOutput(rawOutput: string): string | null {
   try {
     // 1. 从 markdown code block 中提取 JSON 文本
-    const jsonMatch = rawOutput.match(/```json\s*([\s\S]*?)(?:```|$)/);
+    const jsonMatch = rawOutput.match(/```json\s*([\s\S]*)(?:```|$)/);
     const jsonText = jsonMatch ? jsonMatch[1].trim() : rawOutput.trim();
 
     // 2. 定位 "content" 字段的值起始位置

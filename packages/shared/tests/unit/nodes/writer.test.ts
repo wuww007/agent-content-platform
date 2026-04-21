@@ -556,5 +556,15 @@ describe('writerNode', () => {
     it('空字符串返回 null', () => {
       expect(extractContentFromTruncatedOutput('')).toBeNull();
     });
+
+    it('content 内部包含 triple backtick 时应捕获到正确结尾', () => {
+      const raw = '```json\n{"content": "Some text\\n\\n```\\ncode\\n```\\n\\nMore text"}\n```';
+      expect(extractContentFromTruncatedOutput(raw)).toBe('Some text\n\n```\ncode\n```\n\nMore text');
+    });
+
+    it('无闭合 fence 时应捕获到末尾', () => {
+      const raw = '```json\n{"content": "No closing fence"}';
+      expect(extractContentFromTruncatedOutput(raw)).toBe('No closing fence');
+    });
   });
 });
