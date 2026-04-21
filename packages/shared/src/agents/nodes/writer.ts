@@ -707,9 +707,10 @@ export async function expandSection(
       const result = (await sectionContentLLM.invoke(prompt)) as SectionContent;
       content = result.content;
     } catch (invokeError) {
-      // 解析失败时尝试从原始 LLM 输出中提取已生成的内容（应对 maxTokens 截断）
+      // 解析失败时尝试从原始 LLM 输出中提取已生成的内容（应对 maxTokens 截断或格式偏差）
       const rawOutput = (invokeError as { llmOutput?: string }).llmOutput;
       if (rawOutput) {
+        // 先尝试从截断的 JSON 中提取
         const extracted = extractContentFromTruncatedOutput(rawOutput);
         if (extracted && extracted.length >= 100) {
           logger.warn(
@@ -722,7 +723,22 @@ export async function expandSection(
           );
           content = extracted;
         } else {
-          throw invokeError;
+          const trimmed = rawOutput.trimStart();
+          // 初始展开阈值 >=100（内容通常较长），续写阈值 >=50（片段较短）
+          if (trimmed.length >= 100 && trimmed.match(/^#{1,6}\s/)) {
+            // LLM 直接输出了 Markdown 而非 JSON，直接使用
+            logger.warn(
+              {
+                section: currentSection.title,
+                rawLength: rawOutput.length,
+                generationId: state.generationId,
+              },
+              'LLM returned markdown instead of JSON, using raw output as content'
+            );
+            content = trimmed;
+          } else {
+            throw invokeError;
+          }
         }
       } else {
         throw invokeError;
@@ -783,7 +799,20 @@ export async function expandSection(
             );
             continuationContent = extracted;
           } else {
-            throw continuationError;
+            const trimmed = rawOutput.trimStart();
+            if (trimmed.length >= 50 && trimmed.match(/^#{1,6}\s/)) {
+              logger.warn(
+                {
+                  section: currentSection.title,
+                  rawLength: rawOutput.length,
+                  generationId: state.generationId,
+                },
+                'LLM returned markdown instead of JSON for continuation, using raw output'
+              );
+              continuationContent = trimmed;
+            } else {
+              throw continuationError;
+            }
           }
         } else {
           throw continuationError;
