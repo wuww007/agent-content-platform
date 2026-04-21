@@ -3,6 +3,7 @@ import {
   chapterContentSchema,
   chapterSectionsOutlineSchema,
   sectionContentSchema,
+  sectionExercisesSchema,
 } from '../agents/schemas/index.js';
 import { createAnthropicClient } from './anthropic-client.js';
 
@@ -36,4 +37,10 @@ export function createSectionContinuationLLM() {
   const model = createAnthropicClient({ temperature: 0.3, maxTokens: 8192 });
 
   return model.withStructuredOutput(sectionContentSchema, { method: "jsonMode" });
+}
+
+export function createExerciseGeneratorLLM() {
+  const model = createAnthropicClient({ temperature: 0.5, maxTokens: 8192 });
+
+  return model.withStructuredOutput(sectionExercisesSchema, { method: "jsonMode" });
 }
