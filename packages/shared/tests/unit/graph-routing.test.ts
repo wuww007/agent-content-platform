@@ -5,6 +5,7 @@ import {
   routeAfterClarification,
   routeAfterHumanReview,
 } from '../../src/agents/graph.js';
+import { shouldContinueValidating } from '../../src/agents/nodes/validator.js';
 import { END } from '@langchain/langgraph';
 
 describe('Graph Routing Functions', () => {
@@ -42,7 +43,29 @@ describe('Graph Routing Functions', () => {
     });
   });
 
+  describe('shouldContinueValidating', () => {
+    it('should route to writer when status is WRITING', () => {
+      const state = { status: GenerationStatus.WRITING } as any;
+      expect(shouldContinueValidating(state)).toBe('revise');
+    });
+
+    it('should route to exerciseGenerator when status is GENERATING_EXERCISES', () => {
+      const state = { status: GenerationStatus.GENERATING_EXERCISES } as any;
+      expect(shouldContinueValidating(state)).toBe('generateExercises');
+    });
+
+    it('should route to finish (humanReview) by default', () => {
+      const state = { status: GenerationStatus.VALIDATING } as any;
+      expect(shouldContinueValidating(state)).toBe('finish');
+    });
+  });
+
   describe('routeAfterHumanReview', () => {
+    it('should route to exerciseGenerator when status is GENERATING_EXERCISES', () => {
+      const state = { status: GenerationStatus.GENERATING_EXERCISES } as any;
+      expect(routeAfterHumanReview(state)).toBe('exerciseGenerator');
+    });
+
     it('should route to planner from RESEARCH_REVIEW', () => {
       const state = { currentReviewStage: ReviewStage.RESEARCH_REVIEW } as any;
       expect(routeAfterHumanReview(state)).toBe('planner');
