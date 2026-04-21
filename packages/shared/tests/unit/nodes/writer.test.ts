@@ -108,6 +108,7 @@ describe('writerNode', () => {
   beforeEach(() => {
     resetPrismaMock();
     setPrismaContext(prismaMock as any);
+    prismaMock.chapter.updateMany.mockResolvedValue({ count: 0 } as any);
   });
 
   describe('shouldContinueWriting', () => {
@@ -225,6 +226,66 @@ describe('writerNode', () => {
       prismaMock.searchResult.findMany.mockResolvedValue([]);
 
       const result = await writerNode(baseState);
+
+      expect(result.writingPhase).toBe('expanding');
+      expect(result.currentSectionIndex).toBe(0);
+    });
+
+    it('恢复时应清理非当前章节的 GENERATING 状态', async () => {
+      prismaMock.chapter.findMany.mockResolvedValue([
+        { id: 'ch-1', order: 0, aiGenerationStatus: ChapterAIGenerationStatus.GENERATING },
+        { id: 'ch-2', order: 1, aiGenerationStatus: ChapterAIGenerationStatus.GENERATING },
+      ] as any);
+      prismaMock.section.findMany.mockResolvedValue([]);
+      prismaMock.section.createMany.mockResolvedValue({ count: 3 } as any);
+      prismaMock.searchResult.findMany.mockResolvedValue([]);
+      prismaMock.chapter.updateMany.mockResolvedValue({ count: 1 } as any);
+
+      const state = { ...baseState, currentChapterIndex: 1 };
+      await writerNode(state);
+
+      expect(prismaMock.chapter.updateMany).toHaveBeenCalledWith({
+        where: {
+          generationId: mockGenerationId,
+          id: { not: 'ch-2' },
+          aiGenerationStatus: ChapterAIGenerationStatus.GENERATING,
+        },
+        data: { aiGenerationStatus: ChapterAIGenerationStatus.OUTLINE },
+      });
+    });
+
+    it('当前章节的 GENERATING 状态不应被清理', async () => {
+      prismaMock.chapter.findMany.mockResolvedValue([
+        { id: 'ch-1', order: 0, aiGenerationStatus: ChapterAIGenerationStatus.GENERATING },
+      ] as any);
+      prismaMock.section.findMany.mockResolvedValue([]);
+      prismaMock.section.createMany.mockResolvedValue({ count: 2 } as any);
+      prismaMock.searchResult.findMany.mockResolvedValue([]);
+
+      const state = { ...baseState, currentChapterIndex: 0 };
+      await writerNode(state);
+
+      expect(prismaMock.chapter.updateMany).toHaveBeenCalledWith({
+        where: {
+          generationId: mockGenerationId,
+          id: { not: 'ch-1' },
+          aiGenerationStatus: ChapterAIGenerationStatus.GENERATING,
+        },
+        data: { aiGenerationStatus: ChapterAIGenerationStatus.OUTLINE },
+      });
+    });
+
+    it('updateMany 失败时不应中断写作流程', async () => {
+      prismaMock.chapter.findMany.mockResolvedValue([
+        { id: 'ch-1', order: 0, aiGenerationStatus: ChapterAIGenerationStatus.GENERATING },
+      ] as any);
+      prismaMock.chapter.updateMany.mockRejectedValue(new Error('DB timeout'));
+      prismaMock.section.findMany.mockResolvedValue([]);
+      prismaMock.section.createMany.mockResolvedValue({ count: 2 } as any);
+      prismaMock.searchResult.findMany.mockResolvedValue([]);
+
+      const state = { ...baseState, currentChapterIndex: 0 };
+      const result = await writerNode(state);
 
       expect(result.writingPhase).toBe('expanding');
       expect(result.currentSectionIndex).toBe(0);

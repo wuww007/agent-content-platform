@@ -297,6 +297,31 @@ export async function writerNode(
 
   const currentChapter = chapters[state.currentChapterIndex];
 
+  // 清理历史残留的"生成中"标记，保持数据库状态与 checkpoint 严格一致
+  try {
+    const cleaned = await getPrismaContext().chapter.updateMany({
+      where: {
+        generationId: state.generationId,
+        id: { not: currentChapter.id },
+        aiGenerationStatus: ChapterAIGenerationStatus.GENERATING,
+      },
+      data: {
+        aiGenerationStatus: ChapterAIGenerationStatus.OUTLINE,
+      },
+    });
+    if (cleaned.count > 0) {
+      logger.info(
+        { generationId: state.generationId, count: cleaned.count, currentChapterIndex: state.currentChapterIndex },
+        'Cleaned up stale GENERATING chapter status'
+      );
+    }
+  } catch (err) {
+    logger.error(
+      { err, generationId: state.generationId },
+      'Failed to clean up stale GENERATING status, continuing'
+    );
+  }
+
   logger.info(
     {
       chapter: currentChapter.title,

@@ -35,7 +35,7 @@ export const chapterContentSchema = z.object({
 export const sectionSchema = z.object({
   id: z.string().min(1).describe('小节唯一标识'),
   title: z.string().min(1).max(200).describe('小节标题'),
-  keyPoints: z.array(z.string()).min(1).max(5).describe('小节要点列表'),
+  keyPoints: z.array(z.string()).min(1).max(8).describe('小节要点列表'),
   targetLength: z.number().int().min(300).max(1000).describe('目标字数'),
 });
 
