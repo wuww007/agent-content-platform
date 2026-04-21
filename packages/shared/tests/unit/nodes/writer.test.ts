@@ -25,7 +25,7 @@ const mockResponses = vi.hoisted(() => ({
   sectionContinuation: {
     content: 'This is the continuation content that completes the truncated section. '.repeat(15),
   },
-}));
+})) as { sectionContent: any; sectionContinuation: any };
 
 // Mock dependencies - sections must have at least 3 per schema
 vi.mock('../../../src/core/llm-tools.js', () => ({

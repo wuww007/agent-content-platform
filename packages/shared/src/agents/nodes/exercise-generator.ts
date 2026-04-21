@@ -67,56 +67,63 @@ export async function exerciseGeneratorNode(
     let globalExerciseOrder = 0;
 
     for (const chapter of chapters) {
-      for (const section of chapter.sections) {
-        logger.info(
-          { generationId, chapter: chapter.title, section: section.title },
-          'Generating exercises for section'
-        );
+      // 同一章节内的 sections 并行生成，章节之间串行
+      const sectionResults = await Promise.all(
+        chapter.sections.map(async (section) => {
+          logger.info(
+            { generationId, chapter: chapter.title, section: section.title },
+            'Generating exercises for section'
+          );
 
-        const prompt = generateExercisesPrompt({
-          chapterOrder: chapter.order,
-          chapterTitle: chapter.title,
-          sectionOrder: section.order,
-          sectionTitle: section.title,
-          keyPoints: (section.keyPoints as string[]) || [],
-          content: section.content || '',
-        });
+          const prompt = generateExercisesPrompt({
+            chapterOrder: chapter.order,
+            chapterTitle: chapter.title,
+            sectionOrder: section.order,
+            sectionTitle: section.title,
+            keyPoints: (section.keyPoints as string[]) || [],
+            content: section.content || '',
+          });
 
-        let result: SectionExercises | null = null;
-        let attempts = 0;
+          let result: SectionExercises | null = null;
+          let attempts = 0;
 
-        while (attempts <= MAX_RETRIES && !result) {
-          try {
-            result = (await exerciseLLM.invoke(prompt)) as SectionExercises;
-          } catch (error) {
-            attempts++;
-            logger.warn(
-              { err: error, generationId, chapter: chapter.title, section: section.title, attempt: attempts },
-              'Exercise generation failed, retrying'
-            );
-            if (attempts > MAX_RETRIES) {
-              throw new Error(
-                `Failed to generate exercises for section "${section.title}" after ${MAX_RETRIES + 1} attempts`
+          while (attempts <= MAX_RETRIES && !result) {
+            try {
+              result = (await exerciseLLM.invoke(prompt)) as SectionExercises;
+            } catch (error) {
+              attempts++;
+              logger.warn(
+                { err: error, generationId, chapter: chapter.title, section: section.title, attempt: attempts },
+                'Exercise generation failed, retrying'
               );
+              if (attempts > MAX_RETRIES) {
+                throw new Error(
+                  `Failed to generate exercises for section "${section.title}" after ${MAX_RETRIES + 1} attempts`
+                );
+              }
             }
           }
-        }
 
-        if (!result || !result.exercises || result.exercises.length !== 4) {
-          throw new Error(`Invalid exercise generation result for section "${section.title}"`);
-        }
+          if (!result || !result.exercises || result.exercises.length !== 4) {
+            throw new Error(`Invalid exercise generation result for section "${section.title}"`);
+          }
 
-        // 保存到数据库
-        for (const exercise of result.exercises) {
+          return { chapter, section, exercises: result.exercises };
+        })
+      );
+
+      // 保存到数据库（按顺序保存以保证 order 正确）
+      for (const { chapter: ch, exercises } of sectionResults) {
+        for (const exercise of exercises) {
           const exerciseRecord = await saveExercise(prisma, {
-            chapterId: chapter.id,
+            chapterId: ch.id,
             generationId,
             order: globalExerciseOrder++,
             exercise,
           });
 
           // 格式化为前端展示格式
-          const formatted = formatExerciseForReview(exercise, exerciseRecord.id, chapter);
+          const formatted = formatExerciseForReview(exercise, exerciseRecord.id, ch);
           allExercises.push(formatted);
         }
       }
@@ -156,6 +163,9 @@ export async function exerciseGeneratorNode(
     };
   } catch (error) {
     logger.error({ err: error, generationId }, 'Exercise generation failed');
+
+    // 清理已保存的部分数据，避免残留
+    await prisma.exercise.deleteMany({ where: { generationId } });
 
     // 将 generation 标记为 FAILED
     await prisma.tutorialGeneration.update({

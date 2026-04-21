@@ -385,13 +385,6 @@ export async function validatorNode(
     'All chapters validated, moving to exercise generation'
   );
 
-  if (hasErrorsToRevise) {
-    return {
-      status: GenerationStatus.WRITING,
-      revisionAttempts,
-    };
-  }
-
   return {
     status: GenerationStatus.GENERATING_EXERCISES,
     writingPhase: undefined,
