@@ -1,0 +1,181 @@
+{
+  "version": "2.11",
+  "children": [
+    {
+      "type": "frame",
+      "id": "luBQT",
+      "x": 0,
+      "y": 0,
+      "name": "03c - 管理员-章节审核",
+      "width": 1280,
+      "height": 1000,
+      "fill": "#f8fafc",
+      "layout": "vertical",
+      "children": [
+        {
+          "type": "text",
+          "id": "Reim7",
+          "fill": "#6b7280",
+          "content": "← 返回",
+          "fontFamily": "Inter",
+          "fontSize": 14,
+          "fontWeight": "normal"
+        },
+        {
+          "type": "text",
+          "id": "BlYQ5",
+          "fill": "#1e293b",
+          "content": "章节审核 - React 教程",
+          "fontFamily": "Inter",
+          "fontSize": 16,
+          "fontWeight": "600"
+        },
+        {
+          "type": "text",
+          "id": "Wv1Rb",
+          "fill": "#d97706",
+          "content": "章节 3/5",
+          "fontFamily": "Inter",
+          "fontSize": 12,
+          "fontWeight": "normal"
+        },
+        {
+          "type": "frame",
+          "id": "TMCXU",
+          "name": "content",
+          "width": "fill_container",
+          "fill": "#ffffff",
+          "cornerRadius": 12,
+          "effect": {
+            "type": "shadow",
+            "shadowType": "outer",
+            "color": "#00000010",
+            "offset": {
+              "x": 0,
+              "y": 1
+            },
+            "blur": 3
+          },
+          "layout": "vertical",
+          "gap": 16,
+          "padding": 24,
+          "children": [
+            {
+              "type": "text",
+              "id": "BZSVz",
+              "fill": "#1e293b",
+              "content": "第 3 章：React Hooks 详解",
+              "fontFamily": "Inter",
+              "fontSize": 16,
+              "fontWeight": "600"
+            },
+            {
+              "type": "text",
+              "id": "v9InK",
+              "fill": "#4b5563",
+              "content": "Hooks 是 React 16.8 引入的新特性...",
+              "fontFamily": "Inter",
+              "fontSize": 14,
+              "fontWeight": "normal"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "Qgw8X",
+          "name": "comment",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 8,
+          "padding": 24,
+          "children": [
+            {
+              "type": "text",
+              "id": "Px06D",
+              "fill": "#374151",
+              "content": "审核意见",
+              "fontFamily": "Inter",
+              "fontSize": 13,
+              "fontWeight": "500"
+            },
+            {
+              "type": "frame",
+              "id": "tKmNp",
+              "width": "fill_container",
+              "height": 80,
+              "cornerRadius": 8,
+              "stroke": {
+                "align": "inside",
+                "thickness": 1,
+                "fill": "#d1d5db"
+              },
+              "layout": "vertical",
+              "padding": 12
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "7sNQn",
+          "name": "actions",
+          "width": "fill_container",
+          "gap": 12,
+          "padding": 24,
+          "justifyContent": "end",
+          "children": [
+            {
+              "type": "frame",
+              "id": "dm0aF",
+              "name": "reject",
+              "height": 44,
+              "fill": "#ef4444",
+              "cornerRadius": 8,
+              "gap": 8,
+              "padding": [
+                10,
+                20
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "Y7wHX",
+                  "fill": "#ffffff",
+                  "content": "拒绝",
+                  "fontFamily": "Inter",
+                  "fontSize": 14,
+                  "fontWeight": "500"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "sRsBy",
+              "name": "approve",
+              "height": 44,
+              "fill": "#22c55e",
+              "cornerRadius": 8,
+              "gap": 8,
+              "padding": [
+                10,
+                24
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "5X0wU",
+                  "fill": "#ffffff",
+                  "content": "通过",
+                  "fontFamily": "Inter",
+                  "fontSize": 14,
+                  "fontWeight": "600"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
