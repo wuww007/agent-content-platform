@@ -16,12 +16,15 @@ export function createGLMClient(options: GLMClientOptions = {}): ChatOpenAI {
   } = options;
 
   return new ChatOpenAI({
-    model: 'glm-4-7b-flash',
+    model: '/home/wuww5511/models/cyankiwi/GLM-4___7-Flash-AWQ-4bit',
     apiKey: 'dummy',
     temperature,
     maxTokens,
     configuration: {
       baseURL: 'http://wuww:8000/v1',
+    },
+    modelKwargs: {
+      thinking_disabled: true,
     },
   });
 }
