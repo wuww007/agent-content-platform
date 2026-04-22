@@ -22,9 +22,11 @@ export async function DELETE(
     // Cascade delete: use transaction to delete all related data
     await prisma.$transaction([
       // Delete associated Course (will cascade to Chapter, Section, Exercise)
-      prisma.course.deleteMany({
-        where: { generationId: id },
-      }),
+      ...(generation.courseId ? [
+        prisma.course.delete({
+          where: { id: generation.courseId },
+        })
+      ] : []),
       // Delete SearchResult
       prisma.searchResult.deleteMany({
         where: { generationId: id },
