@@ -19,16 +19,31 @@ export async function DELETE(
       );
     }
 
-    if (generation.status !== 'FAILED') {
-      return NextResponse.json(
-        { error: '只能删除失败的任务' },
-        { status: 400 }
-      );
-    }
-
-    await prisma.tutorialGeneration.delete({
-      where: { id },
-    });
+    // Cascade delete: use transaction to delete all related data
+    await prisma.$transaction([
+      // Delete associated Course (will cascade to Chapter, Section, Exercise)
+      prisma.course.deleteMany({
+        where: { generationId: id },
+      }),
+      // Delete SearchResult
+      prisma.searchResult.deleteMany({
+        where: { generationId: id },
+      }),
+      // Delete GenerationReview
+      prisma.generationReview.deleteMany({
+        where: { generationId: id },
+      }),
+      // Delete LangGraphCheckpoint (via threadId)
+      ...(generation.threadId ? [
+        prisma.langGraphCheckpoint.deleteMany({
+          where: { threadId: generation.threadId },
+        })
+      ] : []),
+      // Delete TutorialGeneration itself
+      prisma.tutorialGeneration.delete({
+        where: { id },
+      }),
+    ]);
 
     return NextResponse.json({ success: true });
   } catch (error) {
