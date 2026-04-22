@@ -1,0 +1,757 @@
+{
+  "version": "2.11",
+  "children": [
+    {
+      "type": "frame",
+      "id": "page_root",
+      "x": 0,
+      "y": 0,
+      "name": "04 - 教程详情",
+      "width": 1280,
+      "height": 900,
+      "fill": "#f8fafc",
+      "layout": "vertical",
+      "children": [
+        {
+          "type": "frame",
+          "id": "header",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 8,
+          "padding": 24,
+          "children": [
+            {
+              "type": "frame",
+              "id": "back_link",
+              "name": "backLink",
+              "gap": 4,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "back_arrow",
+                  "fill": "#3b82f6",
+                  "content": "<",
+                  "fontFamily": "Inter",
+                  "fontSize": 16,
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "text",
+                  "id": "back_text",
+                  "fill": "#3b82f6",
+                  "content": "返回我的课程",
+                  "fontFamily": "Inter",
+                  "fontSize": 14,
+                  "fontWeight": "500"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "course_title",
+              "fill": "#1e293b",
+              "content": "React 前端开发实战课程",
+              "fontFamily": "Inter",
+              "fontSize": 28,
+              "fontWeight": "700"
+            },
+            {
+              "type": "text",
+              "id": "course_description",
+              "fill": "#6b7280",
+              "content": "本课程涵盖 React 核心概念、Hooks、状态管理、路由配置及实战项目开发，适合有一定前端基础的开发者。",
+              "fontFamily": "Inter",
+              "fontSize": 15,
+              "fontWeight": "normal",
+              "lineHeight": 1.6
+            },
+            {
+              "type": "frame",
+              "id": "meta_row",
+              "name": "metaRow",
+              "gap": 16,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "created_date",
+                  "name": "dateBadge",
+                  "fill": "#f1f5f9",
+                  "cornerRadius": 6,
+                  "padding": [4, 10],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "date_text",
+                      "fill": "#64748b",
+                      "content": "创建于 2024-01-15",
+                      "fontFamily": "Inter",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "total_time",
+                  "name": "timeBadge",
+                  "fill": "#f1f5f9",
+                  "cornerRadius": 6,
+                  "padding": [4, 10],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "time_text",
+                      "fill": "#64748b",
+                      "content": "预计总时长 8 小时",
+                      "fontFamily": "Inter",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "divider_1",
+          "name": "divider",
+          "width": "fill_container",
+          "height": 1,
+          "fill": "#e5e7eb"
+        },
+        {
+          "type": "frame",
+          "id": "chapter_list",
+          "name": "chapterList",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 16,
+          "padding": 24,
+          "children": [
+            {
+              "type": "text",
+              "id": "chapter_list_title",
+              "fill": "#1e293b",
+              "content": "课程章节",
+              "fontFamily": "Inter",
+              "fontSize": 18,
+              "fontWeight": "600"
+            },
+            {
+              "type": "frame",
+              "id": "chapter_cards",
+              "name": "chapterCards",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 12,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "chapter_card_1",
+                  "name": "chapterCard",
+                  "width": "fill_container",
+                  "fill": "#ffffff",
+                  "cornerRadius": 12,
+                  "stroke": {
+                    "align": "inside",
+                    "thickness": 1,
+                    "fill": "#e5e7eb"
+                  },
+                  "layout": "vertical",
+                  "gap": 12,
+                  "padding": 20,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "chapter_header_1",
+                      "name": "chapterHeader",
+                      "width": "fill_container",
+                      "justifyContent": "space_between",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "chapter_num_1",
+                          "name": "chapterNum",
+                          "width": 32,
+                          "height": 32,
+                          "fill": "#2563eb",
+                          "cornerRadius": 16,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "chapter_num_text_1",
+                              "fill": "#ffffff",
+                              "content": "1",
+                              "fontFamily": "Inter",
+                              "fontSize": 14,
+                              "fontWeight": "600"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "chapter_title_1",
+                          "fill": "#1e293b",
+                          "content": "React 基础入门",
+                          "fontFamily": "Inter",
+                          "fontSize": 16,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "difficulty_badge_1",
+                          "name": "difficultyBadge",
+                          "fill": "#dcfce7",
+                          "cornerRadius": 12,
+                          "padding": [4, 10],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "difficulty_text_1",
+                              "fill": "#16a34a",
+                              "content": "入门",
+                              "fontFamily": "Inter",
+                              "fontSize": 12,
+                              "fontWeight": "500"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "chapter_desc_1",
+                      "fill": "#6b7280",
+                      "content": "学习 JSX、组件创建、Props 和 State 的基本概念。",
+                      "fontFamily": "Inter",
+                      "fontSize": 13,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "chapter_meta_1",
+                      "name": "chapterMeta",
+                      "gap": 12,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "time_badge_1",
+                          "name": "timeBadge",
+                          "gap": 4,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "clock_icon_1",
+                              "fill": "#9ca3af",
+                              "content": "⏱",
+                              "fontFamily": "Inter",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "text",
+                              "id": "time_value_1",
+                              "fill": "#9ca3af",
+                              "content": "45 分钟",
+                              "fontFamily": "Inter",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "sections_count_1",
+                          "fill": "#9ca3af",
+                          "content": "3 个小节",
+                          "fontFamily": "Inter",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "accordion_1",
+                      "name": "accordion",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 8,
+                      "padding": [12, 0, 0, 0],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "accordion_header_1",
+                          "name": "accordionHeader",
+                          "gap": 4,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "expand_icon_1",
+                              "fill": "#3b82f6",
+                              "content": "▼",
+                              "fontFamily": "Inter",
+                              "fontSize": 10,
+                              "fontWeight": "600"
+                            },
+                            {
+                              "type": "text",
+                              "id": "expand_text_1",
+                              "fill": "#3b82f6",
+                              "content": "展开小节预览",
+                              "fontFamily": "Inter",
+                              "fontSize": 13,
+                              "fontWeight": "500"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "sections_preview_1",
+                          "name": "sectionsPreview",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 8,
+                          "padding": [8, 0, 0, 16],
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "section_item_1_1",
+                              "name": "sectionItem",
+                              "width": "fill_container",
+                              "fill": "#f8fafc",
+                              "cornerRadius": 6,
+                              "padding": 12,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "section_title_1_1",
+                                  "fill": "#1e293b",
+                                  "content": "1.1 JSX 语法入门",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 13,
+                                  "fontWeight": "500"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "section_points_1_1",
+                                  "fill": "#6b7280",
+                                  "content": "• JSX 基本语法\n• 表达式嵌入\n• 条件渲染",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal",
+                                  "lineHeight": 1.5
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "section_item_1_2",
+                              "name": "sectionItem",
+                              "width": "fill_container",
+                              "fill": "#f8fafc",
+                              "cornerRadius": 6,
+                              "padding": 12,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "section_title_1_2",
+                                  "fill": "#1e293b",
+                                  "content": "1.2 组件与 Props",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 13,
+                                  "fontWeight": "500"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "section_points_1_2",
+                                  "fill": "#6b7280",
+                                  "content": "• 函数组件定义\n• Props 传递\n• 默认 Props",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal",
+                                  "lineHeight": 1.5
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "chapter_action_1",
+                      "name": "chapterAction",
+                      "width": "fill_container",
+                      "justifyContent": "flex_end",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "start_btn_1",
+                          "name": "startBtn",
+                          "height": 36,
+                          "fill": "#2563eb",
+                          "cornerRadius": 6,
+                          "padding": [8, 16],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "start_btn_text_1",
+                              "fill": "#ffffff",
+                              "content": "开始学习",
+                              "fontFamily": "Inter",
+                              "fontSize": 14,
+                              "fontWeight": "500"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "chapter_card_2",
+                  "name": "chapterCard",
+                  "width": "fill_container",
+                  "fill": "#ffffff",
+                  "cornerRadius": 12,
+                  "stroke": {
+                    "align": "inside",
+                    "thickness": 1,
+                    "fill": "#e5e7eb"
+                  },
+                  "layout": "vertical",
+                  "gap": 12,
+                  "padding": 20,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "chapter_header_2",
+                      "name": "chapterHeader",
+                      "width": "fill_container",
+                      "justifyContent": "space_between",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "chapter_num_2",
+                          "name": "chapterNum",
+                          "width": 32,
+                          "height": 32,
+                          "fill": "#2563eb",
+                          "cornerRadius": 16,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "chapter_num_text_2",
+                              "fill": "#ffffff",
+                              "content": "2",
+                              "fontFamily": "Inter",
+                              "fontSize": 14,
+                              "fontWeight": "600"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "chapter_title_2",
+                          "fill": "#1e293b",
+                          "content": "React Hooks 深入",
+                          "fontFamily": "Inter",
+                          "fontSize": 16,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "difficulty_badge_2",
+                          "name": "difficultyBadge",
+                          "fill": "#fef3c7",
+                          "cornerRadius": 12,
+                          "padding": [4, 10],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "difficulty_text_2",
+                              "fill": "#d97706",
+                              "content": "进阶",
+                              "fontFamily": "Inter",
+                              "fontSize": 12,
+                              "fontWeight": "500"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "chapter_desc_2",
+                      "fill": "#6b7280",
+                      "content": "深入理解 useState、useEffect、useContext 等常用 Hooks 的使用场景和最佳实践。",
+                      "fontFamily": "Inter",
+                      "fontSize": 13,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "chapter_meta_2",
+                      "name": "chapterMeta",
+                      "gap": 12,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "time_badge_2",
+                          "name": "timeBadge",
+                          "gap": 4,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "clock_icon_2",
+                              "fill": "#9ca3af",
+                              "content": "⏱",
+                              "fontFamily": "Inter",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "text",
+                              "id": "time_value_2",
+                              "fill": "#9ca3af",
+                              "content": "90 分钟",
+                              "fontFamily": "Inter",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "sections_count_2",
+                          "fill": "#9ca3af",
+                          "content": "4 个小节",
+                          "fontFamily": "Inter",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "chapter_action_2",
+                      "name": "chapterAction",
+                      "width": "fill_container",
+                      "justifyContent": "flex_end",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "start_btn_2",
+                          "name": "startBtn",
+                          "height": 36,
+                          "fill": "#2563eb",
+                          "cornerRadius": 6,
+                          "padding": [8, 16],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "start_btn_text_2",
+                              "fill": "#ffffff",
+                              "content": "开始学习",
+                              "fontFamily": "Inter",
+                              "fontSize": 14,
+                              "fontWeight": "500"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "chapter_card_3",
+                  "name": "chapterCard",
+                  "width": "fill_container",
+                  "fill": "#ffffff",
+                  "cornerRadius": 12,
+                  "stroke": {
+                    "align": "inside",
+                    "thickness": 1,
+                    "fill": "#e5e7eb"
+                  },
+                  "layout": "vertical",
+                  "gap": 12,
+                  "padding": 20,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "chapter_header_3",
+                      "name": "chapterHeader",
+                      "width": "fill_container",
+                      "justifyContent": "space_between",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "chapter_num_3",
+                          "name": "chapterNum",
+                          "width": 32,
+                          "height": 32,
+                          "fill": "#2563eb",
+                          "cornerRadius": 16,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "chapter_num_text_3",
+                              "fill": "#ffffff",
+                              "content": "3",
+                              "fontFamily": "Inter",
+                              "fontSize": 14,
+                              "fontWeight": "600"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "chapter_title_3",
+                          "fill": "#1e293b",
+                          "content": "状态管理与路由",
+                          "fontFamily": "Inter",
+                          "fontSize": 16,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "difficulty_badge_3",
+                          "name": "difficultyBadge",
+                          "fill": "#fce7f3",
+                          "cornerRadius": 12,
+                          "padding": [4, 10],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "difficulty_text_3",
+                              "fill": "#db2777",
+                              "content": "高级",
+                              "fontFamily": "Inter",
+                              "fontSize": 12,
+                              "fontWeight": "500"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "chapter_desc_3",
+                      "fill": "#6b7280",
+                      "content": "学习 React Router 路由配置，以及 Context API 和 Redux 状态管理方案。",
+                      "fontFamily": "Inter",
+                      "fontSize": 13,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "chapter_meta_3",
+                      "name": "chapterMeta",
+                      "gap": 12,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "time_badge_3",
+                          "name": "timeBadge",
+                          "gap": 4,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "clock_icon_3",
+                              "fill": "#9ca3af",
+                              "content": "⏱",
+                              "fontFamily": "Inter",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "text",
+                              "id": "time_value_3",
+                              "fill": "#9ca3af",
+                              "content": "120 分钟",
+                              "fontFamily": "Inter",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "sections_count_3",
+                          "fill": "#9ca3af",
+                          "content": "5 个小节",
+                          "fontFamily": "Inter",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "chapter_action_3",
+                      "name": "chapterAction",
+                      "width": "fill_container",
+                      "justifyContent": "flex_end",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "start_btn_3",
+                          "name": "startBtn",
+                          "height": 36,
+                          "fill": "#2563eb",
+                          "cornerRadius": 6,
+                          "padding": [8, 16],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "start_btn_text_3",
+                              "fill": "#ffffff",
+                              "content": "开始学习",
+                              "fontFamily": "Inter",
+                              "fontSize": 14,
+                              "fontWeight": "500"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
