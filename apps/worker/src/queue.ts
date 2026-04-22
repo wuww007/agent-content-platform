@@ -12,6 +12,5 @@ export const generationQueue = new Queue('tutorial-generation', {
 export interface GenerationJobData {
   generationId: string;
   topic: string;
-  targetAudience: string;
   skillDescription?: string;
 }

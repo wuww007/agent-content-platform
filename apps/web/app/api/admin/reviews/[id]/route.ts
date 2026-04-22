@@ -60,7 +60,7 @@ export async function GET(
         const chapter = generation.chapters?.find((c) => c.id === ex.chapterId);
         const base = {
           id: ex.id,
-          difficulty: ex.quizData?.difficulty || ex.shortAnswerData?.difficulty || 'medium',
+          difficulty: ex.shortAnswerData?.difficulty || 'medium',
           relatedChapterOrder: chapter?.order,
           relatedChapterTitle: chapter?.title,
         };

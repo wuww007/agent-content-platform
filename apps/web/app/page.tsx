@@ -209,18 +209,23 @@ export default function Home() {
                             查看
                           </Button>
                         </Link>
-                        {gen.status === "FAILED" && (
-                          <Button
-                            data-testid="delete-btn"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleDelete(gen.id)}
-                            disabled={gen.isCourseGenerating}
-                            className="text-red-600 hover:text-red-800 hover:bg-red-50"
-                          >
-                            删除
-                          </Button>
+                        {gen.status === "APPROVED" && gen.courseId && (
+                          <Link href={`/tutorials/${gen.courseId}`}>
+                            <Button variant="outline" size="sm">
+                              查看教程
+                            </Button>
+                          </Link>
                         )}
+                        <Button
+                          data-testid="delete-btn"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleDelete(gen.id)}
+                          disabled={gen.isCourseGenerating}
+                          className="text-red-600 hover:text-red-800 hover:bg-red-50"
+                        >
+                          删除
+                        </Button>
                       </div>
                     </div>
                   );

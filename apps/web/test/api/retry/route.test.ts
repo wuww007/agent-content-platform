@@ -71,7 +71,7 @@ function createRequest(body: object): Request {
   });
 }
 
-function createContext(params: Record<string, string>) {
+function createContext(params: { id: string }) {
   return {
     params: Promise.resolve(params),
   };

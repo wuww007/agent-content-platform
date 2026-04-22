@@ -23,6 +23,7 @@ export interface TestGenerationOptions {
   threadId?: string | null;
   researchApproved?: boolean;
   outlineApproved?: boolean;
+  courseId?: string | null;
 }
 
 export interface TestReviewOptions {

@@ -494,6 +494,7 @@ describe('GenerationDetail Page', () => {
         researchApproved: true,
         outlineApproved: true,
         chaptersApproved: true,
+        exercisesApproved: true,
       })
     );
 
@@ -505,7 +506,7 @@ describe('GenerationDetail Page', () => {
     await user.click(screen.getByTestId('failed-retry-btn'));
 
     expect(global.confirm).toHaveBeenCalledWith(
-      expect.stringContaining('从验证开始（仅验证和审核）')
+      expect.stringContaining('从验证开始（跳过写作）')
     );
   });
 });

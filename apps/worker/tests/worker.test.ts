@@ -204,7 +204,6 @@ describe('processJob', () => {
   const mockJobData: GenerationJobData = {
     generationId: 'gen-123',
     topic: 'React Hooks',
-    targetAudience: 'beginner',
     skillDescription: 'Frontend development',
   };
 
@@ -233,7 +232,7 @@ describe('processJob', () => {
 
     expect(prisma.tutorialGeneration.findUnique).toHaveBeenCalledWith({
       where: { id: 'gen-123' },
-      select: { id: true, status: true, courseId: true },
+      select: { id: true, status: true, courseId: true, targetAudience: true },
     });
     expect(mockRefs.createTutorialGraph).not.toHaveBeenCalled();
   });
@@ -558,7 +557,7 @@ describe('restorePendingJobs', () => {
     expect(prisma.tutorialGeneration.findMany).toHaveBeenCalledWith({
       where: {
         status: {
-          in: ['RESEARCHING', 'PLANNING', 'WRITING', 'VALIDATING'],
+          in: ['RESEARCHING', 'PLANNING', 'WRITING', 'VALIDATING', 'PENDING_REVIEW'],
         },
       },
       orderBy: { createdAt: 'asc' },
