@@ -88,7 +88,7 @@ export default function Home() {
   }, [fetchGenerations]);
 
   const handleDelete = async (id: string) => {
-    if (!confirm("确定要删除这个失败的任务吗？")) return;
+    if (!confirm("确定要删除这个任务吗？相关课程内容也将被删除。")) return;
 
     try {
       const res = await fetch(`/api/generations/${id}`, {
@@ -208,8 +208,7 @@ export default function Home() {
                             查看
                           </Button>
                         </Link>
-                        {gen.status === "FAILED" && (
-                          <Button
+                        <Button
                             data-testid="delete-btn"
                             variant="ghost"
                             size="sm"
@@ -219,7 +218,6 @@ export default function Home() {
                           >
                             删除
                           </Button>
-                        )}
                       </div>
                     </div>
                   );
