@@ -12,22 +12,22 @@ vi.mock('@agent/shared/tools', () => ({
   ]),
 }));
 
-// Mock model-factory to inject a mock LLM without hitting the network
-vi.mock('../../../src/core/model-factory.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../../src/core/model-factory.js')>();
-  return {
-    ...actual,
-    getModel: vi.fn().mockResolvedValue({
-      invoke: vi.fn().mockResolvedValue({
-        content: JSON.stringify([
-          'React tutorial guide',
-          'React best practices',
-          'React examples',
-        ]),
-      }),
-    }),
-  };
-});
+const mockSearchQueryInvoke = vi.hoisted(() =>
+  vi.fn().mockResolvedValue({
+    content: JSON.stringify([
+      'React tutorial guide',
+      'React best practices',
+      'React examples',
+    ]),
+  })
+);
+
+// Mock llm-tools to inject a mock LLM without hitting the network
+vi.mock('../../../src/core/llm-tools.js', () => ({
+  createGLMSearchQueryLLM: vi.fn().mockReturnValue({
+    invoke: mockSearchQueryInvoke,
+  }),
+}));
 
 // Mock official-sources
 vi.mock('@agent/shared/config', async (importOriginal) => {
@@ -144,25 +144,20 @@ describe('researchNode', () => {
     });
 
     it('解析失败时应使用 fallback 查询', async () => {
-      const { setModelFactory, resetModelFactory } = await import('../../../src/core/model-factory.js');
+      const { createGLMSearchQueryLLM } = await import('../../../src/core/llm-tools.js');
 
       // Inject a mock model that returns invalid JSON
-      setModelFactory(() =>
-        ({
-          invoke: vi.fn().mockResolvedValue({
-            content: 'invalid json response',
-          }),
-        } as any)
-      );
+      vi.mocked(createGLMSearchQueryLLM).mockReturnValueOnce({
+        invoke: vi.fn().mockResolvedValue({
+          content: 'invalid json response',
+        }),
+      } as any);
 
       const { webSearch } = await import('@agent/shared/tools');
       // Reset call count
       vi.mocked(webSearch).mockClear();
 
       await researchNode(baseState);
-
-      // Restore factory for other tests
-      resetModelFactory();
 
       // After parse failure, fallback queries should be used (fallback uses topic as prefix)
       expect(webSearch).toHaveBeenCalled();

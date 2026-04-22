@@ -1,5 +1,7 @@
-import type { ChatAnthropic } from "@langchain/anthropic";
-import { getModel } from "../../core/model-factory.js";
+import {
+  createGLMClarificationQuestionsLLM,
+  createGLMSchemesLLM,
+} from "../../core/llm-tools.js";
 import {
   TutorialGenState,
   ClarificationQuestion,
@@ -12,10 +14,6 @@ import {
   generateSchemesPrompt,
 } from "../prompts/clarification.js";
 import { getPrismaContext, hasPrismaContext } from "../../core/prisma-context.js";
-import {
-  QuestionsResponseSchema,
-  SchemesResponseSchema,
-} from "../schemas/clarification.js";
 
 /**
  * 需求澄清节点
@@ -176,13 +174,8 @@ async function generateQuestions(
   const maxRetries = 3;
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
-      const model = (await getModel({ temperature: 0.3 })) as ChatAnthropic;
-      const structuredModel = model.withStructuredOutput(QuestionsResponseSchema, {
-        name: "questions_response",
-        strict: true,
-      });
-      const result = await structuredModel.invoke(prompt);
-      questions = result.questions;
+      const result = await createGLMClarificationQuestionsLLM().invoke(prompt);
+      questions = (result as { questions: ClarificationQuestion[] }).questions;
       break;
     } catch (e) {
       logger.warn(
@@ -275,13 +268,8 @@ async function generateSchemes(
   const maxRetries = 3;
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
-      const model = (await getModel({ temperature: 0.3 })) as ChatAnthropic;
-      const structuredModel = model.withStructuredOutput(SchemesResponseSchema, {
-        name: "schemes_response",
-        strict: true,
-      });
-      const result = await structuredModel.invoke(prompt);
-      schemes = result.schemes;
+      const result = await createGLMSchemesLLM().invoke(prompt);
+      schemes = (result as { schemes: TutorialScheme[] }).schemes;
       break;
     } catch (e) {
       logger.warn(

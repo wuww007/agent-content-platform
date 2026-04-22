@@ -19,15 +19,30 @@ const configSchema = z.object({
     baseUrl: z.string().optional(),
     headers: z.record(z.string(), z.string()).default({}),
   }),
+  glm: z
+    .object({
+      baseUrl: z.string().default("http://localhost:8000"),
+      model: z.string().default("glm-4-7b-flash"),
+      apiKey: z.string().default("dummy"),
+      enabled: z.boolean().default(true),
+    })
+    .default({
+      baseUrl: "http://localhost:8000",
+      model: "glm-4-7b-flash",
+      apiKey: "dummy",
+      enabled: true,
+    }),
   logLevel: z.enum(["trace", "debug", "info", "warn", "error"]).default("info"),
-  langsmith: z.object({
-    apiKey: z.string().optional(),
-    endpoint: z.string().optional(),
-    project: z.string().optional(),
-    tracingEnabled: z.boolean().default(true),
-  }).default({
-    tracingEnabled: true,
-  }),
+  langsmith: z
+    .object({
+      apiKey: z.string().optional(),
+      endpoint: z.string().optional(),
+      project: z.string().optional(),
+      tracingEnabled: z.boolean().default(true),
+    })
+    .default({
+      tracingEnabled: true,
+    }),
 });
 
 export type Config = z.infer<typeof configSchema>;
@@ -56,12 +71,22 @@ function loadConfig(): Config {
               "claude-cli/1.0.77 (external, agent content pipeline)",
           },
     },
+    glm: {
+      baseUrl: process.env.GLM_BASE_URL ?? "http://wuww:8000",
+      model:
+        process.env.GLM_MODEL ??
+        "/home/wuww5511/models/cyankiwi/GLM-4___7-Flash-AWQ-4bit",
+      apiKey: process.env.GLM_API_KEY ?? "",
+      enabled: process.env.GLM_ENABLED !== "false",
+    },
     logLevel: process.env.LOG_LEVEL,
     langsmith: {
       apiKey: process.env.LANGSMITH_API_KEY,
       endpoint: process.env.LANGSMITH_ENDPOINT,
       project: process.env.LANGSMITH_PROJECT,
-      tracingEnabled: process.env.MOCK_LLM !== 'true' && process.env.LANGCHAIN_TRACING_V2 !== 'false',
+      tracingEnabled:
+        process.env.MOCK_LLM !== "true" &&
+        process.env.LANGCHAIN_TRACING_V2 !== "false",
     },
   });
 
@@ -74,7 +99,7 @@ function loadConfig(): Config {
 
   // Configure LangSmith auto-tracing based on config
   if (result.data.langsmith.tracingEnabled) {
-    process.env.LANGCHAIN_TRACING_V2 = 'true';
+    process.env.LANGCHAIN_TRACING_V2 = "true";
     if (result.data.langsmith.project) {
       process.env.LANGCHAIN_PROJECT = result.data.langsmith.project;
     }
@@ -85,7 +110,7 @@ function loadConfig(): Config {
       process.env.LANGCHAIN_ENDPOINT = result.data.langsmith.endpoint;
     }
   } else {
-    process.env.LANGCHAIN_TRACING_V2 = 'false';
+    process.env.LANGCHAIN_TRACING_V2 = "false";
   }
 
   return result.data;

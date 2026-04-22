@@ -1,5 +1,5 @@
 import {
-  createSectionsOutlineLLM,
+  createGLMSectionsOutlineLLM as createSectionsOutlineLLM,
   createSectionContentLLM,
   createSectionContinuationLLM,
 } from '../../core/llm-tools.js';

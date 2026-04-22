@@ -10,11 +10,9 @@ import { TutorialGenState } from '../../../src/agents/state.js';
 
 const mockInvoke = vi.hoisted(() =>
   vi.fn().mockResolvedValue({
-    content: JSON.stringify({
-      isValid: true,
-      issues: [],
-      overallFeedback: 'Looks good',
-    }),
+    isValid: true,
+    issues: [],
+    overallFeedback: 'Looks good',
   })
 );
 
@@ -26,8 +24,8 @@ vi.mock('../../../src/core/logger.js', () => ({
   },
 }));
 
-vi.mock('../../../src/core/model-factory.js', () => ({
-  getModel: vi.fn().mockReturnValue({
+vi.mock('../../../src/core/llm-tools.js', () => ({
+  createGLMOutlineReviewLLM: vi.fn().mockReturnValue({
     invoke: mockInvoke,
   }),
 }));
@@ -84,11 +82,9 @@ describe('plannerReviewerNode', () => {
     vi.clearAllMocks();
     // Restore default mock behavior after clearAllMocks wipes mockResolvedValueOnce
     mockInvoke.mockResolvedValue({
-      content: JSON.stringify({
-        isValid: true,
-        issues: [],
-        overallFeedback: 'Looks good',
-      }),
+      isValid: true,
+      issues: [],
+      overallFeedback: 'Looks good',
     });
   });
 
@@ -150,13 +146,11 @@ describe('plannerReviewerNode', () => {
 
   it('should return humanReview path when there are errors', async () => {
     mockInvoke.mockImplementation(async () => ({
-      content: JSON.stringify({
-        isValid: false,
-        issues: [
-          { type: 'content_missing', severity: 'error', description: 'No content', suggestion: 'Add more content' },
-        ],
-        overallFeedback: 'Needs work',
-      }),
+      isValid: false,
+      issues: [
+        { type: 'content_missing', severity: 'error', description: 'No content', suggestion: 'Add more content' },
+      ],
+      overallFeedback: 'Needs work',
     }));
 
     prismaMock.tutorialGeneration.findUnique.mockResolvedValue({

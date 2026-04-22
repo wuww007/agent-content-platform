@@ -1,4 +1,4 @@
-import { getModel } from '../../core/model-factory.js';
+import { createGLMSearchQueryLLM } from '../../core/llm-tools.js';
 import { webSearch, SearchQuery } from '@agent/shared/tools';
 import { generateSearchQueriesPrompt } from '../prompts/research.js';
 import { TutorialGenState } from '../state.js';
@@ -72,7 +72,7 @@ export async function researchNode(
     } else {
       // 生成搜索查询
       const prompt = generateSearchQueriesPrompt(state.topic, state.targetAudience);
-      const response = await (await getModel({ temperature: 0.2 })).invoke(prompt);
+      const response = await createGLMSearchQueryLLM().invoke(prompt);
       const content = extractTextFromContent(response.content);
 
       let queries: string[] = [];

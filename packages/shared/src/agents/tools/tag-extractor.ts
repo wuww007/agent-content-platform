@@ -1,4 +1,4 @@
-import { getModel } from '../../core/model-factory.js';
+import { createGLMTagsExtractionLLM } from '../../core/llm-tools.js';
 import { extractTextFromContent } from '../utils.js';
 import { EXTRACT_TAGS_PROMPT, EXTRACT_TAGS_FROM_CONTENT_PROMPT } from '../prompts/material-cache.js';
 import { logger } from '../../core/logger.js';
@@ -22,7 +22,7 @@ export async function extractTagsFromQuery(query: string): Promise<string[]> {
   const prompt = EXTRACT_TAGS_PROMPT.replace('{query}', queryStr);
 
   try {
-    const response = await (await getModel({ temperature: 0 })).invoke(prompt);
+    const response = await createGLMTagsExtractionLLM().invoke(prompt);
     const content = extractTextFromContent(response.content);
 
     const jsonMatch = content.match(/\[[\s\S]*?\]/);
@@ -67,7 +67,7 @@ export async function extractTagsFromContent(
     .replace('{snippet}', snippetStr.slice(0, 500)); // truncate snippet to avoid excessive token usage
 
   try {
-    const response = await (await getModel({ temperature: 0 })).invoke(prompt);
+    const response = await createGLMTagsExtractionLLM().invoke(prompt);
     const content = extractTextFromContent(response.content);
 
     const jsonMatch = content.match(/\[[\s\S]*?\]/);

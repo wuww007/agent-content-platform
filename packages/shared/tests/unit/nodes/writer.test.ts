@@ -27,17 +27,21 @@ const mockResponses = vi.hoisted(() => ({
   },
 })) as { sectionContent: any; sectionContinuation: any };
 
+const mockOutlineInvoke = vi.hoisted(() =>
+  vi.fn().mockResolvedValue({
+    sections: [
+      { id: 'sec-1', title: 'Introduction', keyPoints: ['Overview', 'Setup'], targetLength: 500 },
+      { id: 'sec-2', title: 'Core Concepts', keyPoints: ['Basics', 'Examples'], targetLength: 800 },
+      { id: 'sec-3', title: 'Advanced Topics', keyPoints: ['Deep Dive', 'Best Practices'], targetLength: 600 },
+    ],
+  })
+);
+
 // Mock dependencies - sections must have at least 3 per schema
 vi.mock('../../../src/core/llm-tools.js', () => ({
   createChapterLLM: vi.fn().mockReturnValue({ invoke: vi.fn() }),
-  createSectionsOutlineLLM: vi.fn().mockReturnValue({
-    invoke: vi.fn().mockResolvedValue({
-      sections: [
-        { id: 'sec-1', title: 'Introduction', keyPoints: ['Overview', 'Setup'], targetLength: 500 },
-        { id: 'sec-2', title: 'Core Concepts', keyPoints: ['Basics', 'Examples'], targetLength: 800 },
-        { id: 'sec-3', title: 'Advanced Topics', keyPoints: ['Deep Dive', 'Best Practices'], targetLength: 600 },
-      ],
-    }),
+  createGLMSectionsOutlineLLM: vi.fn().mockReturnValue({
+    invoke: mockOutlineInvoke,
   }),
   createSectionContentLLM: vi.fn().mockReturnValue({
     invoke: vi.fn().mockImplementation(() => {

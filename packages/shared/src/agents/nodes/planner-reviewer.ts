@@ -1,10 +1,9 @@
-import { getModel } from '../../core/model-factory.js';
+import { createGLMOutlineReviewLLM } from '../../core/llm-tools.js';
 import { createOutlineReviewPrompt } from '../prompts/planner-reviewer.js';
 import { TutorialGenState } from '../state.js';
 import { logger } from '../../core/logger.js';
-import { outlineReviewSchema, OutlineReviewResult } from '../schemas/reviewer.js';
+import { OutlineReviewResult } from '../schemas/reviewer.js';
 import { getPrismaContext, hasPrismaContext } from '../../core/prisma-context.js';
-import { extractTextFromContent, sanitizeLlmJson } from '../utils.js';
 import { GenerationStatus } from '@prisma/client';
 
 // 最大重试次数（仅用于统计，不再用于强制通过）
@@ -96,32 +95,13 @@ export async function plannerReviewerNode(
       }))
     );
 
-    const response = await (await getModel({ temperature: 0.2 })).invoke(prompt);
-    const content = extractTextFromContent(response.content);
-
-    // 解析 JSON 响应
     let reviewResult: OutlineReviewResult;
     try {
-      const codeBlockMatch = content.match(/```(?:json)?\s*([\s\S]*?)```/);
-      const jsonContent = codeBlockMatch ? codeBlockMatch[1].trim() : content;
-      const jsonMatch = jsonContent.match(/\{[\s\S]*\}/);
-      if (jsonMatch) {
-        const sanitized = sanitizeLlmJson(jsonMatch[0]);
-        const parsed = JSON.parse(sanitized);
-        const validated = outlineReviewSchema.safeParse(parsed);
-        if (validated.success) {
-          reviewResult = validated.data;
-        } else {
-          logger.warn({ error: validated.error }, 'Review result validation failed, using default');
-          reviewResult = { isValid: true, issues: [], overallFeedback: 'Validation failed, proceeding' };
-        }
-      } else {
-        throw new Error('No JSON found in response');
-      }
+      const response = await createGLMOutlineReviewLLM().invoke(prompt);
+      reviewResult = response as OutlineReviewResult;
     } catch (e) {
-      logger.error({ err: e, content }, 'Failed to parse review result');
-      // 解析失败时，默认通过（避免阻塞）
-      reviewResult = { isValid: true, issues: [], overallFeedback: 'Parse failed, proceeding' };
+      logger.error({ err: e, generationId: state.generationId }, 'Failed to get structured outline review from GLM, defaulting to pass');
+      reviewResult = { isValid: true, issues: [], overallFeedback: 'GLM review failed, proceeding' };
     }
 
     // 保存审阅结果到数据库

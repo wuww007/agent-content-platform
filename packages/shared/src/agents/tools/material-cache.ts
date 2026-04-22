@@ -1,6 +1,6 @@
 import { SourceType } from '@prisma/client';
 import { getPrismaContext } from '../../core/prisma-context.js';
-import { getModel } from '../../core/model-factory.js';
+import { createGLMCacheRelevanceLLM } from '../../core/llm-tools.js';
 import { extractTagsFromQuery } from './tag-extractor.js';
 import { extractTextFromContent } from '../utils.js';
 import { CHECK_RELEVANCE_PROMPT } from '../prompts/material-cache.js';
@@ -108,7 +108,7 @@ export async function checkCacheRelevance(
     .replace('{newQuery}', newQuery);
 
   try {
-    const response = await (await getModel({ temperature: 0 })).invoke(prompt);
+    const response = await createGLMCacheRelevanceLLM().invoke(prompt);
     const content = extractTextFromContent(response.content);
     const jsonMatch = content.match(/\{[\s\S]*?\}/);
 
