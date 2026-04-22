@@ -13,25 +13,6 @@ const configSchema = z.object({
     host: z.string().default("localhost"),
     port: z.number().default(6379),
   }),
-  anthropic: z.object({
-    apiKey: z.string().min(1, "ANTHROPIC_API_KEY is required"),
-    model: z.string().default("claude-3-5-sonnet-20241022"),
-    baseUrl: z.string().optional(),
-    headers: z.record(z.string(), z.string()).default({}),
-  }),
-  glm: z
-    .object({
-      baseUrl: z.string().default("http://localhost:8000"),
-      model: z.string().default("glm-4-7b-flash"),
-      apiKey: z.string().default("dummy"),
-      enabled: z.boolean().default(true),
-    })
-    .default({
-      baseUrl: "http://localhost:8000",
-      model: "glm-4-7b-flash",
-      apiKey: "dummy",
-      enabled: true,
-    }),
   logLevel: z.enum(["trace", "debug", "info", "warn", "error"]).default("info"),
   langsmith: z
     .object({
@@ -59,25 +40,6 @@ function loadConfig(): Config {
       port: process.env.REDIS_PORT
         ? parseInt(process.env.REDIS_PORT, 10)
         : undefined,
-    },
-    anthropic: {
-      apiKey: process.env.ANTHROPIC_API_KEY,
-      model: process.env.ANTHROPIC_MODEL,
-      baseUrl: process.env.ANTHROPIC_BASE_URL,
-      headers: process.env.ANTHROPIC_HEADERS
-        ? JSON.parse(process.env.ANTHROPIC_HEADERS)
-        : {
-            "User-Agent":
-              "claude-cli/1.0.77 (external, agent content pipeline)",
-          },
-    },
-    glm: {
-      baseUrl: process.env.GLM_BASE_URL ?? "http://wuww:8000",
-      model:
-        process.env.GLM_MODEL ??
-        "/home/wuww5511/models/cyankiwi/GLM-4___7-Flash-AWQ-4bit",
-      apiKey: process.env.GLM_API_KEY ?? "",
-      enabled: process.env.GLM_ENABLED !== "false",
     },
     logLevel: process.env.LOG_LEVEL,
     langsmith: {

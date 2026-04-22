@@ -1,5 +1,4 @@
 import { ChatOpenAI } from '@langchain/openai';
-import { config } from './config.js';
 
 export interface GLMClientOptions {
   temperature?: number;
@@ -17,12 +16,12 @@ export function createGLMClient(options: GLMClientOptions = {}): ChatOpenAI {
   } = options;
 
   return new ChatOpenAI({
-    model: config.glm.model,
-    apiKey: config.glm.apiKey,
+    model: 'glm-4-7b-flash',
+    apiKey: 'dummy',
     temperature,
     maxTokens,
     configuration: {
-      baseURL: `${config.glm.baseUrl}/v1`,
+      baseURL: 'http://wuww:8000/v1',
     },
   });
 }
