@@ -251,7 +251,6 @@ model ExerciseSubmission {
 model TutorialGeneration {
   id              String            @id @default(cuid())
   topic           String
-  targetAudience  String            @default("developers")
   status          GenerationStatus  @default(RESEARCHING)
 
   // 新增：技能描述/岗位描述
