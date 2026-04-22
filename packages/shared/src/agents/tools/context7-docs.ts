@@ -264,8 +264,6 @@ async function queryContext7Api(
     if (!info?.libraryId) continue;
 
     try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 5000);
       const response = await fetch(`${apiUrl}/query`, {
         method: 'POST',
         headers: {
@@ -275,9 +273,8 @@ async function queryContext7Api(
           libraryId: info.libraryId,
           query,
         }),
-        signal: controller.signal,
+        signal: AbortSignal.timeout(5000),
       });
-      clearTimeout(timeout);
 
       if (!response.ok) {
         logger.warn(
