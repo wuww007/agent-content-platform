@@ -11,20 +11,21 @@ export function getCurrentStepIndex(
   if (status === "RESEARCHING" || currentReviewStage === "RESEARCH_REVIEW") return 2;
   if (status === "PLANNING" || currentReviewStage === "OUTLINE_REVIEW") return 3;
   if (status === "WRITING" || currentReviewStage === "CHAPTER_REVIEW") return 4;
-  if (status === "VALIDATING" || status === "GENERATING_EXERCISES") return 5;
-  if (status === "PENDING_REVIEW" && currentReviewStage === "EXERCISE_REVIEW") return 6;
-  if (status === "APPROVED" || status === "REJECTED") return 7;
+  if (status === "VALIDATING") return 5;
+  if (status === "GENERATING_EXERCISES") return 6;
+  if (status === "PENDING_REVIEW" && currentReviewStage === "EXERCISE_REVIEW") return 7;
+  if (status === "APPROVED" || status === "REJECTED") return 8;
   if (currentReviewStage === "REQUIREMENT_CLARIFICATION") return 1;
   if (status === "PENDING_REVIEW") {
     if (currentReviewStage === "RESEARCH_REVIEW") return 2;
     if (currentReviewStage === "OUTLINE_REVIEW") return 3;
     if (currentReviewStage === "CHAPTER_REVIEW") return 4;
-    return 6;
+    return 7;
   }
   return 0;
 }
 
-const steps = ["创建", "澄清", "研究", "规划", "写作", "验证", "审核", "完成"];
+const steps = ["创建", "澄清", "研究", "规划", "写作", "验证", "习题", "审核", "完成"];
 
 export interface GenerationLayoutProps extends React.HTMLAttributes<HTMLDivElement> {
   backHref?: string;

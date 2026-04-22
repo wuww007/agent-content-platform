@@ -51,5 +51,57 @@ ${params.content.slice(0, 8000)}
    - 可以提供提示（hints），最多3条
    - 标注编程语言（如 python, javascript, typescript）
 
-请直接返回JSON格式的练习题数据。`;
+请直接返回JSON格式的练习题数据，**必须严格遵循以下JSON结构**：
+
+\`\`\`json
+{
+  "exercises": [
+    {
+      "type": "quiz",
+      "quizType": "single_choice",
+      "question": "题目文本",
+      "options": [
+        { "label": "A", "value": "选项A内容" },
+        { "label": "B", "value": "选项B内容" },
+        { "label": "C", "value": "选项C内容" },
+        { "label": "D", "value": "选项D内容" }
+      ],
+      "correctAnswer": "A",
+      "explanation": "答案解析",
+      "difficulty": "easy"
+    },
+    {
+      "type": "short_answer",
+      "question": "简答题题目",
+      "sampleAnswer": "参考答案要点",
+      "keyPoints": ["关键词1", "关键词2"],
+      "difficulty": "medium"
+    },
+    {
+      "type": "coding",
+      "question": "编程题题目描述",
+      "language": "javascript",
+      "starterCode": "// 起始代码",
+      "testCases": [
+        {
+          "input": "输入值",
+          "expectedOutput": "期望输出",
+          "description": "测试用例说明"
+        }
+      ],
+      "hints": ["提示1", "提示2"],
+      "difficulty": "hard"
+    }
+  ]
+}
+\`\`\`
+
+**注意**：
+- 根字段必须是 \`exercises\`（不是 \`questions\`）
+- 选择题选项用 \`value\` 字段（不是 \`text\`）
+- 选择题答案字段是 \`correctAnswer\`（不是 \`correct_answer\`）
+- 简答题必须有 \`sampleAnswer\` 和 \`keyPoints\` 字段
+- 编程题 type 必须是 \`coding\`（不是 \`programming\`）
+- 编程题的测试用例字段是 \`expectedOutput\`（不是 \`expected\`）
+- 编程题必须包含 \`language\` 字段（如 "javascript", "python", "typescript"）`
 }

@@ -19,6 +19,7 @@ const validRestartStatuses: GenerationStatus[] = [
   GenerationStatus.PLANNING,
   GenerationStatus.WRITING,
   GenerationStatus.VALIDATING,
+  GenerationStatus.GENERATING_EXERCISES,
 ];
 
 function createCheckpointState(
@@ -35,6 +36,7 @@ function createCheckpointState(
   },
   status: GenerationStatus
 ) {
+  const isExerciseOnly = status === GenerationStatus.GENERATING_EXERCISES;
   return {
     ts: new Date().toISOString(),
     channel_values: {
@@ -44,8 +46,10 @@ function createCheckpointState(
       skillDescription: generation.skillDescription,
       status,
       currentChapterIndex: generation.currentChapterIndex || 0,
-      researchApproved: status !== GenerationStatus.RESEARCHING,
-      outlineApproved: status === GenerationStatus.WRITING || status === GenerationStatus.VALIDATING,
+      researchApproved: isExerciseOnly ? true : status !== GenerationStatus.RESEARCHING,
+      outlineApproved: isExerciseOnly || status === GenerationStatus.WRITING || status === GenerationStatus.VALIDATING,
+      chaptersApproved: isExerciseOnly ? true : status === GenerationStatus.VALIDATING ? true : undefined,
+      exercisesApproved: isExerciseOnly ? true : undefined,
       selectedScheme: generation.selectedScheme,
       proposedSchemes: generation.proposedSchemes,
       clarificationAnswers: generation.clarificationAnswers,

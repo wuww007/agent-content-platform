@@ -125,13 +125,18 @@ interface GenerationDetail {
   estimatedDuration?: string;
   rejectionReason?: string;
   errorMessage?: string;
+  researchApproved?: boolean;
+  outlineApproved?: boolean;
+  chaptersApproved?: boolean;
+  exercisesApproved?: boolean;
 }
 
 const restartOptions = [
   { value: "RESEARCHING", label: "从研究开始（全新生成）" },
   { value: "PLANNING", label: "从规划开始（跳过研究）" },
   { value: "WRITING", label: "从写作开始（跳过研究、规划）" },
-  { value: "VALIDATING", label: "从验证开始（仅验证和审核）" },
+  { value: "VALIDATING", label: "从验证开始（跳过写作）" },
+  { value: "GENERATING_EXERCISES", label: "从习题生成开始（仅重新生成习题）" },
 ];
 
 const statusMap: Record<string, { label: string }> = {
@@ -436,7 +441,9 @@ export default function GenerationDetailPage() {
           ? "PLANNING"
           : !generation.chaptersApproved
             ? "WRITING"
-            : "VALIDATING";
+            : !generation.exercisesApproved
+              ? "GENERATING_EXERCISES"
+              : "VALIDATING";
 
     const stageLabel = restartOptions.find((o) => o.value === restartFrom)?.label;
     const confirmMsg =
