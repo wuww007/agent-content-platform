@@ -24,7 +24,7 @@ export async function topicGeneratorNode(
     // 获取 skillDescription
     const generation = await getPrismaContext().tutorialGeneration.findUnique({
       where: { id: state.generationId },
-      select: { skillDescription: true, targetAudience: true },
+      select: { skillDescription: true },
     });
 
     if (!generation?.skillDescription) {
@@ -32,8 +32,8 @@ export async function topicGeneratorNode(
       throw new Error('技能描述不能为空');
     }
 
-    // 调用 AI 生成主题
-    const prompt = generateTopicPrompt(generation.skillDescription, generation.targetAudience);
+    // 调用 AI 生成主题（targetAudience 不再从数据库存储，使用空字符串）
+    const prompt = generateTopicPrompt(generation.skillDescription, '');
     let generatedTopic = '';
 
     for (let attempt = 1; attempt <= 3; attempt++) {

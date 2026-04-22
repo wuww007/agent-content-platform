@@ -27,7 +27,6 @@ export async function GET(request: NextRequest) {
           select: {
             id: true,
             topic: true,
-            targetAudience: true,
             status: true,
           },
         },

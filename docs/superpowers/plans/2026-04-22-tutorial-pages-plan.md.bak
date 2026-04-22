@@ -1,0 +1,1073 @@
+# 教程详情页与相关功能实现计划
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** 实现 5 个需求：任务删除（级联）、移除目标受众、新增教程/章节详情页、任务列表增加教程入口、自动检测 Job
+
+**Architecture:**
+- 前端使用 Next.js App Router，新增 `/tutorials/[id]` 和 `/chapters/[id]` 页面
+- 后端新增 `/api/tutorials/[id]` 和 `/api/chapters/[id]` API 端点
+- Prisma 执行级联删除，移除 targetAudience 字段
+- Worker 增加自动检测缺失 job 的逻辑
+
+**Tech Stack:** Next.js 15, Prisma, PostgreSQL, TypeScript
+
+---
+
+## 实施顺序
+
+1. Task 1-2: 移除目标受众（改动最小，独立）
+2. Task 3-4: 任务删除功能（后端 + 前端）
+3. Task 5-6: UI 设计稿（Pencil）
+4. Task 7-10: 教程/章节详情页开发
+5. Task 11: 任务列表增加教程入口
+6. Task 12: 自动检测 Job 功能
+
+---
+
+## Task 1: Prisma 移除 targetAudience 字段
+
+**Files:**
+- Modify: `packages/shared/prisma/schema.prisma`
+- Create: `packages/shared/prisma/migrations/remove_target_audience/migration.sql`
+
+- [ ] **Step 1: 确认当前 schema 中 targetAudience 字段位置**
+
+Run: `grep -n "targetAudience" packages/shared/prisma/schema.prisma`
+Expected: 找到 `targetAudience  String @default("developers")` 在 TutorialGeneration 模型中
+
+- [ ] **Step 2: 修改 schema.prisma**
+
+在 `TutorialGeneration` 模型中删除:
+```prisma
+targetAudience  String            @default("developers")
+```
+
+- [ ] **Step 3: 执行 Prisma 迁移**
+
+Run: `cd packages/shared && npx prisma migrate dev --name remove_target_audience`
+Expected: 迁移文件已创建并应用
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add packages/shared/prisma/schema.prisma packages/shared/prisma/migrations/remove_target_audience/
+git commit -m "refactor: remove targetAudience field from TutorialGeneration"
+```
+
+---
+
+## Task 2: 前端移除目标受众输入
+
+**Files:**
+- Modify: `apps/web/app/generations/new/page.tsx`
+- Modify: `apps/web/app/api/generate/route.ts`
+- Modify: `apps/web/app/page.tsx:50` (interface 定义)
+- Modify: `apps/web/test/pages/page.test.tsx`
+
+- [ ] **Step 1: 查看当前新建任务页面结构**
+
+Run: `cat apps/web/app/generations/new/page.tsx`
+找到包含 `targetAudience` 的代码段
+
+- [ ] **Step 2: 修改新建任务页面，移除 targetAudience**
+
+删除以下内容:
+1. `const [targetAudience, setTargetAudience] = useState("developers");`
+2. 整个 `<div>` 表单字段（包含 label 和 select/select 相关代码）
+3. `body: JSON.stringify({ skillDescription, targetAudience })` 改为 `body: JSON.stringify({ skillDescription })`
+
+- [ ] **Step 3: 修改 API route，移除 targetAudience 参数**
+
+Run: `cat apps/web/app/api/generate/route.ts`
+找到处理 targetAudience 的代码，移除相关逻辑（保留 skillDescription 即可）
+
+- [ ] **Step 4: 修改任务列表页面的 interface**
+
+在 `apps/web/app/page.tsx` 中:
+```typescript
+interface Generation {
+  id: string;
+  topic: string;
+  // 移除: targetAudience: string;
+  status: string;
+  createdAt: string;
+  courseId: string | null;
+  chapterCount: number;
+  // ... 其他字段
+}
+```
+
+- [ ] **Step 5: 更新测试文件**
+
+Run: `grep -n "targetAudience" apps/web/test/pages/page.test.tsx`
+找到并移除相关测试代码
+
+- [ ] **Step 6: 运行测试验证**
+
+Run: `cd apps/web && npm test -- --testPathPattern="page.test" --passWithNoTests`
+Expected: 测试通过
+
+- [ ] **Step 7: Commit**
+
+```bash
+git add apps/web/app/generations/new/page.tsx apps/web/app/api/generate/route.ts apps/web/app/page.tsx apps/web/test/pages/page.test.tsx
+git commit -m "refactor: remove targetAudience from task creation flow"
+```
+
+---
+
+## Task 3: 后端实现任务级联删除
+
+**Files:**
+- Modify: `apps/web/app/api/generations/[id]/route.ts`
+
+- [ ] **Step 1: 查看当前 DELETE 实现**
+
+当前代码只检查 `status !== 'FAILED'`，需要改为级联删除
+
+- [ ] **Step 2: 重写 DELETE 方法**
+
+```typescript
+export async function DELETE(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await context.params;
+
+    const generation = await prisma.tutorialGeneration.findUnique({
+      where: { id },
+    });
+
+    if (!generation) {
+      return NextResponse.json(
+        { error: '任务不存在' },
+        { status: 404 }
+      );
+    }
+
+    // 级联删除：TutorialGeneration 的 onDelete 已在 schema 中配置
+    await prisma.$transaction([
+      // 删除关联的 Course（会级联删除 Chapter、Section、Exercise）
+      prisma.course.deleteMany({
+        where: { generationId: id },
+      }),
+      // 删除 SearchResult
+      prisma.searchResult.deleteMany({
+        where: { generationId: id },
+      }),
+      // 删除 GenerationReview
+      prisma.generationReview.deleteMany({
+        where: { generationId: id },
+      }),
+      // 删除 LangGraphCheckpoint（通过 threadId 关联）
+      ...(generation.threadId ? [
+        prisma.langGraphCheckpoint.deleteMany({
+          where: { threadId: generation.threadId },
+        })
+      ] : []),
+      // 最后删除 TutorialGeneration 本身
+      prisma.tutorialGeneration.delete({
+        where: { id },
+      }),
+    ]);
+
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error('Failed to delete generation:', error);
+    return NextResponse.json(
+      { error: '删除失败' },
+      { status: 500 }
+    );
+  }
+}
+```
+
+- [ ] **Step 3: 验证 schema 中 cascade 配置正确**
+
+Run: `grep -A5 "TutorialGeneration" packages/shared/prisma/schema.prisma | grep -A3 "relation"`
+Expected: Course、Chapter 等模型有正确的 onDelete 配置
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add apps/web/app/api/generations/\[id\]/route.ts
+git commit -m "feat: implement cascade delete for generation tasks"
+```
+
+---
+
+## Task 4: 前端任务列表允许删除所有任务
+
+**Files:**
+- Modify: `apps/web/app/page.tsx`
+
+- [ ] **Step 1: 查看当前删除逻辑**
+
+在 `apps/web/app/page.tsx` 中找到 `handleDelete` 函数
+
+- [ ] **Step 2: 修改 handleDelete 函数**
+
+移除状态检查逻辑，改为允许所有状态的任务删除:
+
+```typescript
+const handleDelete = async (id: string) => {
+  if (!confirm("确定要删除这个任务吗？相关课程内容也将被删除。")) return;
+
+  try {
+    const res = await fetch(`/api/generations/${id}`, {
+      method: "DELETE",
+    });
+
+    if (res.ok) {
+      showToast("删除成功", "success");
+      fetchGenerations();
+    } else {
+      const data = await res.json();
+      showToast(data.error || "删除失败", "error");
+    }
+  } catch {
+    showToast("网络错误", "error");
+  }
+};
+```
+
+- [ ] **Step 3: 修改任务卡片渲染，移除状态条件**
+
+找到显示删除按钮的条件，移除 `status === 'FAILED'` 的判断，使所有任务都显示删除按钮
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add apps/web/app/page.tsx
+git commit -m "feat: allow deleting all tasks from task list"
+```
+
+---
+
+## Task 5: 设计教程详情页 UI
+
+**Files:**
+- Create: `designs/04-tutorial-detail.pen`
+
+- [ ] **Step 1: 调用 Pencil skill 获取设计指南**
+
+使用 MCP 工具打开 `designs/04-tutorial-detail.pen` 或使用 Pencil CLI
+
+- [ ] **Step 2: 使用 Pencil CLI 创建设计**
+
+Run: `pencil --in designs/00-components.pen --out designs/04-tutorial-detail.pen --prompt "Create a tutorial detail page design with:
+- Header section: course title, description, created date, back link to task detail
+- Chapter list section: cards showing chapter title, description, estimated time, difficulty badge
+- Each chapter card should be expandable to show section preview (title + key points)
+- Clicking a chapter should link to /chapters/[chapterId]
+- Use consistent design system colors and spacing from 00-design-system.pen
+- Mobile responsive layout
+- Follow the existing design patterns in 00-components.pen"`
+
+- [ ] **Step 3: Review 设计稿**
+
+使用 `mcp__pencil__get_screenshot` 查看设计稿效果
+
+- [ ] **Step 4: Commit 设计稿**
+
+```bash
+git add designs/04-tutorial-detail.pen
+git commit -m "design: add tutorial detail page design"
+```
+
+---
+
+## Task 6: 设计章节详情页 UI
+
+**Files:**
+- Create: `designs/05-chapter-detail.pen`
+
+- [ ] **Step 1: 使用 Pencil CLI 创建设计**
+
+Run: `pencil --in designs/00-components.pen --out designs/05-chapter-detail.pen --prompt "Create a chapter detail page design with:
+- Header section: chapter title, description, difficulty badge, estimated time, back link to tutorial detail
+- Section list section: accordion-style cards showing section title, key points
+- Each section card should expand to show full content (Markdown rendered)
+- Use consistent design system colors and spacing from 00-design-system.pen
+- Mobile responsive layout
+- Follow the existing design patterns in 00-components.pen"
+
+- [ ] **Step 2: Review 设计稿**
+
+使用 `mcp__pencil__get_screenshot` 查看设计稿效果
+
+- [ ] **Step 3: Commit 设计稿**
+
+```bash
+git add designs/05-chapter-detail.pen
+git commit -m "design: add chapter detail page design"
+```
+
+---
+
+## Task 7: 创建教程详情 API
+
+**Files:**
+- Create: `apps/web/app/api/tutorials/[id]/route.ts`
+
+- [ ] **Step 1: 创建目录结构**
+
+```bash
+mkdir -p apps/web/app/api/tutorials
+mkdir -p apps/web/app/api/tutorials/\[id\]
+```
+
+- [ ] **Step 2: 创建 API 路由文件**
+
+```typescript
+import { NextResponse } from 'next/server';
+import { prisma } from '@agent/shared/db';
+
+export async function GET(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await context.params;
+
+    const course = await prisma.course.findUnique({
+      where: { id },
+      include: {
+        chapters: {
+          orderBy: { order: 'asc' },
+          include: {
+            sections: {
+              orderBy: { order: 'asc' },
+            },
+          },
+        },
+      },
+    });
+
+    if (!course) {
+      return NextResponse.json(
+        { error: '课程不存在' },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json({
+      course: {
+        id: course.id,
+        title: course.title,
+        description: course.description,
+        createdAt: course.createdAt,
+        slug: course.slug,
+      },
+      chapters: course.chapters.map(chapter => ({
+        id: chapter.id,
+        title: chapter.title,
+        description: chapter.description,
+        difficulty: chapter.difficulty,
+        estimatedTime: chapter.estimatedTime,
+        order: chapter.order,
+        sections: chapter.sections.map(section => ({
+          id: section.id,
+          title: section.title,
+          keyPoints: section.keyPoints,
+          order: section.order,
+        })),
+      })),
+    });
+  } catch (error) {
+    console.error('Failed to fetch tutorial:', error);
+    return NextResponse.json(
+      { error: '获取教程失败' },
+      { status: 500 }
+    );
+  }
+}
+```
+
+- [ ] **Step 3: 测试 API**
+
+启动开发服务器后:
+```bash
+curl http://localhost:3000/api/tutorials/<course-id>
+```
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add apps/web/app/api/tutorials/\[id\]/route.ts
+git commit -m "feat: add GET /api/tutorials/[id] endpoint"
+```
+
+---
+
+## Task 8: 创建章节详情 API
+
+**Files:**
+- Create: `apps/web/app/api/chapters/[id]/route.ts`
+
+- [ ] **Step 1: 创建目录结构**
+
+```bash
+mkdir -p apps/web/app/api/chapters
+mkdir -p apps/web/app/api/chapters/\[id\]
+```
+
+- [ ] **Step 2: 创建 API 路由文件**
+
+```typescript
+import { NextResponse } from 'next/server';
+import { prisma } from '@agent/shared/db';
+
+export async function GET(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await context.params;
+
+    const chapter = await prisma.chapter.findUnique({
+      where: { id },
+      include: {
+        course: {
+          select: {
+            id: true,
+            title: true,
+            slug: true,
+          },
+        },
+        sections: {
+          orderBy: { order: 'asc' },
+        },
+      },
+    });
+
+    if (!chapter) {
+      return NextResponse.json(
+        { error: '章节不存在' },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json({
+      chapter: {
+        id: chapter.id,
+        title: chapter.title,
+        description: chapter.description,
+        difficulty: chapter.difficulty,
+        estimatedTime: chapter.estimatedTime,
+        order: chapter.order,
+      },
+      course: chapter.course,
+      sections: chapter.sections.map(section => ({
+        id: section.id,
+        title: section.title,
+        keyPoints: section.keyPoints,
+        targetLength: section.targetLength,
+        content: section.content || section.publishedContent,
+        order: section.order,
+      })),
+    });
+  } catch (error) {
+    console.error('Failed to fetch chapter:', error);
+    return NextResponse.json(
+      { error: '获取章节失败' },
+      { status: 500 }
+    );
+  }
+}
+```
+
+- [ ] **Step 3: 测试 API**
+
+```bash
+curl http://localhost:3000/api/chapters/<chapter-id>
+```
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add apps/web/app/api/chapters/\[id\]/route.ts
+git commit -m "feat: add GET /api/chapters/[id] endpoint"
+```
+
+---
+
+## Task 9: 创建教程详情页面
+
+**Files:**
+- Create: `apps/web/app/tutorials/[id]/page.tsx`
+
+- [ ] **Step 1: 创建目录结构**
+
+```bash
+mkdir -p apps/web/app/tutorials
+mkdir -p apps/web/app/tutorials/\[id\]
+```
+
+- [ ] **Step 2: 创建页面组件**
+
+```typescript
+"use client";
+
+import { useState, useEffect } from "react";
+import { useParams } from "next/navigation";
+import Link from "next/link";
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardContent,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ChevronDown, ChevronUp, ArrowLeft } from "lucide-react";
+
+interface Section {
+  id: string;
+  title: string;
+  keyPoints: string[];
+  order: number;
+}
+
+interface Chapter {
+  id: string;
+  title: string;
+  description: string | null;
+  difficulty: string;
+  estimatedTime: number;
+  order: number;
+  sections: Section[];
+}
+
+interface TutorialData {
+  course: {
+    id: string;
+    title: string;
+    description: string | null;
+    createdAt: string;
+    slug: string;
+  };
+  chapters: Chapter[];
+}
+
+export default function TutorialDetailPage() {
+  const params = useParams();
+  const [data, setData] = useState<TutorialData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [expandedChapters, setExpandedChapters] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    const fetchTutorial = async () => {
+      try {
+        const res = await fetch(`/api/tutorials/${params.id}`);
+        if (!res.ok) {
+          if (res.status === 404) {
+            setError("课程不存在");
+          } else {
+            setError("加载失败");
+          }
+          return;
+        }
+        const result = await res.json();
+        setData(result);
+      } catch {
+        setError("网络错误");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchTutorial();
+  }, [params.id]);
+
+  const toggleChapter = (chapterId: string) => {
+    setExpandedChapters(prev => {
+      const next = new Set(prev);
+      if (next.has(chapterId)) {
+        next.delete(chapterId);
+      } else {
+        next.add(chapterId);
+      }
+      return next;
+    });
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 p-6">
+        <div className="max-w-4xl mx-auto">
+          <Skeleton className="h-8 w-48 mb-4" />
+          <Skeleton className="h-12 w-96 mb-2" />
+          <Skeleton className="h-6 w-full max-w-2xl mb-8" />
+          <div className="space-y-4">
+            <Skeleton className="h-32 w-full" />
+            <Skeleton className="h-32 w-full" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <h1 className="text-4xl font-bold text-gray-900 mb-4">404</h1>
+          <p className="text-gray-600 mb-4">{error}</p>
+          <Link href="/" className="text-blue-600 hover:underline">
+            返回首页
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <div className="max-w-4xl mx-auto p-6">
+        {/* Header */}
+        <div className="mb-8">
+          <Link
+            href="/"
+            className="inline-flex items-center text-gray-600 hover:text-gray-900 mb-4"
+          >
+            <ArrowLeft className="w-4 h-4 mr-1" />
+            返回任务列表
+          </Link>
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">
+            {data?.course.title}
+          </h1>
+          {data?.course.description && (
+            <p className="text-gray-600 mb-2">{data.course.description}</p>
+          )}
+          <p className="text-sm text-gray-500">
+            创建于 {new Date(data?.course.createdAt || '').toLocaleDateString('zh-CN')}
+          </p>
+        </div>
+
+        {/* Chapters List */}
+        <div className="space-y-4">
+          {data?.chapters.map(chapter => (
+            <Card key={chapter.id}>
+              <CardHeader className="cursor-pointer" onClick={() => toggleChapter(chapter.id)}>
+                <div className="flex items-start justify-between">
+                  <div className="flex-1">
+                    <CardTitle className="text-lg">{chapter.title}</CardTitle>
+                    {chapter.description && (
+                      <p className="text-sm text-gray-600 mt-1">{chapter.description}</p>
+                    )}
+                    <div className="flex items-center gap-2 mt-2">
+                      <Badge variant="outline">{chapter.difficulty}</Badge>
+                      <span className="text-sm text-gray-500">
+                        约 {chapter.estimatedTime} 分钟
+                      </span>
+                    </div>
+                  </div>
+                  <button className="p-2 hover:bg-gray-100 rounded">
+                    {expandedChapters.has(chapter.id) ? (
+                      <ChevronUp className="w-5 h-5" />
+                    ) : (
+                      <ChevronDown className="w-5 h-5" />
+                    )}
+                  </button>
+                </div>
+              </CardHeader>
+
+              {expandedChapters.has(chapter.id) && (
+                <CardContent className="border-t">
+                  {/* Section Preview */}
+                  {chapter.sections.length > 0 && (
+                    <div className="mb-4">
+                      <p className="text-sm font-medium text-gray-700 mb-2">小节预览：</p>
+                      <ul className="space-y-1">
+                        {chapter.sections.map(section => (
+                          <li key={section.id} className="text-sm text-gray-600">
+                            <span className="font-medium">{section.order}. {section.title}</span>
+                            {section.keyPoints.length > 0 && (
+                              <span className="text-gray-400 ml-2">
+                                ({section.keyPoints.slice(0, 2).join(', ')}...)
+                              </span>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Link to Chapter Detail */}
+                  <Link href={`/chapters/${chapter.id}`}>
+                    <Button variant="outline" size="sm">
+                      查看完整内容
+                    </Button>
+                  </Link>
+                </CardContent>
+              )}
+            </Card>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+```
+
+- [ ] **Step 3: 测试页面**
+
+Run: `cd apps/web && npm run dev`
+访问 `http://localhost:3000/tutorials/<course-id>`
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add apps/web/app/tutorials/\[id\]/page.tsx
+git commit -m "feat: add tutorial detail page"
+```
+
+---
+
+## Task 10: 创建章节详情页面
+
+**Files:**
+- Create: `apps/web/app/chapters/[id]/page.tsx`
+
+- [ ] **Step 1: 创建目录结构**
+
+```bash
+mkdir -p apps/web/app/chapters
+mkdir -p apps/web/app/chapters/\[id\]
+```
+
+- [ ] **Step 2: 创建页面组件**
+
+```typescript
+"use client";
+
+import { useState, useEffect } from "react";
+import { useParams } from "next/navigation";
+import Link from "next/link";
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardContent,
+} from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ChevronDown, ChevronUp, ArrowLeft } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+interface Section {
+  id: string;
+  title: string;
+  keyPoints: string[];
+  targetLength: number;
+  content: string | null;
+  order: number;
+}
+
+interface ChapterData {
+  chapter: {
+    id: string;
+    title: string;
+    description: string | null;
+    difficulty: string;
+    estimatedTime: number;
+    order: number;
+  };
+  course: {
+    id: string;
+    title: string;
+    slug: string;
+  };
+  sections: Section[];
+}
+
+export default function ChapterDetailPage() {
+  const params = useParams();
+  const [data, setData] = useState<ChapterData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    const fetchChapter = async () => {
+      try {
+        const res = await fetch(`/api/chapters/${params.id}`);
+        if (!res.ok) {
+          if (res.status === 404) {
+            setError("章节不存在");
+          } else {
+            setError("加载失败");
+          }
+          return;
+        }
+        const result = await res.json();
+        setData(result);
+      } catch {
+        setError("网络错误");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchChapter();
+  }, [params.id]);
+
+  const toggleSection = (sectionId: string) => {
+    setExpandedSections(prev => {
+      const next = new Set(prev);
+      if (next.has(sectionId)) {
+        next.delete(sectionId);
+      } else {
+        next.add(sectionId);
+      }
+      return next;
+    });
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 p-6">
+        <div className="max-w-4xl mx-auto">
+          <Skeleton className="h-6 w-32 mb-4" />
+          <Skeleton className="h-8 w-64 mb-2" />
+          <Skeleton className="h-6 w-full mb-8" />
+          <div className="space-y-4">
+            <Skeleton className="h-24 w-full" />
+            <Skeleton className="h-24 w-full" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <h1 className="text-4xl font-bold text-gray-900 mb-4">404</h1>
+          <p className="text-gray-600 mb-4">{error}</p>
+          <Link href="/" className="text-blue-600 hover:underline">
+            返回首页
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <div className="max-w-4xl mx-auto p-6">
+        {/* Header */}
+        <div className="mb-8">
+          <Link
+            href={`/tutorials/${data?.course.id}`}
+            className="inline-flex items-center text-gray-600 hover:text-gray-900 mb-4"
+          >
+            <ArrowLeft className="w-4 h-4 mr-1" />
+            返回 {data?.course.title}
+          </Link>
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">
+            {data?.chapter.title}
+          </h1>
+          {data?.chapter.description && (
+            <p className="text-gray-600 mb-2">{data.chapter.description}</p>
+          )}
+          <div className="flex items-center gap-3 mt-2">
+            <Badge variant="outline">{data?.chapter.difficulty}</Badge>
+            <span className="text-sm text-gray-500">
+              约 {data?.chapter.estimatedTime} 分钟
+            </span>
+          </div>
+        </div>
+
+        {/* Sections List */}
+        <div className="space-y-4">
+          {data?.sections.map(section => (
+            <Card key={section.id}>
+              <CardHeader
+                className="cursor-pointer hover:bg-gray-50"
+                onClick={() => toggleSection(section.id)}
+              >
+                <div className="flex items-start justify-between">
+                  <div className="flex-1">
+                    <CardTitle className="text-lg">
+                      {section.order}. {section.title}
+                    </CardTitle>
+                    {/* Key Points */}
+                    {section.keyPoints.length > 0 && (
+                      <ul className="mt-2 space-y-1">
+                        {section.keyPoints.map((point, idx) => (
+                          <li key={idx} className="text-sm text-gray-600 flex items-start">
+                            <span className="text-blue-500 mr-2">•</span>
+                            {point}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                  <button className="p-2 hover:bg-gray-100 rounded">
+                    {expandedSections.has(section.id) ? (
+                      <ChevronUp className="w-5 h-5" />
+                    ) : (
+                      <ChevronDown className="w-5 h-5" />
+                    )}
+                  </button>
+                </div>
+              </CardHeader>
+
+              {expandedSections.has(section.id) && section.content && (
+                <CardContent className="border-t">
+                  <div
+                    className={cn(
+                      "prose prose-sm max-w-none",
+                      "[&_pre]:bg-gray-100 [&_pre]:p-4 [&_pre]:rounded-lg [&_pre]:overflow-x-auto",
+                      "[&_code]:bg-gray-100 [&_code]:px-1 [&_code]:py-0.5 [&_code]:rounded [&_code]:text-sm"
+                    )}
+                    dangerouslySetInnerHTML={{ __html: section.content }}
+                  />
+                </CardContent>
+              )}
+            </Card>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+```
+
+- [ ] **Step 3: 测试页面**
+
+访问 `http://localhost:3000/chapters/<chapter-id>`
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add apps/web/app/chapters/\[id\]/page.tsx
+git commit -m "feat: add chapter detail page"
+```
+
+---
+
+## Task 11: 任务列表增加教程入口
+
+**Files:**
+- Modify: `apps/web/app/page.tsx`
+
+- [ ] **Step 1: 查看当前任务卡片渲染**
+
+找到任务列表中渲染每个 generation 的部分
+
+- [ ] **Step 2: 添加"查看教程"按钮**
+
+在每个任务卡片的操作区域添加:
+
+```typescript
+{gen.status === 'APPROVED' && gen.courseId && (
+  <Link href={`/tutorials/${gen.courseId}`}>
+    <Button variant="outline" size="sm">
+      查看教程
+    </Button>
+  </Link>
+)}
+```
+
+- [ ] **Step 3: 调整按钮布局**
+
+确保删除按钮和查看教程按钮并排显示，使用 `flex gap-2` 布局
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add apps/web/app/page.tsx
+git commit -m "feat: add tutorial link to task list for approved tasks"
+```
+
+---
+
+## Task 12: Worker 自动检测 Job
+
+**Files:**
+- Modify: Worker 相关文件（需要先确认 Worker 代码位置）
+
+- [ ] **Step 1: 定位 Worker 代码**
+
+Run: `find . -path "./node_modules" -prune -o -name "*.ts" -print | xargs grep -l "LangGraphCheckpoint\|threadId" 2>/dev/null | head -10`
+
+预期找到 Worker 相关文件
+
+- [ ] **Step 2: 创建自动检测函数**
+
+在 Worker 中添加检测逻辑:
+
+```typescript
+async function ensureCheckpointExists(generationId: string, threadId: string) {
+  const checkpoint = await prisma.langGraphCheckpoint.findUnique({
+    where: { threadId },
+  });
+
+  if (!checkpoint) {
+    // 检查任务是否仍在进行中
+    const generation = await prisma.tutorialGeneration.findUnique({
+      where: { id: generationId },
+      select: { status: true, threadId: true },
+    });
+
+    if (!generation) return;
+
+    const activeStatuses = ['RESEARCHING', 'PLANNING', 'WRITING', 'VALIDATING', 'PENDING_REVIEW'];
+    if (!activeStatuses.includes(generation.status)) return;
+
+    // 重新触发 job 或创建 checkpoint
+    await triggerGenerationJob(generationId, threadId);
+  }
+}
+```
+
+- [ ] **Step 3: 集成到 Worker 定时检查**
+
+在 Worker 的主循环或定时任务中添加调用:
+
+```typescript
+// 定期检查进行中的任务
+async function checkActiveGenerations() {
+  const activeGenerations = await prisma.tutorialGeneration.findMany({
+    where: {
+      status: {
+        in: ['RESEARCHING', 'PLANNING', 'WRITING', 'VALIDATING', 'PENDING_REVIEW'],
+      },
+    },
+    select: { id: true, threadId: true },
+  });
+
+  for (const gen of activeGenerations) {
+    if (gen.threadId) {
+      await ensureCheckpointExists(gen.id, gen.threadId);
+    }
+  }
+}
+```
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add <worker-file>
+git commit -m "feat: add auto job detection for active generations"
+```
+
+---
+
+## 验证清单
+
+- [ ] Phase 1: 新建任务时没有目标受众输入框
+- [ ] Phase 2: 所有任务都可以删除，包括正在生成的任务
+- [ ] Phase 3: 教程详情页和章节详情页设计稿已完成
+- [ ] Phase 4: 教程详情页可正常访问，显示课程和章节列表
+- [ ] Phase 4: 章节详情页可正常访问，显示小节和内容
+- [ ] Phase 5: APPROVED 状态任务显示"查看教程"按钮
+- [ ] Phase 6: Worker 能自动检测并修复缺失的 job

@@ -40,7 +40,6 @@ export async function GET() {
         return {
           id: g.id,
           topic: g.topic,
-          targetAudience: g.targetAudience,
           status: g.status,
           createdAt: g.createdAt,
           updatedAt: g.updatedAt,
@@ -67,7 +66,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { topic, targetAudience = 'beginners' } = body;
+    const { topic, skillDescription } = body;
 
     if (!topic || typeof topic !== 'string') {
       return NextResponse.json(
@@ -80,8 +79,8 @@ export async function POST(request: Request) {
     const generation = await prisma.tutorialGeneration.create({
       data: {
         topic,
-        targetAudience,
         status: GenerationStatus.RESEARCHING,
+        skillDescription: skillDescription || null,
       },
     });
 
@@ -91,7 +90,7 @@ export async function POST(request: Request) {
       {
         generationId: generation.id,
         topic,
-        targetAudience,
+        skillDescription: skillDescription || '',
       },
       {
         jobId: generation.id,

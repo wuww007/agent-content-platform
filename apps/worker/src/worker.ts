@@ -110,7 +110,7 @@ export async function processJob(job: Job<GenerationJobData>) {
   // 首先检查 generation 记录是否存在
   const generation = await prisma.tutorialGeneration.findUnique({
     where: { id: generationId },
-    select: { id: true, status: true, courseId: true, targetAudience: true },
+    select: { id: true, status: true, courseId: true },
   });
 
   if (!generation) {
@@ -129,7 +129,7 @@ export async function processJob(job: Job<GenerationJobData>) {
   // 如果没有保存的状态，则创建初始状态
   const initialState =
     savedState ||
-    createInitialState(generationId, topic, generation.targetAudience || "beginner", skillDescription);
+    createInitialState(generationId, topic, '', skillDescription);
 
   try {
     if (!savedState) {
@@ -695,7 +695,6 @@ export async function restorePendingJobs() {
       GenerationStatus.PLANNING,
       GenerationStatus.WRITING,
       GenerationStatus.VALIDATING,
-      GenerationStatus.PENDING_REVIEW,
     ];
 
     const pendingGenerations = await prisma.tutorialGeneration.findMany({
@@ -729,26 +728,13 @@ export async function restorePendingJobs() {
           continue;
         }
 
-        // 自动检测：检查是否存在对应的 checkpoint
-        if (generation.threadId) {
-          const checkpoint = await prisma.langGraphCheckpoint.findUnique({
-            where: { threadId: generation.threadId },
-          });
-          if (!checkpoint) {
-            logger.warn(
-              { generationId: generation.id, threadId: generation.threadId },
-              "Active generation has no checkpoint, will create one on job start",
-            );
-          }
-        }
-
         // 将任务重新添加到队列
         await generationQueue.add(
           "generate-tutorial",
           {
             generationId: generation.id,
             topic: generation.topic,
-            skillDescription: generation.skillDescription ?? undefined,
+            skillDescription: generation.skillDescription,
           },
           {
             jobId: generation.id, // 使用generationId作为jobId，确保幂等性

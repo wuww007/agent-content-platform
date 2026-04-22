@@ -9,7 +9,6 @@ import { Badge } from "@/components/ui/badge";
 interface Generation {
   id: string;
   topic: string;
-  targetAudience: string;
   status: string;
   createdAt: string;
   courseId: string | null;
@@ -89,7 +88,7 @@ export default function Home() {
   }, [fetchGenerations]);
 
   const handleDelete = async (id: string) => {
-    if (!confirm("确定要删除这个失败的任务吗？")) return;
+    if (!confirm("确定要删除这个任务吗？相关课程内容也将被删除。")) return;
 
     try {
       const res = await fetch(`/api/generations/${id}`, {
@@ -217,15 +216,15 @@ export default function Home() {
                           </Link>
                         )}
                         <Button
-                          data-testid="delete-btn"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleDelete(gen.id)}
-                          disabled={gen.isCourseGenerating}
-                          className="text-red-600 hover:text-red-800 hover:bg-red-50"
-                        >
-                          删除
-                        </Button>
+                            data-testid="delete-btn"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleDelete(gen.id)}
+                            disabled={gen.isCourseGenerating}
+                            className="text-red-600 hover:text-red-800 hover:bg-red-50"
+                          >
+                            删除
+                          </Button>
                       </div>
                     </div>
                   );

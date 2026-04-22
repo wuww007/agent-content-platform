@@ -8,20 +8,23 @@ export interface AnthropicClientOptions {
 
 /**
  * Create a ChatOpenAI client configured for MiniMax remote API.
- * Compatible with LangChain's withStructuredOutput() for schema-guided generation.
+ *
+ * NOTE: MiniMax-M2.7 does NOT work with LangChain's `withStructuredOutput()`
+ * (both `jsonMode` and `strict: true` are incompatible). Use `bindTools()`
+ * with manual `tool_calls` parsing for structured output instead.
  */
 export function createAnthropicClient(options: AnthropicClientOptions = {}): ChatOpenAI {
-  const { temperature = 0.2, model = 'MiniMax-Text-01', maxTokens = 4096 } = options;
+  const { temperature = 0.2, model = 'MiniMax-M2.7', maxTokens = 4096 } = options;
 
   return new ChatOpenAI({
     model,
-    apiKey: 'YOUR_MINIMAX_API_KEY',
+    apiKey: 'sk-cp-v-Dufm96hWl1rOVUXvDh7CVMZdpgE3pnMeJWNFLPQxWbiATEFOSNlsSibtgaFp55Xk9lCFV_AErNwL6bmO06GfNwwMnUuwZX6OlxpmvHiqRHxlhH5LsUwxI',
     temperature,
     topP: 0.9,
     maxTokens,
     modelKwargs: { reasoning_split: true },
     configuration: {
-      baseURL: 'https://api.minimax.chat/v1',
+      baseURL: 'https://api.minimaxi.com/v1',
       defaultHeaders: {
         'User-Agent': 'claude-cli/1.0.77 (external, agent content pipeline)',
       },
