@@ -1,0 +1,417 @@
+{
+  "version": "2.11",
+  "children": [
+    {
+      "type": "frame",
+      "id": "headerFrame",
+      "x": 40,
+      "y": 40,
+      "name": "Header Section",
+      "width": 1200,
+      "layout": "vertical",
+      "gap": 16,
+      "padding": [0, 0, 24, 0],
+      "children": [
+        {
+          "type": "frame",
+          "id": "backLink",
+          "name": "Back Link",
+          "width": "fill_container",
+          "gap": 8,
+          "padding": [0, 0, 0, 0],
+          "children": [
+            {
+              "type": "icon_font",
+              "id": "backIcon",
+              "name": "Back Icon",
+              "width": 16,
+              "height": 16,
+              "iconFontName": "arrow-left",
+              "iconFontFamily": "lucide",
+              "fill": "#3B82F6"
+            },
+            {
+              "type": "text",
+              "id": "backText",
+              "fill": "#3B82F6",
+              "content": "返回教程",
+              "fontFamily": "Inter",
+              "fontSize": 14,
+              "fontWeight": "500"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "titleArea",
+          "name": "Title Area",
+          "width": "fill_container",
+          "gap": 8,
+          "padding": [0, 0, 0, 0],
+          "children": [
+            {
+              "type": "text",
+              "id": "chapterTitle",
+              "fill": "#0F172A",
+              "content": "第一章：基础知识",
+              "fontFamily": "Inter",
+              "fontSize": 32,
+              "fontWeight": "700"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "id": "chapterDesc",
+          "fill": "#64748B",
+          "content": "本章介绍编程语言的基础概念，包括变量、数据类型、运算符等核心知识点。",
+          "fontFamily": "Inter",
+          "fontSize": 16,
+          "fontWeight": "normal"
+        },
+        {
+          "type": "frame",
+          "id": "metaRow",
+          "name": "Meta Row",
+          "width": "fill_container",
+          "gap": 12,
+          "padding": [0, 0, 0, 0],
+          "children": [
+            {
+              "type": "frame",
+              "id": "difficultyBadge",
+              "name": "Badge/Difficulty",
+              "height": 28,
+              "fill": "#FEF3C7",
+              "gap": 6,
+              "padding": [4, 12],
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "ellipse",
+                  "id": "diffDot",
+                  "fill": "#F59E0B",
+                  "width": 8,
+                  "height": 8
+                },
+                {
+                  "type": "text",
+                  "id": "diffText",
+                  "fill": "#D97706",
+                  "content": "入门",
+                  "fontFamily": "Inter",
+                  "fontSize": 12,
+                  "fontWeight": "500"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "timeBadge",
+              "name": "Badge/Time",
+              "height": 28,
+              "fill": "#F1F5F9",
+              "gap": 6,
+              "padding": [4, 12],
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon_font",
+                  "id": "timeIcon",
+                  "name": "Time Icon",
+                  "width": 14,
+                  "height": 14,
+                  "iconFontName": "clock",
+                  "iconFontFamily": "lucide",
+                  "fill": "#64748B"
+                },
+                {
+                  "type": "text",
+                  "id": "timeText",
+                  "fill": "#64748B",
+                  "content": "约 30 分钟",
+                  "fontFamily": "Inter",
+                  "fontSize": 12,
+                  "fontWeight": "500"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "sectionsFrame",
+      "x": 40,
+      "y": 220,
+      "name": "Sections List",
+      "width": 1200,
+      "layout": "vertical",
+      "gap": 16,
+      "padding": [0, 0, 0, 0],
+      "children": [
+        {
+          "type": "text",
+          "id": "sectionsTitle",
+          "fill": "#0F172A",
+          "content": "章节内容",
+          "fontFamily": "Inter",
+          "fontSize": 18,
+          "fontWeight": "600"
+        },
+        {
+          "type": "frame",
+          "id": "sectionCard1",
+          "name": "Section Card/Expanded",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 12,
+          "padding": [16, 20],
+          "fill": "#FFFFFF",
+          "cornerRadius": 12,
+          "stroke": {
+            "thickness": 1,
+            "fill": "#E2E8F0"
+          },
+          "children": [
+            {
+              "type": "frame",
+              "id": "sectionHeader1",
+              "name": "Section Header",
+              "width": "fill_container",
+              "gap": 12,
+              "padding": [0, 0, 0, 0],
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "sectionTitleWrap1",
+                  "name": "Section Title Wrap",
+                  "width": "fill_container",
+                  "gap": 8,
+                  "padding": [0, 0, 0, 0],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "sectionNum1",
+                      "fill": "#3B82F6",
+                      "content": "1.1",
+                      "fontFamily": "Inter",
+                      "fontSize": 14,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "text",
+                      "id": "sectionTitle1",
+                      "fill": "#0F172A",
+                      "content": "变量与数据类型",
+                      "fontFamily": "Inter",
+                      "fontSize": 16,
+                      "fontWeight": "600"
+                    }
+                  ]
+                },
+                {
+                  "type": "icon_font",
+                  "id": "expandIcon1",
+                  "name": "Expand Icon",
+                  "width": 20,
+                  "height": 20,
+                  "iconFontName": "chevron-down",
+                  "iconFontFamily": "lucide",
+                  "fill": "#64748B"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "keyPoints1",
+              "fill": "#64748B",
+              "content": "变量声明、常量、数据类型转换",
+              "fontFamily": "Inter",
+              "fontSize": 14,
+              "fontWeight": "normal"
+            },
+            {
+              "type": "frame",
+              "id": "contentDivider1",
+              "name": "Content Divider",
+              "width": "fill_container",
+              "height": 1,
+              "fill": "#E2E8F0"
+            },
+            {
+              "type": "frame",
+              "id": "contentArea1",
+              "name": "Content Area",
+              "width": "fill_container",
+              "gap": 8,
+              "padding": [0, 0, 0, 0],
+              "children": [
+                {
+                  "type": "text",
+                  "id": "contentText1",
+                  "fill": "#334155",
+                  "content": "变量是存储数据的容器。在大多数编程语言中，变量需要先声明再使用。\n\n## 声明变量\n\n```python\nname = \"Alice\"  # 字符串类型\nage = 25        # 整数类型\nheight = 1.65   # 浮点数类型\n```\n\n## 数据类型\n\n- 整数 (int): 用于表示整数\n- 浮点数 (float): 用于表示小数\n- 字符串 (str): 用于表示文本\n- 布尔值 (bool): 用于表示真假",
+                  "fontFamily": "Inter",
+                  "fontSize": 14,
+                  "fontWeight": "normal"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "sectionCard2",
+          "name": "Section Card/Collapsed",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 8,
+          "padding": [16, 20],
+          "fill": "#FFFFFF",
+          "cornerRadius": 12,
+          "stroke": {
+            "thickness": 1,
+            "fill": "#E2E8F0"
+          },
+          "children": [
+            {
+              "type": "frame",
+              "id": "sectionHeader2",
+              "name": "Section Header",
+              "width": "fill_container",
+              "gap": 12,
+              "padding": [0, 0, 0, 0],
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "sectionTitleWrap2",
+                  "name": "Section Title Wrap",
+                  "width": "fill_container",
+                  "gap": 8,
+                  "padding": [0, 0, 0, 0],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "sectionNum2",
+                      "fill": "#3B82F6",
+                      "content": "1.2",
+                      "fontFamily": "Inter",
+                      "fontSize": 14,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "text",
+                      "id": "sectionTitle2",
+                      "fill": "#0F172A",
+                      "content": "运算符与表达式",
+                      "fontFamily": "Inter",
+                      "fontSize": 16,
+                      "fontWeight": "600"
+                    }
+                  ]
+                },
+                {
+                  "type": "icon_font",
+                  "id": "expandIcon2",
+                  "name": "Expand Icon",
+                  "width": 20,
+                  "height": 20,
+                  "iconFontName": "chevron-right",
+                  "iconFontFamily": "lucide",
+                  "fill": "#64748B"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "keyPoints2",
+              "fill": "#64748B",
+              "content": "算术运算符、比较运算符、逻辑运算符",
+              "fontFamily": "Inter",
+              "fontSize": 14,
+              "fontWeight": "normal"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "sectionCard3",
+          "name": "Section Card/Collapsed",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 8,
+          "padding": [16, 20],
+          "fill": "#FFFFFF",
+          "cornerRadius": 12,
+          "stroke": {
+            "thickness": 1,
+            "fill": "#E2E8F0"
+          },
+          "children": [
+            {
+              "type": "frame",
+              "id": "sectionHeader3",
+              "name": "Section Header",
+              "width": "fill_container",
+              "gap": 12,
+              "padding": [0, 0, 0, 0],
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "sectionTitleWrap3",
+                  "name": "Section Title Wrap",
+                  "width": "fill_container",
+                  "gap": 8,
+                  "padding": [0, 0, 0, 0],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "sectionNum3",
+                      "fill": "#3B82F6",
+                      "content": "1.3",
+                      "fontFamily": "Inter",
+                      "fontSize": 14,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "text",
+                      "id": "sectionTitle3",
+                      "fill": "#0F172A",
+                      "content": "条件判断与循环",
+                      "fontFamily": "Inter",
+                      "fontSize": 16,
+                      "fontWeight": "600"
+                    }
+                  ]
+                },
+                {
+                  "type": "icon_font",
+                  "id": "expandIcon3",
+                  "name": "Expand Icon",
+                  "width": 20,
+                  "height": 20,
+                  "iconFontName": "chevron-right",
+                  "iconFontFamily": "lucide",
+                  "fill": "#64748B"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "keyPoints3",
+              "fill": "#64748B",
+              "content": "if/else 语句、for/while 循环、break/continue",
+              "fontFamily": "Inter",
+              "fontSize": 14,
+              "fontWeight": "normal"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
