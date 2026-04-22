@@ -9,7 +9,6 @@ import { Badge } from "@/components/ui/badge";
 interface Generation {
   id: string;
   topic: string;
-  targetAudience: string;
   status: string;
   createdAt: string;
   courseId: string | null;

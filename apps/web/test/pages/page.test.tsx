@@ -36,7 +36,6 @@ describe('Home Page', () => {
       {
         id: 'g1',
         topic: 'React 教程',
-        targetAudience: 'developers',
         status: 'RESEARCHING',
         createdAt: '2024-01-15T08:00:00.000Z',
         courseId: null,
@@ -60,7 +59,6 @@ describe('Home Page', () => {
       {
         id: 'g1',
         topic: 'Failed Course',
-        targetAudience: 'devs',
         status: 'FAILED',
         createdAt: '2024-01-15T08:00:00.000Z',
         courseId: null,

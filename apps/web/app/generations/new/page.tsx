@@ -10,7 +10,6 @@ import { Textarea } from "@/components/ui/textarea";
 export default function CreateCoursePage() {
   const router = useRouter();
   const [skillDescription, setSkillDescription] = useState("");
-  const [targetAudience, setTargetAudience] = useState("developers");
   const [submitting, setSubmitting] = useState(false);
   const [workerStatus, setWorkerStatus] = useState<{
     healthy: boolean;
@@ -59,7 +58,7 @@ export default function CreateCoursePage() {
       const res = await fetch("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ skillDescription, targetAudience }),
+        body: JSON.stringify({ skillDescription }),
       });
 
       const data = await res.json();
@@ -130,19 +129,6 @@ export default function CreateCoursePage() {
                 <p className="text-xs text-gray-500 mt-1">
                   AI 将根据描述自动生成课程主题
                 </p>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  目标受众
-                </label>
-                <input
-                  data-testid="audience-input"
-                  type="text"
-                  value={targetAudience}
-                  onChange={(e) => setTargetAudience(e.target.value)}
-                  placeholder="例如：前端初学者 / 有基础的开发者"
-                  className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
               </div>
               <Button
                 data-testid="submit-btn"
