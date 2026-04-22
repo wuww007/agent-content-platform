@@ -7,13 +7,6 @@ const redisConnection = {
 
 export const generationQueue = new Queue('tutorial-generation', {
   connection: redisConnection,
-  defaultJobOptions: {
-    attempts: 3,
-    backoff: {
-      type: 'exponential',
-      delay: 5000,
-    },
-  },
 });
 
 export interface GenerationJobData {
