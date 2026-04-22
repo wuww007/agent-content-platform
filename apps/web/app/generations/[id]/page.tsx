@@ -1490,8 +1490,8 @@ function WritingSectionItem({ section }: { section: Section }) {
               <h5 className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
                 内容预览
               </h5>
-              <div className="text-sm text-gray-700 bg-gray-50 rounded-lg p-4 max-h-48 overflow-y-auto whitespace-pre-wrap">
-                {section.content}
+              <div className="text-sm text-gray-700 bg-gray-50 rounded-lg p-4 max-h-48 overflow-y-auto">
+                <div dangerouslySetInnerHTML={{ __html: renderMarkdown(section.content) }} />
               </div>
             </div>
           ) : (

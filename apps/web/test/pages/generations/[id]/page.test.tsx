@@ -304,6 +304,55 @@ describe('GenerationDetail Page', () => {
     });
   });
 
+  it('renders code blocks with proper styling in section content preview', async () => {
+    setStatusResponse(
+      createGeneration({
+        status: 'PENDING_REVIEW',
+        currentReviewStage: 'CHAPTER_REVIEW',
+        currentChapterIndex: 0,
+        totalChapterCount: 5,
+        pendingReview: {
+          id: 'rev-4',
+          stage: 'CHAPTER_REVIEW',
+          reviewData: {
+            chapterIndex: 0,
+            chapterTitle: '第一章：入门',
+            chapterContent: '# 简介',
+            sections: [
+              {
+                id: 'sec-1',
+                order: 0,
+                title: '第一节',
+                keyPoints: ['要点1'],
+                status: 'COMPLETED',
+                targetLength: 500,
+                content: '这是示例代码：\n```javascript\nconsole.log("Hello World");\n```\n和一个行内代码 `const x = 1`',
+              },
+            ],
+          },
+          createdAt: '2024-01-15T08:00:00.000Z',
+        },
+      })
+    );
+    const { user } = render(<GenerationDetailPage />);
+    await waitFor(() => {
+      expect(screen.getByText('第一节')).toBeInTheDocument();
+    });
+
+    // Click to expand the section
+    await user.click(screen.getByText('第一节'));
+    await waitFor(() => {
+      expect(screen.getByText('内容预览')).toBeInTheDocument();
+    });
+
+    // Code blocks should be rendered with styled pre/code elements
+    const codeBlocks = document.querySelectorAll('pre.bg-gray-800');
+    expect(codeBlocks.length).toBeGreaterThan(0);
+    // Inline code should be rendered with styled code element
+    const inlineCode = document.querySelectorAll('code.bg-gray-200');
+    expect(inlineCode.length).toBeGreaterThan(0);
+  });
+
   it('shows exercise review with admin link', async () => {
     setStatusResponse(
       createGeneration({
