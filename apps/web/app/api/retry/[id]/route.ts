@@ -26,7 +26,6 @@ function createCheckpointState(
   generation: {
     id: string;
     topic: string;
-    targetAudience: string;
     skillDescription: string | null;
     currentChapterIndex: number | null;
     selectedScheme: unknown;
@@ -42,7 +41,6 @@ function createCheckpointState(
     channel_values: {
       generationId: generation.id,
       topic: generation.topic,
-      targetAudience: generation.targetAudience,
       skillDescription: generation.skillDescription,
       status,
       currentChapterIndex: generation.currentChapterIndex || 0,
@@ -246,7 +244,6 @@ export async function POST(
       {
         generationId: id,
         topic: generation.topic,
-        targetAudience: generation.targetAudience,
         skillDescription: generation.skillDescription,
       },
       {

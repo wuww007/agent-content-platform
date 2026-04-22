@@ -166,7 +166,6 @@ export class PrismaCheckpointer extends BaseCheckpointSaver {
           create: {
             id: generationId,
             topic: (values.topic as string) || 'Unknown',
-            targetAudience: (values.targetAudience as string) || 'beginner',
             status: (values.status as GenerationStatus) || 'RESEARCHING',
             ...updateData,
           },
@@ -191,7 +190,6 @@ export class PrismaCheckpointer extends BaseCheckpointSaver {
     const lightweightValues: Record<string, unknown> = {
       generationId: values.generationId,
       topic: values.topic,
-      targetAudience: values.targetAudience,
       currentChapterIndex: values.currentChapterIndex,
       status: values.status,
       revisionAttempts: values.revisionAttempts,

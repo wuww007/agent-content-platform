@@ -6,6 +6,7 @@
 - Redis 运行中 (localhost:6379)
 - MiniMax API 可用
 - 开发服务器已启动 (`npm run dev`)
+- 至少有一个状态为 APPROVED 的 TutorialGeneration 记录（用于测试 Tutorial/Chapter 详情页）
 
 ---
 
@@ -16,8 +17,7 @@
 **操作步骤：**
 1. 访问 `http://localhost:3000/generations/new`
 2. 在"技能描述"输入框中填写：`React Hooks 完整教程：学习 useState、useEffect、useContext 等核心 Hooks，掌握现代 React 状态管理和副作用处理`
-3. 在"目标受众"输入框中填写：`有 JavaScript 基础的前端开发者`
-4. 点击"开始生成"按钮
+3. 点击"开始生成"按钮
 
 **预期结果：**
 - 页面跳转到任务详情页 `/generations/{id}`
@@ -207,6 +207,99 @@
 
 ---
 
+## Tutorial/Chapter 详情页测试
+
+### Step 9: 查看 Tutorial 详情页
+
+**前置条件：**
+- 有一个状态为 APPROVED 的 TutorialGeneration 记录
+- 该记录有至少 2 个已完成的 Chapter
+
+**操作步骤：**
+1. 访问 `http://localhost:3000/tutorials/{id}`（id 为 TutorialGeneration 的 ID）
+2. 或从任务列表页点击"查看教程"链接
+
+**预期结果：**
+- 页面正常加载，显示教程完整信息
+- 显示教程标题、描述、目标受众、难度
+- 显示章节列表（标题、描述、预估阅读时间）
+- 显示统计信息（总章节数、总字数）
+- 可以点击章节进入详情页
+
+**验证点：**
+- [ ] API `GET /api/tutorials/{id}` 返回正确数据
+- [ ] 页面正确渲染教程标题和描述
+- [ ] 章节列表显示完整
+- [ ] 章节点击跳转到正确 URL
+
+---
+
+### Step 10: 查看 Chapter 详情页
+
+**前置条件：**
+- 有一个状态为 APPROVED 的 TutorialGeneration 记录
+- 该记录有至少 1 个已完成的 Chapter
+
+**操作步骤：**
+1. 访问 `http://localhost:3000/tutorials/{tutorialId}/chapters/{chapterId}`
+2. 或从 Tutorial 详情页点击某个章节
+
+**预期结果：**
+- 页面正常加载，显示章节完整内容
+- 显示章节标题、描述
+- 显示 Markdown 格式的章节内容（支持代码高亮）
+- 显示上一章/下一章导航
+- 显示练习题列表（如有）
+- 章节完成状态显示正确
+
+**验证点：**
+- [ ] API `GET /api/tutorials/{tutorialId}/chapters/{chapterId}` 返回正确数据
+- [ ] Markdown 内容正确渲染
+- [ ] 代码块有语法高亮
+- [ ] 上一章/下一章导航正确
+- [ ] 章节完成状态（completed）可切换
+
+---
+
+### Step 11: 章节完成状态切换
+
+**操作步骤：**
+1. 在 Chapter 详情页
+2. 找到"标记完成"或"已完成"按钮
+3. 点击切换状态
+
+**预期结果：**
+- 章节完成状态在完成/未完成之间切换
+- 切换后状态持久化到数据库
+
+**验证点：**
+- [ ] 状态切换成功
+- [ ] 页面显示与数据库状态一致
+- [ ] Tutorial 详情页的进度反映最新状态
+
+---
+
+### Step 12: 任务列表页 Tutorial 链接
+
+**前置条件：**
+- 有一个状态为 APPROVED 的 TutorialGeneration 记录
+
+**操作步骤：**
+1. 访问 `http://localhost:3000/generations`
+2. 找到状态为 APPROVED 的任务行
+
+**预期结果：**
+- APPROVED 状态的任务行显示"查看教程"链接/按钮
+- 点击跳转到 `/tutorials/{id}`
+- 非 APPROVED 状态的任务不显示该链接
+
+**验证点：**
+- [ ] APPROVED 状态任务有"查看教程"链接
+- [ ] 其他状态任务无该链接
+- [ ] 链接 URL 正确
+
+---
+
 ## 异常情况处理
 
 ### API 过载 (529 错误)
@@ -241,6 +334,42 @@ WHERE t.id = '<generation_id>';
 SELECT id, title, url, "relevanceScore"
 FROM "SearchResult"
 WHERE "generationId" = '<generation_id>';
+
+-- 查看 Tutorial 详情（包含章节和练习题）
+SELECT
+  t.id,
+  t.topic,
+  t.status,
+  t.description,
+  t.target_audience,
+  t.difficulty,
+  COUNT(c.id) as chapter_count,
+  SUM(c.word_count) as total_words
+FROM "TutorialGeneration" t
+LEFT JOIN "Chapter" c ON c."generationId" = t.id
+WHERE t.id = '<generation_id>'
+GROUP BY t.id;
+
+-- 查看单个 Chapter 详情
+SELECT
+  c.id,
+  c.title,
+  c.description,
+  c.content,
+  c.word_count,
+  c.reading_time,
+  c."order",
+  c.completed,
+  COUNT(e.id) as exercise_count
+FROM "Chapter" c
+LEFT JOIN "Exercise" e ON e."chapterId" = c.id
+WHERE c.id = '<chapter_id>'
+GROUP BY c.id;
+
+-- 查看 Chapter 练习题
+SELECT id, type, question, "correctAnswer"
+FROM "Exercise"
+WHERE "chapterId" = '<chapter_id>';
 ```
 
 ---
@@ -256,4 +385,13 @@ cd apps/worker && npm run dev
 
 # 清理测试数据
 npm run db:clear
+
+# 测试 Tutorial API
+curl http://localhost:3000/api/tutorials/<tutorial_id>
+
+# 测试 Chapter API
+curl http://localhost:3000/api/tutorials/<tutorial_id>/chapters/<chapter_id>
+
+# 测试标记章节完成
+curl -X POST http://localhost:3000/api/tutorials/<tutorial_id>/chapters/<chapter_id>/complete
 ```

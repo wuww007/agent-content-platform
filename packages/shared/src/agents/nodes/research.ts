@@ -71,7 +71,7 @@ export async function researchNode(
       }));
     } else {
       // 生成搜索查询
-      const prompt = generateSearchQueriesPrompt(state.topic, state.targetAudience);
+      const prompt = generateSearchQueriesPrompt(state.topic, state.targetAudience || '');
       const response = await createGLMSearchQueryLLM().invoke(prompt);
       const content = extractTextFromContent(response.content);
 

@@ -46,7 +46,6 @@ export async function requirementClarificationNode(
       where: { id: state.generationId },
       select: {
         skillDescription: true,
-        targetAudience: true,
         clarificationQuestions: true,
         clarificationAnswers: true,
         proposedSchemes: true,
@@ -91,12 +90,12 @@ export async function requirementClarificationNode(
       "Clarification state from database",
     );
 
-    // 步骤 1: 如果没有问题，生成问题
+    // 步骤 1: 如果没有问题，生成问题（targetAudience 不再从数据库存储，使用空字符串）
     if (!clarificationQuestions || clarificationQuestions.length === 0) {
       return await generateQuestions(
         state,
         generation.skillDescription,
-        generation.targetAudience,
+        '',
       );
     }
 
@@ -114,12 +113,12 @@ export async function requirementClarificationNode(
       };
     }
 
-    // 步骤 3: 如果有回答但没有方案，生成方案
+    // 步骤 3: 如果有回答但没有方案，生成方案（targetAudience 不再从数据库存储，使用空字符串）
     if (!proposedSchemes || proposedSchemes.length === 0) {
       return await generateSchemes(
         state,
         generation.skillDescription,
-        generation.targetAudience,
+        '',
         clarificationAnswers,
       );
     }
@@ -371,11 +370,12 @@ function getFallbackScheme(
   skillDescription: string,
   targetAudience: string,
 ): TutorialScheme {
+  const audience = targetAudience || '通用受众';
   return {
     id: "scheme-1",
     title: `${skillDescription}完整教程`,
-    description: `为${targetAudience}设计的${skillDescription}系统教程`,
-    targetAudience,
+    description: `为${audience}设计的${skillDescription}系统教程`,
+    targetAudience: audience,
     learningObjectives: ["掌握核心概念", "具备实战能力"],
     estimatedDuration: "8小时",
     prerequisites: ["相关基础知识"],

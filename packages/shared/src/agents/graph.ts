@@ -168,7 +168,7 @@ export function routeAfterHumanReview(state: TutorialGenState): string {
 const TutorialState = Annotation.Root({
   generationId: Annotation<string>(),
   topic: Annotation<string>(),
-  targetAudience: Annotation<string>(),
+  targetAudience: Annotation<string | undefined>(),
   skillDescription: Annotation<string | undefined>(),
   clarificationQuestions: Annotation<ClarificationQuestion[] | undefined>(),
   clarificationAnswers: Annotation<Record<string, string> | undefined>(),

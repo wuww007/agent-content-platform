@@ -35,7 +35,6 @@ export async function GET(
         selectedScheme: true,
         clarificationAttempts: true,
         skillDescription: true,
-        targetAudience: true,
       },
     });
 
@@ -62,7 +61,6 @@ export async function GET(
       schemes: generation.proposedSchemes,
       selectedScheme: generation.selectedScheme,
       skillDescription: generation.skillDescription,
-      targetAudience: generation.targetAudience,
       clarificationAttempts: generation.clarificationAttempts,
     });
   } catch (error) {

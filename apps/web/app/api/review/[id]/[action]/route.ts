@@ -279,7 +279,7 @@ async function handleRevise(generation: GenerationWithCourse, body: ReviewBody &
     {
       generationId: updated.id,
       topic: updated.topic,
-      targetAudience: updated.targetAudience,
+      skillDescription: updated.skillDescription,
     },
     {
       jobId: updated.id,

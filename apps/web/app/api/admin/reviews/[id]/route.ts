@@ -15,7 +15,6 @@ export async function GET(
           select: {
             id: true,
             topic: true,
-            targetAudience: true,
             status: true,
             currentReviewStage: true,
             researchApproved: true,

@@ -1,5 +1,4 @@
 import {
-  outlineSchema,
   chapterContentSchema,
   chapterSectionsOutlineSchema,
   sectionContentSchema,
@@ -16,9 +15,53 @@ import { createGLMClient } from './glm-client.js';
 export function createOutlineLLM() {
   const model = createAnthropicClient({ temperature: 0.3, maxTokens: 4096 });
 
-  // 使用 withStructuredOutput 直接返回解析后的 Zod 对象
-  // method: "jsonMode" 使用 LangChain 的 JSON 解析器，可处理模型返回的 markdown 包裹 JSON
-  return model.withStructuredOutput(outlineSchema, { method: "jsonMode" });
+  const bound = model.bindTools([{
+    type: "function" as const,
+    function: {
+      name: "generate_outline",
+      description: "Generate a tutorial outline with chapters",
+      parameters: {
+        type: "object",
+        properties: {
+          chapters: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                order: { type: "number", description: "章节顺序编号，从1开始" },
+                title: { type: "string", description: "章节标题" },
+                description: { type: "string", description: "章节描述" },
+                keyPoints: { type: "array", items: { type: "string" }, description: "关键知识点列表" },
+                estimatedReadTime: { type: "number", description: "预计阅读时间（分钟）" },
+              },
+              required: ["order", "title", "description", "keyPoints", "estimatedReadTime"],
+            },
+            description: "课程大纲章节列表（根据topic复杂度，8-20章，优先细粒度拆分）",
+          },
+        },
+        required: ["chapters"],
+      },
+    },
+  }], {
+    tool_choice: { type: "function" as const, function: { name: "generate_outline" } },
+  });
+
+  return {
+    async invoke(input: string) {
+      const result = await bound.invoke(input);
+      const toolCall = result.tool_calls?.[0];
+      if (!toolCall) {
+        throw new Error("No tool call found in response");
+      }
+      if (toolCall.name !== "generate_outline") {
+        throw new Error(`Unexpected tool call: ${toolCall.name}`);
+      }
+      if (!toolCall.args || typeof toolCall.args !== "object") {
+        throw new Error(`Invalid tool call args: ${JSON.stringify(toolCall.args)}`);
+      }
+      return toolCall.args;
+    },
+  };
 }
 
 export function createChapterLLM() {

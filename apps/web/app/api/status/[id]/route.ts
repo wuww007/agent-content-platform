@@ -76,7 +76,6 @@ export async function GET(
     return NextResponse.json({
       id: generation.id,
       topic: generation.topic,
-      targetAudience: generation.targetAudience,
       status: generation.status,
       createdAt: generation.createdAt,
       updatedAt: generation.updatedAt,

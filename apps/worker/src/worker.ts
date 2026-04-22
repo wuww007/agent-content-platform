@@ -129,7 +129,7 @@ export async function processJob(job: Job<GenerationJobData>) {
   // 如果没有保存的状态，则创建初始状态
   const initialState =
     savedState ||
-    createInitialState(generationId, topic, undefined, skillDescription);
+    createInitialState(generationId, topic, '', skillDescription);
 
   try {
     if (!savedState) {

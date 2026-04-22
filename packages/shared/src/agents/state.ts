@@ -38,7 +38,7 @@ export interface TutorialGenState {
   // 基础信息
   generationId: string;
   topic: string;
-  targetAudience: string;
+  targetAudience?: string;
   skillDescription?: string;  // 技能描述
 
   // 需求澄清阶段
@@ -85,7 +85,6 @@ export interface TutorialGenState {
 export const StateSchema = {
   generationId: { value: null },
   topic: { value: null },
-  targetAudience: { value: null },
   skillDescription: { value: null },
   clarificationQuestions: { value: null },
   clarificationAnswers: { value: null },
@@ -111,7 +110,7 @@ export const StateSchema = {
 export function createInitialState(
   generationId: string,
   topic: string,
-  targetAudience: string,
+  targetAudience?: string,
   skillDescription?: string
 ): TutorialGenState {
   return {
