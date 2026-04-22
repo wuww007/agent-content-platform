@@ -101,7 +101,7 @@ export async function restoreFromCheckpoint(generationId: string) {
 }
 
 export async function processJob(job: Job<GenerationJobData>) {
-  const { generationId, topic, targetAudience, skillDescription } = job.data;
+  const { generationId, topic, skillDescription } = job.data;
   logger.info(
     { generationId, topic, jobId: job.id },
     "Starting tutorial generation job",
@@ -129,7 +129,7 @@ export async function processJob(job: Job<GenerationJobData>) {
   // 如果没有保存的状态，则创建初始状态
   const initialState =
     savedState ||
-    createInitialState(generationId, topic, targetAudience, skillDescription);
+    createInitialState(generationId, topic, undefined, skillDescription);
 
   try {
     if (!savedState) {
@@ -734,7 +734,6 @@ export async function restorePendingJobs() {
           {
             generationId: generation.id,
             topic: generation.topic,
-            targetAudience: generation.targetAudience,
             skillDescription: generation.skillDescription,
           },
           {
