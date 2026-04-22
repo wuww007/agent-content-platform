@@ -208,6 +208,13 @@ export default function Home() {
                             查看
                           </Button>
                         </Link>
+                        {gen.status === "APPROVED" && gen.courseId && (
+                          <Link href={`/tutorials/${gen.courseId}`}>
+                            <Button variant="outline" size="sm">
+                              查看教程
+                            </Button>
+                          </Link>
+                        )}
                         <Button
                             data-testid="delete-btn"
                             variant="ghost"
