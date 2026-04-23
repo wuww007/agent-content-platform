@@ -1,8 +1,12 @@
 import { ChatOpenAI } from '@langchain/openai';
+import { EventEmitter } from 'events';
+
+EventEmitter.setMaxListeners(20);
 
 export interface GLMClientOptions {
   temperature?: number;
   maxTokens?: number;
+  thinkingDisabled?: boolean;
 }
 
 /**
@@ -13,6 +17,7 @@ export function createGLMClient(options: GLMClientOptions = {}): ChatOpenAI {
   const {
     temperature = 0.3,
     maxTokens = 4096,
+    thinkingDisabled = true,
   } = options;
 
   return new ChatOpenAI({
@@ -24,7 +29,9 @@ export function createGLMClient(options: GLMClientOptions = {}): ChatOpenAI {
       baseURL: 'http://wuww:8000/v1',
     },
     modelKwargs: {
-      thinking_disabled: true,
+      chat_template_kwargs: {
+        enable_thinking: !thinkingDisabled,
+      },
     },
   });
 }
