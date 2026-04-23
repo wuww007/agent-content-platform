@@ -14,7 +14,6 @@ describe('TutorialGeneration Database Operations', () => {
       const generation = await testPrisma.tutorialGeneration.create({
         data: {
           topic: 'React Hooks',
-          targetAudience: 'beginner',
           status: GenerationStatus.RESEARCHING,
         },
       });
@@ -22,7 +21,6 @@ describe('TutorialGeneration Database Operations', () => {
       expect(generation).toBeDefined();
       expect(generation.id).toBeDefined();
       expect(generation.topic).toBe('React Hooks');
-      expect(generation.targetAudience).toBe('beginner');
       expect(generation.status).toBe(GenerationStatus.RESEARCHING);
       expect(generation.currentChapterIndex).toBe(0);
     });
@@ -31,7 +29,6 @@ describe('TutorialGeneration Database Operations', () => {
       const generation = await testPrisma.tutorialGeneration.create({
         data: {
           topic: 'Advanced TypeScript',
-          targetAudience: 'intermediate',
           skillDescription: 'Senior frontend developer position requiring TypeScript expertise',
           status: GenerationStatus.RESEARCHING,
         },
@@ -44,7 +41,6 @@ describe('TutorialGeneration Database Operations', () => {
       const generation = await testPrisma.tutorialGeneration.create({
         data: {
           topic: 'React Hooks',
-          targetAudience: 'beginner',
           status: GenerationStatus.RESEARCHING,
         },
       });
@@ -75,7 +71,6 @@ describe('TutorialGeneration Database Operations', () => {
       const generation = await testPrisma.tutorialGeneration.create({
         data: {
           topic: 'React Hooks',
-          targetAudience: 'beginner',
           status: GenerationStatus.RESEARCHING,
           clarificationQuestions,
           clarificationAnswers,
@@ -96,7 +91,6 @@ describe('TutorialGeneration Database Operations', () => {
       const generation = await testPrisma.tutorialGeneration.create({
         data: {
           topic: 'React Hooks',
-          targetAudience: 'beginner',
           status: GenerationStatus.RESEARCHING,
           searchResults: {
             create: [
@@ -131,7 +125,6 @@ describe('TutorialGeneration Database Operations', () => {
       const generation = await testPrisma.tutorialGeneration.create({
         data: {
           topic: 'React Hooks',
-          targetAudience: 'beginner',
           status: GenerationStatus.PENDING_REVIEW,
           currentReviewStage: ReviewStage.RESEARCH_REVIEW,
           reviews: {
@@ -158,7 +151,6 @@ describe('TutorialGeneration Database Operations', () => {
       const generation = await testPrisma.tutorialGeneration.create({
         data: {
           topic: 'React Hooks',
-          targetAudience: 'beginner',
           status: GenerationStatus.RESEARCHING,
           searchResults: {
             create: [
@@ -190,7 +182,6 @@ describe('TutorialGeneration Database Operations', () => {
       const generation = await testPrisma.tutorialGeneration.create({
         data: {
           topic: 'React Hooks',
-          targetAudience: 'beginner',
           status: GenerationStatus.WRITING,
           currentChapterIndex: 3,
         },
@@ -208,7 +199,6 @@ describe('TutorialGeneration Database Operations', () => {
       const generation = await testPrisma.tutorialGeneration.create({
         data: {
           topic: 'React Hooks',
-          targetAudience: 'beginner',
           status: GenerationStatus.VALIDATING,
           revisionAttempts,
         },
@@ -221,7 +211,6 @@ describe('TutorialGeneration Database Operations', () => {
       const generation = await testPrisma.tutorialGeneration.create({
         data: {
           topic: 'React Hooks',
-          targetAudience: 'beginner',
           status: GenerationStatus.WRITING,
           researchApproved: true,
           outlineApproved: true,
@@ -239,7 +228,6 @@ describe('TutorialGeneration Database Operations', () => {
       await testPrisma.tutorialGeneration.create({
         data: {
           topic: 'React Hooks',
-          targetAudience: 'beginner',
           status: GenerationStatus.RESEARCHING,
         },
       });
@@ -247,7 +235,6 @@ describe('TutorialGeneration Database Operations', () => {
       await testPrisma.tutorialGeneration.create({
         data: {
           topic: 'TypeScript Basics',
-          targetAudience: 'beginner',
           status: GenerationStatus.PENDING_REVIEW,
         },
       });
@@ -268,7 +255,6 @@ describe('TutorialGeneration Database Operations', () => {
       const generation = await testPrisma.tutorialGeneration.create({
         data: {
           topic: 'React Hooks',
-          targetAudience: 'beginner',
           status: GenerationStatus.PENDING_REVIEW,
           currentReviewStage: ReviewStage.OUTLINE_REVIEW,
           searchResults: {

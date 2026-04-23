@@ -51,7 +51,6 @@ describe('Course Database Operations', () => {
       const generation = await testPrisma.tutorialGeneration.create({
         data: {
           topic: 'Full Stack Development',
-          targetAudience: 'beginner',
           status: GenerationStatus.PLANNING,
         },
       });
@@ -93,7 +92,6 @@ describe('Course Database Operations', () => {
       const generation = await testPrisma.tutorialGeneration.create({
         data: {
           topic: 'Test Course',
-          targetAudience: 'beginner',
           status: GenerationStatus.PLANNING,
         },
       });
@@ -157,7 +155,6 @@ describe('Course Database Operations', () => {
       const generation = await testPrisma.tutorialGeneration.create({
         data: {
           topic: 'React Hooks',
-          targetAudience: 'beginner',
           status: GenerationStatus.APPROVED,
         },
       });
@@ -199,7 +196,6 @@ describe('Course Database Operations', () => {
       const generation = await testPrisma.tutorialGeneration.create({
         data: {
           topic: 'React Course',
-          targetAudience: 'beginner',
           status: GenerationStatus.WRITING,
         },
       });
@@ -251,7 +247,6 @@ describe('Course Database Operations', () => {
       const generation = await testPrisma.tutorialGeneration.create({
         data: {
           topic: 'Test Course',
-          targetAudience: 'beginner',
           status: GenerationStatus.PLANNING,
         },
       });
@@ -309,7 +304,6 @@ describe('Course Database Operations', () => {
       const generation = await testPrisma.tutorialGeneration.create({
         data: {
           topic: 'Test Course',
-          targetAudience: 'beginner',
           status: GenerationStatus.PLANNING,
         },
       });

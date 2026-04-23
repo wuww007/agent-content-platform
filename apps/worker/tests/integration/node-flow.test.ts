@@ -163,14 +163,12 @@ describe("Node Flow Tests", () => {
       // Create generation without skillDescription to skip clarification
       const generation = await createTestGeneration(testPrisma, {
         topic: "React Basics",
-        targetAudience: "beginner",
         status: GenerationStatus.RESEARCHING,
       });
 
       const job = createMockJob({
         generationId: generation.id,
         topic: "React Basics",
-        targetAudience: "beginner",
       });
 
       await processJob(job);
@@ -206,14 +204,12 @@ describe("Node Flow Tests", () => {
     it("should skip clarification when no skillDescription provided", async () => {
       const generation = await createTestGeneration(testPrisma, {
         topic: "React Basics",
-        targetAudience: "beginner",
         status: GenerationStatus.RESEARCHING,
       });
 
       const job = createMockJob({
         generationId: generation.id,
         topic: "React Basics",
-        targetAudience: "beginner",
       });
 
       await processJob(job);
@@ -233,14 +229,12 @@ describe("Node Flow Tests", () => {
     it("should create checkpoint with correct state structure", async () => {
       const generation = await createTestGeneration(testPrisma, {
         topic: "React Basics",
-        targetAudience: "beginner",
         status: GenerationStatus.RESEARCHING,
       });
 
       const job = createMockJob({
         generationId: generation.id,
         topic: "React Basics",
-        targetAudience: "beginner",
       });
 
       await processJob(job);
@@ -264,14 +258,12 @@ describe("Node Flow Tests", () => {
     it("should store workflow state in checkpoint", async () => {
       const generation = await createTestGeneration(testPrisma, {
         topic: "React Basics",
-        targetAudience: "beginner",
         status: GenerationStatus.RESEARCHING,
       });
 
       const job = createMockJob({
         generationId: generation.id,
         topic: "React Basics",
-        targetAudience: "beginner",
       });
 
       await processJob(job);
@@ -291,7 +283,6 @@ describe("Node Flow Tests", () => {
     it("should create checkpoint manually with custom state", async () => {
       const generation = await createTestGeneration(testPrisma, {
         topic: "Custom Topic",
-        targetAudience: "advanced",
         status: GenerationStatus.PLANNING,
         currentChapterIndex: 2,
       });
@@ -300,7 +291,6 @@ describe("Node Flow Tests", () => {
       await createTestCheckpoint(testPrisma, generation.id, {
         generationId: generation.id,
         topic: "Custom Topic",
-        targetAudience: "advanced",
         status: "PLANNING",
         currentChapterIndex: 2,
         customField: "custom value",
@@ -322,14 +312,12 @@ describe("Node Flow Tests", () => {
     it("should transition from RESEARCHING to PENDING_REVIEW correctly", async () => {
       const generation = await createTestGeneration(testPrisma, {
         topic: "React Basics",
-        targetAudience: "beginner",
         status: GenerationStatus.RESEARCHING,
       });
 
       const job = createMockJob({
         generationId: generation.id,
         topic: "React Basics",
-        targetAudience: "beginner",
       });
 
       await processJob(job);
@@ -345,14 +333,12 @@ describe("Node Flow Tests", () => {
     it("should create review records at each stage", async () => {
       const generation = await createTestGeneration(testPrisma, {
         topic: "React Basics",
-        targetAudience: "beginner",
         status: GenerationStatus.RESEARCHING,
       });
 
       const job = createMockJob({
         generationId: generation.id,
         topic: "React Basics",
-        targetAudience: "beginner",
       });
 
       await processJob(job);
@@ -371,7 +357,6 @@ describe("Node Flow Tests", () => {
     it("should handle research approved state", async () => {
       const generation = await createTestGeneration(testPrisma, {
         topic: "React Basics",
-        targetAudience: "beginner",
         status: GenerationStatus.PENDING_REVIEW,
         currentReviewStage: ReviewStage.RESEARCH_REVIEW,
         researchApproved: true,
@@ -396,7 +381,6 @@ describe("Node Flow Tests", () => {
     it("should route through clarification when skillDescription is provided", async () => {
       const generation = await createTestGeneration(testPrisma, {
         topic: "React Basics",
-        targetAudience: "beginner",
         skillDescription: "Learn React for building web applications",
         status: GenerationStatus.RESEARCHING,
       });
@@ -404,7 +388,6 @@ describe("Node Flow Tests", () => {
       const job = createMockJob({
         generationId: generation.id,
         topic: "React Basics",
-        targetAudience: "beginner",
         skillDescription: "Learn React for building web applications",
       });
 
@@ -424,14 +407,12 @@ describe("Node Flow Tests", () => {
     it("should skip clarification when no skillDescription", async () => {
       const generation = await createTestGeneration(testPrisma, {
         topic: "React Basics",
-        targetAudience: "beginner",
         status: GenerationStatus.RESEARCHING,
       });
 
       const job = createMockJob({
         generationId: generation.id,
         topic: "React Basics",
-        targetAudience: "beginner",
       });
 
       await processJob(job);

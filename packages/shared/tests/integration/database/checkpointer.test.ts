@@ -158,7 +158,6 @@ describe('PrismaCheckpointer Integration', () => {
         channel_values: {
           generationId: 'gen-001',
           topic: 'Node.js',
-          targetAudience: 'developer',
           currentChapterIndex: 5,
           status: 'WRITING',
           revisionAttempts: { 'chapter-1': 2 },
@@ -197,7 +196,6 @@ describe('PrismaCheckpointer Integration', () => {
       const generation = await testPrisma.tutorialGeneration.create({
         data: {
           topic: 'React Patterns',
-          targetAudience: 'intermediate',
           status: 'RESEARCHING',
         },
       });

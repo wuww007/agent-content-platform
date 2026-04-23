@@ -10,7 +10,6 @@ import { expect } from "vitest";
 // 类型定义
 export interface TestGenerationOptions {
   topic?: string;
-  targetAudience?: string;
   skillDescription?: string | null;
   status?: GenerationStatus;
   currentReviewStage?: ReviewStage | null;
@@ -43,7 +42,6 @@ export async function createTestGeneration(
 ) {
   const defaults = {
     topic: "React Hooks",
-    targetAudience: "beginner",
     status: GenerationStatus.RESEARCHING,
   };
 

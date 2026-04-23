@@ -70,7 +70,6 @@ export async function createGenerationInDb(data: {
     data: {
       id,
       topic: data.topic || 'Test React Course',
-      targetAudience: data.targetAudience || 'beginner developers',
       skillDescription: data.skillDescription || 'Learn React from scratch',
       status: (data.status as any) || 'RESEARCHING',
       currentReviewStage: data.currentReviewStage as any,

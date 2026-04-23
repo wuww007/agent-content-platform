@@ -51,7 +51,6 @@ export async function seedAdminData() {
     data: {
       id: e2eTestIds.generationResearchReview,
       topic: 'React 前端开发实战课程',
-      targetAudience: '前端初学者',
       status: 'PENDING_REVIEW',
       currentReviewStage: 'RESEARCH_REVIEW',
       skillDescription: '掌握 React 开发',
@@ -96,7 +95,6 @@ export async function seedAdminData() {
     data: {
       id: e2eTestIds.generationOutlineReview,
       topic: 'React 前端开发实战课程',
-      targetAudience: '前端初学者',
       status: 'PENDING_REVIEW',
       currentReviewStage: 'OUTLINE_REVIEW',
       skillDescription: '系统学习 React',
@@ -182,7 +180,6 @@ export async function seedAdminData() {
     data: {
       id: e2eTestIds.generationChapterReview,
       topic: 'React 前端开发实战课程',
-      targetAudience: '前端初学者',
       status: 'PENDING_REVIEW',
       currentReviewStage: 'CHAPTER_REVIEW',
       skillDescription: '深入理解 React Hooks',
@@ -293,7 +290,6 @@ export async function seedAdminData() {
     data: {
       id: e2eTestIds.generationExerciseReview,
       topic: 'React 前端开发实战课程',
-      targetAudience: '前端初学者',
       status: 'PENDING_REVIEW',
       currentReviewStage: 'EXERCISE_REVIEW',
       skillDescription: '通过练习巩固 React 知识',
@@ -429,7 +425,6 @@ export async function seedAdminData() {
     data: {
       id: e2eTestIds.generationProcessed,
       topic: 'React 前端开发实战课程',
-      targetAudience: '前端初学者',
       status: 'PENDING_REVIEW',
       currentReviewStage: 'RESEARCH_REVIEW',
       skillDescription: '测试已处理状态',
@@ -458,7 +453,6 @@ export async function seedAdminData() {
     data: {
       id: e2eTestIds.generationFailed,
       topic: 'Failed Course',
-      targetAudience: 'testers',
       status: 'FAILED',
       skillDescription: 'test',
       createdAt: FIXED_DATE,
@@ -471,7 +465,6 @@ export async function seedAdminData() {
     data: {
       id: e2eTestIds.generationStuckApproved,
       topic: 'Stuck Approved Course',
-      targetAudience: 'testers',
       status: 'PENDING_REVIEW',
       currentReviewStage: 'RESEARCH_REVIEW',
       skillDescription: 'test',
@@ -498,9 +491,6 @@ export async function seedAdminData() {
   // Additional generations for dashboard stats
   await prisma.tutorialGeneration.createMany({
     data: [
-      { id: 'gen-approved-1', topic: 'React 前端开发实战课程', targetAudience: '前端初学者', status: 'APPROVED', estimatedDuration: '12 小时', createdAt: FIXED_DATE },
-      { id: 'gen-rejected-1', topic: 'React 前端开发实战课程', targetAudience: '前端初学者', status: 'REJECTED', rejectionReason: '大纲结构与目标受众不匹配，请重新创建并补充更详细的受众描述', createdAt: FIXED_DATE },
-      { id: 'gen-researching-1', topic: 'React 前端开发实战课程', targetAudience: '前端初学者', status: 'RESEARCHING', createdAt: FIXED_DATE },
     ],
     skipDuplicates: true,
   });

@@ -140,7 +140,6 @@ describe('Tutorial Graph Workflow Integration', () => {
       const generation = await testPrisma.tutorialGeneration.create({
         data: {
           topic: 'React Hooks',
-          targetAudience: 'beginner',
           status: GenerationStatus.RESEARCHING,
         },
       });
@@ -159,7 +158,6 @@ describe('Tutorial Graph Workflow Integration', () => {
       const generation = await testPrisma.tutorialGeneration.create({
         data: {
           topic: 'React Basics',
-          targetAudience: 'beginner',
           status: GenerationStatus.RESEARCHING,
           threadId: 'test-thread-001',
         },
@@ -174,7 +172,6 @@ describe('Tutorial Graph Workflow Integration', () => {
             channel_values: {
               generationId: generation.id,
               topic: 'React Basics',
-              targetAudience: 'beginner',
               status: 'RESEARCHING',
               currentChapterIndex: 0,
             },
@@ -195,7 +192,6 @@ describe('Tutorial Graph Workflow Integration', () => {
       const generation = await testPrisma.tutorialGeneration.create({
         data: {
           topic: 'React Hooks',
-          targetAudience: 'beginner',
           status: GenerationStatus.RESEARCHING,
           searchResults: {
             create: [
@@ -230,7 +226,6 @@ describe('Tutorial Graph Workflow Integration', () => {
       const generation = await testPrisma.tutorialGeneration.create({
         data: {
           topic: 'React Hooks',
-          targetAudience: 'beginner',
           status: GenerationStatus.PLANNING,
         },
       });
@@ -291,7 +286,6 @@ describe('Tutorial Graph Workflow Integration', () => {
       const generation = await testPrisma.tutorialGeneration.create({
         data: {
           topic: 'React Hooks',
-          targetAudience: 'beginner',
           status: GenerationStatus.PENDING_REVIEW,
           currentReviewStage: ReviewStage.OUTLINE_REVIEW,
           reviews: {
@@ -334,7 +328,6 @@ describe('Tutorial Graph Workflow Integration', () => {
       const generation = await testPrisma.tutorialGeneration.create({
         data: {
           topic: 'React Hooks',
-          targetAudience: 'beginner',
           status: GenerationStatus.WRITING,
         },
       });
@@ -388,7 +381,6 @@ describe('Tutorial Graph Workflow Integration', () => {
       const state = {
         generationId: generation.id,
         topic: 'React Hooks',
-        targetAudience: 'beginner',
         status: GenerationStatus.WRITING,
         currentChapterIndex: 0,
         currentSectionIndex: 0,
@@ -416,7 +408,6 @@ describe('Tutorial Graph Workflow Integration', () => {
       const generation = await testPrisma.tutorialGeneration.create({
         data: {
           topic: 'React Patterns',
-          targetAudience: 'intermediate',
           status: GenerationStatus.RESEARCHING,
         },
       });
@@ -447,7 +438,6 @@ describe('Tutorial Graph Workflow Integration', () => {
       const generation = await testPrisma.tutorialGeneration.create({
         data: {
           topic: 'Advanced React',
-          targetAudience: 'advanced',
           status: GenerationStatus.VALIDATING,
           revisionAttempts: {
             'chapter-1': 2,
@@ -492,7 +482,6 @@ describe('Tutorial Graph Workflow Integration', () => {
       const generation = await testPrisma.tutorialGeneration.create({
         data: {
           topic: 'React Hooks',
-          targetAudience: 'beginner',
           status: GenerationStatus.RESEARCHING,
         },
       });
@@ -505,7 +494,6 @@ describe('Tutorial Graph Workflow Integration', () => {
         channel_values: {
           generationId: generation.id,
           topic: 'React Hooks',
-          targetAudience: 'beginner',
           status: 'PENDING_REVIEW',
           currentChapterIndex: 0,
           revisionAttempts: {},
@@ -581,7 +569,6 @@ describe('Tutorial Graph Workflow Integration', () => {
       const mockState = {
         generationId: generation.id,
         topic: 'React Hooks',
-        targetAudience: 'beginner',
         status: GenerationStatus.PENDING_REVIEW,
         currentChapterIndex: 0,
         revisionAttempts: {},
@@ -607,7 +594,6 @@ describe('Tutorial Graph Workflow Integration', () => {
       const generation = await testPrisma.tutorialGeneration.create({
         data: {
           topic: 'React Hooks',
-          targetAudience: 'beginner',
           status: GenerationStatus.RESEARCHING,
         },
       });
@@ -663,7 +649,6 @@ describe('Tutorial Graph Workflow Integration', () => {
       const generation = await testPrisma.tutorialGeneration.create({
         data: {
           topic: 'React Hooks',
-          targetAudience: 'beginner',
           status: GenerationStatus.WRITING,
           currentChapterIndex: 1,
         },

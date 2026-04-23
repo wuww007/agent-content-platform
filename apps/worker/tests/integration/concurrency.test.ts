@@ -136,7 +136,6 @@ describe("Concurrency Tests", () => {
     it("should handle rapid successive job submissions", async () => {
       const generation = await createTestGeneration(testPrisma, {
         topic: "React Basics",
-        targetAudience: "beginner",
         status: GenerationStatus.RESEARCHING,
       });
 
