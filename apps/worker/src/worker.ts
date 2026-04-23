@@ -100,6 +100,63 @@ export async function restoreFromCheckpoint(generationId: string) {
   return null;
 }
 
+/**
+ * 一致性修复：当 generation 状态不在写作/验证/习题生成阶段时，
+ * course/chapter 不应处于 GENERATING/VALIDATING 状态。
+ * 这通常发生在 writerNode 中断后 checkpoint 回滚，但数据库状态未被清理的情况。
+ */
+export async function fixCourseGeneratingInconsistency(
+  generationId: string,
+  restoredStatus: GenerationStatus,
+): Promise<void> {
+  const generation = await prisma.tutorialGeneration.findUnique({
+    where: { id: generationId },
+    select: { courseId: true },
+  });
+
+  if (!generation?.courseId) return;
+
+  // 只有在非写作/验证/习题生成阶段时才需要修复
+  const writingStatuses: GenerationStatus[] = [
+    GenerationStatus.WRITING,
+    GenerationStatus.VALIDATING,
+    GenerationStatus.GENERATING_EXERCISES,
+  ];
+  if (writingStatuses.includes(restoredStatus)) return;
+
+  const course = await prisma.course.findUnique({
+    where: { id: generation.courseId },
+    select: { aiGenerationStatus: true },
+  });
+
+  if (
+    course?.aiGenerationStatus === "GENERATING" ||
+    course?.aiGenerationStatus === "VALIDATING"
+  ) {
+    logger.warn(
+      { generationId, restoredStatus, courseStatus: course.aiGenerationStatus },
+      "Inconsistency detected: checkpoint is not in writing phase but course is GENERATING/VALIDATING. Resetting course and chapters.",
+    );
+    await prisma.$transaction(async (tx) => {
+      await tx.chapter.updateMany({
+        where: { courseId: generation.courseId! },
+        data: {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          aiGenerationStatus: "OUTLINE" as any,
+          validationIssues: Prisma.JsonNull,
+        },
+      });
+      await tx.course.update({
+        where: { id: generation.courseId! },
+        data: {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          aiGenerationStatus: "OUTLINE" as any,
+        },
+      });
+    });
+  }
+}
+
 export async function processJob(job: Job<GenerationJobData>) {
   const { generationId, topic, skillDescription } = job.data;
   logger.info(
@@ -159,41 +216,8 @@ export async function processJob(job: Job<GenerationJobData>) {
         "Resumed job with status",
       );
 
-      // 一致性修复：如果 checkpoint 显示还在 review/planning 阶段，
-      // 但数据库中 course/chapter 已被标记为 GENERATING，说明之前 writerNode 中断导致了状态分叉
-      if (
-        generation?.courseId &&
-        (restoredStatus === GenerationStatus.PENDING_REVIEW ||
-          restoredStatus === GenerationStatus.PLANNING)
-      ) {
-        const course = await prisma.course.findUnique({
-          where: { id: generation.courseId },
-          select: { aiGenerationStatus: true },
-        });
-        if (course?.aiGenerationStatus === "GENERATING") {
-          logger.warn(
-            { generationId, restoredStatus, courseStatus: course.aiGenerationStatus },
-            "Inconsistency detected: checkpoint is review/planning but course is GENERATING. Resetting course and chapters.",
-          );
-          await prisma.$transaction(async (tx) => {
-            await tx.chapter.updateMany({
-              where: { courseId: generation.courseId! },
-              data: {
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                aiGenerationStatus: "OUTLINE" as any,
-                validationIssues: Prisma.JsonNull,
-              },
-            });
-            await tx.course.update({
-              where: { id: generation.courseId! },
-              data: {
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                aiGenerationStatus: "OUTLINE" as any,
-              },
-            });
-          });
-        }
-      }
+      // 一致性修复：如果 checkpoint 显示不在写作阶段，但数据库中 course/chapter 已被标记为 GENERATING
+      await fixCourseGeneratingInconsistency(generationId, restoredStatus);
     }
 
     const result = await graph.invoke(initialState, {
@@ -399,6 +423,12 @@ export async function processResumeJob(
         updatedAt: new Date(),
       },
     });
+
+    // 一致性修复：processResumeJob 也需要检查和修复状态分叉
+    const resumeRestoredStatus = savedState.channel_values
+      ? determineStatusFromState(savedState)
+      : generation.status;
+    await fixCourseGeneratingInconsistency(generationId, resumeRestoredStatus);
 
     // 执行图：使用 Command 让 LangGraph 从 entry 节点开始执行
     // entry 节点会根据 checkpoint 中的状态决定路由

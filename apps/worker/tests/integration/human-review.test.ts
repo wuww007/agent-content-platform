@@ -121,7 +121,6 @@ describe("Human Review Tests", () => {
       // Setup: Create generation at research review stage
       const generation = await createTestGeneration(testPrisma, {
         topic: "React Basics",
-        targetAudience: "beginner",
         status: GenerationStatus.PENDING_REVIEW,
         currentReviewStage: ReviewStage.RESEARCH_REVIEW,
         researchApproved: false,
@@ -131,7 +130,6 @@ describe("Human Review Tests", () => {
       await createTestCheckpoint(testPrisma, generation.id, {
         generationId: generation.id,
         topic: "React Basics",
-        targetAudience: "beginner",
         status: "PENDING_REVIEW",
         currentReviewStage: "RESEARCH_REVIEW",
         searchResults: [{ title: "React Docs", url: "https://react.dev" }],
@@ -173,7 +171,6 @@ describe("Human Review Tests", () => {
     it("should reject research and terminate workflow", async () => {
       const generation = await createTestGeneration(testPrisma, {
         topic: "React Basics",
-        targetAudience: "beginner",
         status: GenerationStatus.PENDING_REVIEW,
         currentReviewStage: ReviewStage.RESEARCH_REVIEW,
       });
@@ -216,7 +213,6 @@ describe("Human Review Tests", () => {
     it("should regenerate research and keep researching", async () => {
       const generation = await createTestGeneration(testPrisma, {
         topic: "React Basics",
-        targetAudience: "beginner",
         status: GenerationStatus.PENDING_REVIEW,
         currentReviewStage: ReviewStage.RESEARCH_REVIEW,
       });
@@ -275,7 +271,6 @@ describe("Human Review Tests", () => {
     it("should approve outline and proceed to writing", async () => {
       const generation = await createTestGeneration(testPrisma, {
         topic: "React Basics",
-        targetAudience: "beginner",
         status: GenerationStatus.PENDING_REVIEW,
         currentReviewStage: ReviewStage.OUTLINE_REVIEW,
         outlineApproved: false,
@@ -321,7 +316,6 @@ describe("Human Review Tests", () => {
     it("should reject outline and terminate workflow", async () => {
       const generation = await createTestGeneration(testPrisma, {
         topic: "React Basics",
-        targetAudience: "beginner",
         status: GenerationStatus.PENDING_REVIEW,
         currentReviewStage: ReviewStage.OUTLINE_REVIEW,
       });
@@ -329,7 +323,6 @@ describe("Human Review Tests", () => {
       await createTestCheckpoint(testPrisma, generation.id, {
         generationId: generation.id,
         topic: "React Basics",
-        targetAudience: "beginner",
         status: "PENDING_REVIEW",
         currentReviewStage: "OUTLINE_REVIEW",
       });
@@ -362,7 +355,6 @@ describe("Human Review Tests", () => {
     it("should regenerate outline and return to planner", async () => {
       const generation = await createTestGeneration(testPrisma, {
         topic: "React Basics",
-        targetAudience: "beginner",
         status: GenerationStatus.PENDING_REVIEW,
         currentReviewStage: ReviewStage.OUTLINE_REVIEW,
       });
@@ -370,7 +362,6 @@ describe("Human Review Tests", () => {
       await createTestCheckpoint(testPrisma, generation.id, {
         generationId: generation.id,
         topic: "React Basics",
-        targetAudience: "beginner",
         status: "PENDING_REVIEW",
         currentReviewStage: "OUTLINE_REVIEW",
         courseOutline: { chapters: [] },
@@ -406,7 +397,6 @@ describe("Human Review Tests", () => {
     it("should approve chapter and proceed to next chapter", async () => {
       const generation = await createTestGeneration(testPrisma, {
         topic: "React Basics",
-        targetAudience: "beginner",
         status: GenerationStatus.PENDING_REVIEW,
         currentReviewStage: ReviewStage.CHAPTER_REVIEW,
         currentChapterIndex: 0,
@@ -500,7 +490,6 @@ describe("Human Review Tests", () => {
     it("should reject chapter and terminate workflow", async () => {
       const generation = await createTestGeneration(testPrisma, {
         topic: "React Basics",
-        targetAudience: "beginner",
         status: GenerationStatus.PENDING_REVIEW,
         currentReviewStage: ReviewStage.CHAPTER_REVIEW,
         currentChapterIndex: 0,
@@ -540,7 +529,6 @@ describe("Human Review Tests", () => {
     it("should regenerate chapter and reset chapter content", async () => {
       const generation = await createTestGeneration(testPrisma, {
         topic: "React Basics",
-        targetAudience: "beginner",
         status: GenerationStatus.PENDING_REVIEW,
         currentReviewStage: ReviewStage.CHAPTER_REVIEW,
         currentChapterIndex: 0,
@@ -619,7 +607,6 @@ describe("Human Review Tests", () => {
     it("should approve last chapter and proceed to exercises", async () => {
       const generation = await createTestGeneration(testPrisma, {
         topic: "React Basics",
-        targetAudience: "beginner",
         status: GenerationStatus.PENDING_REVIEW,
         currentReviewStage: ReviewStage.CHAPTER_REVIEW,
         currentChapterIndex: 1,
@@ -699,7 +686,6 @@ describe("Human Review Tests", () => {
     it("should approve exercises and complete workflow", async () => {
       const generation = await createTestGeneration(testPrisma, {
         topic: "React Basics",
-        targetAudience: "beginner",
         status: GenerationStatus.PENDING_REVIEW,
         currentReviewStage: ReviewStage.EXERCISE_REVIEW,
       });
@@ -736,7 +722,6 @@ describe("Human Review Tests", () => {
     it("should reject exercises and terminate workflow", async () => {
       const generation = await createTestGeneration(testPrisma, {
         topic: "React Basics",
-        targetAudience: "beginner",
         status: GenerationStatus.PENDING_REVIEW,
         currentReviewStage: ReviewStage.EXERCISE_REVIEW,
       });
@@ -781,8 +766,7 @@ describe("Human Review Tests", () => {
             id: "scheme-1",
             title: "Beginner React Guide",
             description: "A comprehensive guide for React beginners",
-            targetAudience: "beginner",
-            learningObjectives: ["Understand React basics", "Build simple apps"],
+                learningObjectives: ["Understand React basics", "Build simple apps"],
             estimatedDuration: "4 hours",
             prerequisites: [],
             searchKeywords: ["React", "beginner"],
@@ -802,7 +786,6 @@ describe("Human Review Tests", () => {
 
       const generation = await createTestGeneration(testPrisma, {
         topic: "React Basics",
-        targetAudience: "beginner",
         skillDescription: "Learn React fundamentals",
         status: GenerationStatus.PENDING_REVIEW,
         currentReviewStage: ReviewStage.REQUIREMENT_CLARIFICATION,
@@ -814,7 +797,6 @@ describe("Human Review Tests", () => {
       await createTestCheckpoint(testPrisma, generation.id, {
         generationId: generation.id,
         topic: "React Basics",
-        targetAudience: "beginner",
         skillDescription: "Learn React fundamentals",
         status: "PENDING_REVIEW",
         currentReviewStage: "REQUIREMENT_CLARIFICATION",
@@ -879,7 +861,6 @@ describe("Human Review Tests", () => {
       // before processResumeJob is called. Here we simulate that state.
       const generation = await createTestGeneration(testPrisma, {
         topic: "React Basics",
-        targetAudience: "beginner",
         status: GenerationStatus.PENDING_REVIEW,
         currentReviewStage: ReviewStage.REQUIREMENT_CLARIFICATION,
         clarificationAnswers: { q1: "answer1" },
@@ -949,7 +930,6 @@ describe("Human Review Tests", () => {
       // then routeAfterHumanReview routed back to research, causing infinite loop.
       const generation = await createTestGeneration(testPrisma, {
         topic: "React Basics",
-        targetAudience: "beginner",
         status: GenerationStatus.PENDING_REVIEW,
         currentReviewStage: ReviewStage.REQUIREMENT_CLARIFICATION,
         researchApproved: true,
@@ -961,7 +941,6 @@ describe("Human Review Tests", () => {
       await createTestCheckpoint(testPrisma, generation.id, {
         generationId: generation.id,
         topic: "React Basics",
-        targetAudience: "beginner",
         status: "PENDING_REVIEW",
         currentReviewStage: "REQUIREMENT_CLARIFICATION",
         researchApproved: true,
@@ -996,7 +975,6 @@ describe("Human Review Tests", () => {
     it("should skip clarification with SKIP_CLARIFICATION", async () => {
       const generation = await createTestGeneration(testPrisma, {
         topic: "React Basics",
-        targetAudience: "beginner",
         status: GenerationStatus.PENDING_REVIEW,
         currentReviewStage: ReviewStage.REQUIREMENT_CLARIFICATION,
       });
@@ -1033,7 +1011,6 @@ describe("Human Review Tests", () => {
     it("should regenerate schemes with REGENERATE_SCHEMES", async () => {
       const generation = await createTestGeneration(testPrisma, {
         topic: "React Basics",
-        targetAudience: "beginner",
         status: GenerationStatus.PENDING_REVIEW,
         currentReviewStage: ReviewStage.REQUIREMENT_CLARIFICATION,
         clarificationAnswers: { q1: "answer1" },
@@ -1081,7 +1058,6 @@ describe("Human Review Tests", () => {
     it("should sync all review data from database to checkpoint on resume", async () => {
       const generation = await createTestGeneration(testPrisma, {
         topic: "Test Topic",
-        targetAudience: "intermediate",
         status: GenerationStatus.PENDING_REVIEW,
         currentReviewStage: ReviewStage.RESEARCH_REVIEW,
         researchApproved: false,
@@ -1090,7 +1066,6 @@ describe("Human Review Tests", () => {
       await createTestCheckpoint(testPrisma, generation.id, {
         generationId: generation.id,
         topic: "Test Topic",
-        targetAudience: "beginner",
         status: "PENDING_REVIEW",
         currentReviewStage: "RESEARCH_REVIEW",
       });

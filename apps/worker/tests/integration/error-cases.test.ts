@@ -26,6 +26,7 @@ import {
   processJob,
   processResumeJob,
   restoreFromCheckpoint,
+  fixCourseGeneratingInconsistency,
 } from "../../src/worker.js";
 import { createTutorialGraph } from "@agent/shared";
 import {
@@ -137,14 +138,12 @@ describe("Error Cases Tests", () => {
       // Create a generation
       const generation = await createTestGeneration(testPrisma, {
         topic: "React Basics",
-        targetAudience: "beginner",
         status: GenerationStatus.RESEARCHING,
       });
 
       const job = createMockJob({
         generationId: generation.id,
         topic: "React Basics",
-        targetAudience: "beginner",
       });
 
       // Delete the generation before processing
@@ -165,7 +164,6 @@ describe("Error Cases Tests", () => {
     it("should handle P2025 error when generation is deleted during resume", async () => {
       const generation = await createTestGeneration(testPrisma, {
         topic: "Test",
-        targetAudience: "beginner",
         status: GenerationStatus.PENDING_REVIEW,
         currentReviewStage: ReviewStage.REQUIREMENT_CLARIFICATION,
       });
@@ -207,7 +205,6 @@ describe("Error Cases Tests", () => {
       const job = createMockJob({
         generationId: "non-existent-id",
         topic: "Test",
-        targetAudience: "beginner",
       });
 
       // Should throw the connection error
@@ -223,7 +220,6 @@ describe("Error Cases Tests", () => {
     it("should handle missing checkpoint on resume", async () => {
       const generation = await createTestGeneration(testPrisma, {
         topic: "Test",
-        targetAudience: "beginner",
         status: GenerationStatus.PENDING_REVIEW,
         currentReviewStage: ReviewStage.REQUIREMENT_CLARIFICATION,
       });
@@ -251,7 +247,6 @@ describe("Error Cases Tests", () => {
       const job = createMockJob({
         generationId: nonExistentId,
         topic: "Test",
-        targetAudience: "beginner",
       });
 
       // Should not throw, just return early (job is skipped)
@@ -261,7 +256,6 @@ describe("Error Cases Tests", () => {
     it("should handle missing review record during resume", async () => {
       const generation = await createTestGeneration(testPrisma, {
         topic: "Test",
-        targetAudience: "beginner",
         status: GenerationStatus.PENDING_REVIEW,
         currentReviewStage: ReviewStage.REQUIREMENT_CLARIFICATION,
         clarificationAnswers: { q1: "answer" },
@@ -297,7 +291,6 @@ describe("Error Cases Tests", () => {
     it("should handle invalid checkpoint format", async () => {
       const generation = await createTestGeneration(testPrisma, {
         topic: "Test",
-        targetAudience: "beginner",
         status: GenerationStatus.PENDING_REVIEW,
       });
 
@@ -317,7 +310,6 @@ describe("Error Cases Tests", () => {
     it("should handle corrupted checkpoint state with missing channel_values", async () => {
       const generation = await createTestGeneration(testPrisma, {
         topic: "Test",
-        targetAudience: "beginner",
         status: GenerationStatus.PENDING_REVIEW,
         currentReviewStage: ReviewStage.REQUIREMENT_CLARIFICATION,
       });
@@ -352,7 +344,6 @@ describe("Error Cases Tests", () => {
     it("should handle checkpoint with null state", async () => {
       const generation = await createTestGeneration(testPrisma, {
         topic: "Test",
-        targetAudience: "beginner",
         status: GenerationStatus.PENDING_REVIEW,
       });
 
@@ -373,7 +364,6 @@ describe("Error Cases Tests", () => {
     it("should handle concurrent checkpoint updates", async () => {
       const generation = await createTestGeneration(testPrisma, {
         topic: "Test",
-        targetAudience: "beginner",
         status: GenerationStatus.PENDING_REVIEW,
       });
 
@@ -415,7 +405,6 @@ describe("Error Cases Tests", () => {
       const job = createMockJob({
         generationId: "",
         topic: "",
-        targetAudience: "",
       });
 
       // Should handle gracefully - generation won't be found
@@ -436,7 +425,6 @@ describe("Error Cases Tests", () => {
     it("should handle resume job with missing reviewId", async () => {
       const generation = await createTestGeneration(testPrisma, {
         topic: "Test",
-        targetAudience: "beginner",
         status: GenerationStatus.PENDING_REVIEW,
         currentReviewStage: ReviewStage.REQUIREMENT_CLARIFICATION,
       });
@@ -459,7 +447,6 @@ describe("Error Cases Tests", () => {
     it("should handle generation with null fields", async () => {
       const generation = await createTestGeneration(testPrisma, {
         topic: "Test",
-        targetAudience: "beginner",
         status: GenerationStatus.PENDING_REVIEW,
         currentReviewStage: ReviewStage.REQUIREMENT_CLARIFICATION,
         clarificationAnswers: null,
@@ -510,7 +497,6 @@ describe("Error Cases Tests", () => {
       const job = createMockJob({
         generationId: "test-id",
         topic: "Test",
-        targetAudience: "beginner",
       });
 
       // Should throw the error
@@ -553,7 +539,6 @@ describe("Error Cases Tests", () => {
 
       const generation = await createTestGeneration(testPrisma, {
         topic: "React Basics",
-        targetAudience: "beginner",
         status: GenerationStatus.WRITING,
         courseId: course.id,
       });
@@ -566,7 +551,6 @@ describe("Error Cases Tests", () => {
       const job = createMockJob({
         generationId: generation.id,
         topic: "React Basics",
-        targetAudience: "beginner",
       });
 
       await expect(processJob(job)).rejects.toThrow("Graph execution failed");
@@ -595,7 +579,6 @@ describe("Error Cases Tests", () => {
 
       const generation = await createTestGeneration(testPrisma, {
         topic: "React Basics",
-        targetAudience: "beginner",
         status: GenerationStatus.PENDING_REVIEW,
         currentReviewStage: ReviewStage.REQUIREMENT_CLARIFICATION,
         courseId: course.id,
@@ -639,7 +622,6 @@ describe("Error Cases Tests", () => {
     it("should not fail when updating FAILED status for generation without course", async () => {
       const generation = await createTestGeneration(testPrisma, {
         topic: "React Basics",
-        targetAudience: "beginner",
         status: GenerationStatus.RESEARCHING,
         courseId: null,
       });
@@ -651,7 +633,6 @@ describe("Error Cases Tests", () => {
       const job = createMockJob({
         generationId: generation.id,
         topic: "React Basics",
-        targetAudience: "beginner",
       });
 
       await expect(processJob(job)).rejects.toThrow("Graph execution failed");
@@ -660,6 +641,320 @@ describe("Error Cases Tests", () => {
         where: { id: generation.id },
       });
       expect(updatedGen?.status).toBe(GenerationStatus.FAILED);
+    });
+  });
+
+  describe("Course Generating Status Consistency", () => {
+    it("should reset course/chapter from GENERATING to OUTLINE when checkpoint is PENDING_REVIEW (processJob)", async () => {
+      const generation = await createTestGeneration(testPrisma, {
+        topic: "React Basics",
+        status: GenerationStatus.PENDING_REVIEW,
+      });
+
+      const course = await testPrisma.course.create({
+        data: {
+          slug: "consistency-test-1",
+          title: "Consistency Test 1",
+          aiGenerationStatus: "GENERATING",
+          generation: { connect: { id: generation.id } },
+          chapters: {
+            create: [
+              {
+                title: "Ch1",
+                slug: "ch1",
+                difficulty: "beginner",
+                estimatedTime: 10,
+                order: 1,
+                generationId: generation.id,
+                aiGenerationStatus: "GENERATING",
+              },
+              {
+                title: "Ch2",
+                slug: "ch2",
+                difficulty: "beginner",
+                estimatedTime: 10,
+                order: 2,
+                generationId: generation.id,
+                aiGenerationStatus: "GENERATING",
+              },
+            ],
+          },
+        },
+        include: { chapters: true },
+      });
+
+      // Update generation with courseId
+      await testPrisma.tutorialGeneration.update({
+        where: { id: generation.id },
+        data: { courseId: course.id },
+      });
+
+      // Create checkpoint with PENDING_REVIEW status
+      await createTestCheckpoint(testPrisma, generation.id, {
+        generationId: generation.id,
+        status: "PENDING_REVIEW",
+        currentReviewStage: "OUTLINE_REVIEW",
+      });
+
+      // Mock graph to complete without error
+      vi.mocked(createTutorialGraph).mockReturnValueOnce({
+        invoke: vi.fn().mockResolvedValue({
+          status: GenerationStatus.PENDING_REVIEW,
+          currentReviewStage: "OUTLINE_REVIEW",
+        }),
+      } as any);
+
+      const job = createMockJob({
+        generationId: generation.id,
+        topic: "React Basics",
+      });
+
+      await processJob(job);
+
+      // Verify course and chapters are reset to OUTLINE
+      const updatedCourse = await testPrisma.course.findUnique({
+        where: { id: course.id },
+      });
+      expect(updatedCourse?.aiGenerationStatus).toBe("OUTLINE");
+
+      const updatedChapters = await testPrisma.chapter.findMany({
+        where: { courseId: course.id },
+      });
+      expect(updatedChapters.length).toBe(2);
+      for (const ch of updatedChapters) {
+        expect(ch.aiGenerationStatus).toBe("OUTLINE");
+      }
+    });
+
+    it("should reset course/chapter from GENERATING to OUTLINE when checkpoint is PENDING_REVIEW (processResumeJob)", async () => {
+      const generation = await createTestGeneration(testPrisma, {
+        topic: "React Basics",
+        status: GenerationStatus.PENDING_REVIEW,
+        currentReviewStage: ReviewStage.OUTLINE_REVIEW,
+      });
+
+      const course = await testPrisma.course.create({
+        data: {
+          slug: "consistency-test-2",
+          title: "Consistency Test 2",
+          aiGenerationStatus: "GENERATING",
+          generation: { connect: { id: generation.id } },
+          chapters: {
+            create: [
+              {
+                title: "Ch1",
+                slug: "ch1",
+                difficulty: "beginner",
+                estimatedTime: 10,
+                order: 1,
+                generationId: generation.id,
+                aiGenerationStatus: "GENERATING",
+              },
+            ],
+          },
+        },
+        include: { chapters: true },
+      });
+
+      await testPrisma.tutorialGeneration.update({
+        where: { id: generation.id },
+        data: { courseId: course.id },
+      });
+
+      const review = await createTestReview(testPrisma, generation.id, {
+        stage: ReviewStage.OUTLINE_REVIEW,
+        action: ReviewAction.APPROVE,
+      });
+
+      await createTestCheckpoint(testPrisma, generation.id, {
+        generationId: generation.id,
+        status: "PENDING_REVIEW",
+        currentReviewStage: "OUTLINE_REVIEW",
+        pendingReviewId: review.id,
+      });
+
+      vi.mocked(createTutorialGraph).mockReturnValueOnce({
+        invoke: vi.fn().mockResolvedValue({
+          status: GenerationStatus.WRITING,
+        }),
+      } as any);
+
+      const job = createMockJob({
+        generationId: generation.id,
+        reviewId: review.id,
+        action: "approved",
+      });
+
+      await processResumeJob(job);
+
+      const updatedCourse = await testPrisma.course.findUnique({
+        where: { id: course.id },
+      });
+      expect(updatedCourse?.aiGenerationStatus).toBe("OUTLINE");
+
+      const updatedChapters = await testPrisma.chapter.findMany({
+        where: { courseId: course.id },
+      });
+      expect(updatedChapters[0]?.aiGenerationStatus).toBe("OUTLINE");
+    });
+
+    it("should NOT reset course/chapter when checkpoint is WRITING (normal execution)", async () => {
+      const generation = await createTestGeneration(testPrisma, {
+        topic: "React Basics",
+        status: GenerationStatus.WRITING,
+      });
+
+      const course = await testPrisma.course.create({
+        data: {
+          slug: "consistency-test-3",
+          title: "Consistency Test 3",
+          aiGenerationStatus: "GENERATING",
+          generation: { connect: { id: generation.id } },
+          chapters: {
+            create: [
+              {
+                title: "Ch1",
+                slug: "ch1",
+                difficulty: "beginner",
+                estimatedTime: 10,
+                order: 1,
+                generationId: generation.id,
+                aiGenerationStatus: "GENERATING",
+              },
+            ],
+          },
+        },
+        include: { chapters: true },
+      });
+
+      await testPrisma.tutorialGeneration.update({
+        where: { id: generation.id },
+        data: { courseId: course.id },
+      });
+
+      await createTestCheckpoint(testPrisma, generation.id, {
+        generationId: generation.id,
+        status: "WRITING",
+        currentChapterIndex: 0,
+      });
+
+      vi.mocked(createTutorialGraph).mockReturnValueOnce({
+        invoke: vi.fn().mockResolvedValue({
+          status: GenerationStatus.VALIDATING,
+        }),
+      } as any);
+
+      const job = createMockJob({
+        generationId: generation.id,
+        topic: "React Basics",
+      });
+
+      await processJob(job);
+
+      // Course should remain GENERATING since checkpoint is WRITING
+      const updatedCourse = await testPrisma.course.findUnique({
+        where: { id: course.id },
+      });
+      expect(updatedCourse?.aiGenerationStatus).toBe("GENERATING");
+
+      const updatedChapters = await testPrisma.chapter.findMany({
+        where: { courseId: course.id },
+      });
+      expect(updatedChapters[0]?.aiGenerationStatus).toBe("GENERATING");
+    });
+
+    it("should fix inconsistency directly via fixCourseGeneratingInconsistency for RESEARCHING status", async () => {
+      const generation = await createTestGeneration(testPrisma, {
+        topic: "React Basics",
+        status: GenerationStatus.RESEARCHING,
+      });
+
+      const course = await testPrisma.course.create({
+        data: {
+          slug: "consistency-test-4",
+          title: "Consistency Test 4",
+          aiGenerationStatus: "GENERATING",
+          generation: { connect: { id: generation.id } },
+          chapters: {
+            create: [
+              {
+                title: "Ch1",
+                slug: "ch1",
+                difficulty: "beginner",
+                estimatedTime: 10,
+                order: 1,
+                generationId: generation.id,
+                aiGenerationStatus: "GENERATING",
+              },
+            ],
+          },
+        },
+        include: { chapters: true },
+      });
+
+      await testPrisma.tutorialGeneration.update({
+        where: { id: generation.id },
+        data: { courseId: course.id },
+      });
+
+      await fixCourseGeneratingInconsistency(generation.id, GenerationStatus.RESEARCHING);
+
+      const updatedCourse = await testPrisma.course.findUnique({
+        where: { id: course.id },
+      });
+      expect(updatedCourse?.aiGenerationStatus).toBe("OUTLINE");
+
+      const updatedChapters = await testPrisma.chapter.findMany({
+        where: { courseId: course.id },
+      });
+      expect(updatedChapters[0]?.aiGenerationStatus).toBe("OUTLINE");
+    });
+
+    it("should handle VALIDATING course status as inconsistency when generation is PENDING_REVIEW", async () => {
+      const generation = await createTestGeneration(testPrisma, {
+        topic: "React Basics",
+        status: GenerationStatus.PENDING_REVIEW,
+      });
+
+      const course = await testPrisma.course.create({
+        data: {
+          slug: "consistency-test-5",
+          title: "Consistency Test 5",
+          aiGenerationStatus: "VALIDATING",
+          generation: { connect: { id: generation.id } },
+          chapters: {
+            create: [
+              {
+                title: "Ch1",
+                slug: "ch1",
+                difficulty: "beginner",
+                estimatedTime: 10,
+                order: 1,
+                generationId: generation.id,
+                aiGenerationStatus: "VALIDATING",
+              },
+            ],
+          },
+        },
+        include: { chapters: true },
+      });
+
+      await testPrisma.tutorialGeneration.update({
+        where: { id: generation.id },
+        data: { courseId: course.id },
+      });
+
+      await fixCourseGeneratingInconsistency(generation.id, GenerationStatus.PENDING_REVIEW);
+
+      const updatedCourse = await testPrisma.course.findUnique({
+        where: { id: course.id },
+      });
+      expect(updatedCourse?.aiGenerationStatus).toBe("OUTLINE");
+
+      const updatedChapters = await testPrisma.chapter.findMany({
+        where: { courseId: course.id },
+      });
+      expect(updatedChapters[0]?.aiGenerationStatus).toBe("OUTLINE");
     });
   });
 });
