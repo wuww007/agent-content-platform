@@ -158,6 +158,10 @@ export function createSectionsOutlineLLM() {
   };
 }
 
+export function createGLMSectionsOutlineLLM() {
+  return createSectionsOutlineLLM();
+}
+
 export function createSectionContentLLM() {
   return {
     async invoke() {
