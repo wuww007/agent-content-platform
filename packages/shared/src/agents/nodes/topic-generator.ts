@@ -33,7 +33,7 @@ export async function topicGeneratorNode(
     }
 
     // 调用 AI 生成主题（targetAudience 不再从数据库存储，使用空字符串）
-    const prompt = generateTopicPrompt(generation.skillDescription, '');
+    const prompt = generateTopicPrompt(generation.skillDescription);
     let generatedTopic = '';
 
     for (let attempt = 1; attempt <= 3; attempt++) {

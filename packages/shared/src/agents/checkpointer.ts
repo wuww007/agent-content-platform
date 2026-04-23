@@ -204,6 +204,8 @@ export class PrismaCheckpointer extends BaseCheckpointSaver {
       // 审核相关字段
       currentReviewStage: values.currentReviewStage,
       pendingReviewId: values.pendingReviewId,
+      // 大纲审阅结果（用于幂等性跳过和路由决策）
+      reviewResult: values.reviewResult,
       // 各阶段通过标记（用于幂等性检查）
       researchApproved: values.researchApproved,
       outlineApproved: values.outlineApproved,

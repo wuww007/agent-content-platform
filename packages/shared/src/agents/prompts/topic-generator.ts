@@ -1,10 +1,8 @@
-export function generateTopicPrompt(skillDescription: string, targetAudience: string): string {
+export function generateTopicPrompt(skillDescription: string): string {
   return `根据以下技能描述或岗位描述，生成一个简洁、有吸引力的课程主题（标题）。
 
 技能描述/岗位描述：
 ${skillDescription}
-
-目标受众：${targetAudience}
 
 要求：
 1. 课程主题应该准确反映技能描述的核心内容
